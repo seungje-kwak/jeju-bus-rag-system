@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제주 버스 길찾기</title>
+<style>
+  :root {
+    --bg: #f4f6f9; --panel: #ffffff; --ink: #172033; --muted: #64708a; --line: #e3e7ee;
+    --accent: #1d5bd8; --accent-soft: #e8efff; --ok: #12805c; --warn: #b4540a;
+    --bus1: #1d5bd8; --bus2: #d6336c; --bus3: #0f8a5f; --walk: #6b7486;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { background: var(--bg); color: var(--ink); font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+         "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  .app { display: grid; grid-template-columns: minmax(340px, 440px) 1fr; height: 100vh; }
+  .side { display: flex; flex-direction: column; min-height: 0; background: var(--panel); border-right: 1px solid var(--line); }
+  header { padding: 14px 16px 10px; border-bottom: 1px solid var(--line); }
+  header h1 { margin: 0; font-size: 18px; letter-spacing: -0.2px; }
+  .sub { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 16px; border-bottom: 1px solid var(--line); align-items: center; }
+  button, .chip { font: inherit; font-size: 13px; border: 1px solid var(--line); background: #fff; color: var(--ink);
+                  border-radius: 999px; padding: 5px 11px; cursor: pointer; }
+  button:hover, .chip:hover { border-color: #c6cdda; background: #f8f9fb; }
+  button.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  .now { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
+  .now input { font: inherit; font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; color: var(--ink); }
+  .loc { font-size: 12.5px; color: var(--muted); width: 100%; }
+  .loc b { color: var(--ok); font-weight: 600; }
+  .msgs { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .hello { color: var(--muted); font-size: 13.5px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .msg { max-width: 92%; padding: 10px 12px; border-radius: var(--radius); white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
+  .me { align-self: flex-end; background: var(--accent); color: #fff; border-bottom-right-radius: 4px; }
+  .bot { align-self: flex-start; background: #f1f3f7; border-bottom-left-radius: 4px; }
+  .bot .basis { color: var(--muted); font-size: 12.5px; margin-top: 6px; display: block; }
+  .meta { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .tool { font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+  .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .opt { text-align: left; border-radius: 10px; padding: 8px 10px; background: #fff; border: 1px solid var(--line); }
+  .opt.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .opt .t { font-weight: 600; }
+  .opt ol { margin: 4px 0 0 18px; padding: 0; font-size: 12.5px; color: #3b4560; }
+  .consent { margin: 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f9fb; font-size: 12.5px; color: #3b4560; }
+  .consent label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .consent p { margin: 4px 0 0; }
+  .consent summary { cursor: pointer; color: var(--muted); margin-top: 4px; }
+  .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .rate input { flex: 1; min-width: 140px; font: inherit; font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
+  .typing { color: var(--muted); font-size: 13px; }
+  form { display: flex; gap: 8px; padding: 12px 16px 16px; border-top: 1px solid var(--line); }
+  form input { flex: 1; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
+  form input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  form button { border-radius: 10px; background: var(--accent); color: #fff; border-color: var(--accent); padding: 0 16px; }
+  form button:disabled { opacity: .5; cursor: default; }
+  .mapwrap { position: relative; min-height: 0; }
+  #map { position: absolute; inset: 0; }
+  .maperr { position: absolute; inset: 16px; margin: auto; height: fit-content; max-width: 520px; background: #fff;
+            border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; font-size: 14px; display: none; }
+  .maperr h3 { margin: 0 0 6px; font-size: 15px; color: var(--warn); }
+  .maperr code { background: #f1f3f7; padding: 1px 5px; border-radius: 4px; }
+  .pickhint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
+              padding: 6px 12px; border-radius: 999px; font-size: 13px; display: none; z-index: 5; }
+  /* 지도 위 표시 */
+  .pin { display: flex; flex-direction: column; align-items: center; transform: translateY(-2px); pointer-events: none; }
+  .pin .lbl { background: #fff; border: 2px solid var(--c, var(--ink)); color: var(--ink); border-radius: 8px; padding: 2px 7px;
+              font: 600 12px/1.35 -apple-system, "Malgun Gothic", sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
+  .pin .lbl small { font-weight: 400; color: var(--muted); }
+  .pin .dot { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--c, var(--ink)); border: 2px solid #fff;
+              box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .pin.start { --c: #0f8a5f; } .pin.end { --c: #c62828; } .pin.place { --c: #7c3aed; } .pin.stop { --c: #475569; }
+  .pin.stop .lbl { font-weight: 500; }
+  .me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1d5bd8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,91,216,.22); }
+  @media (max-width: 820px) {
+    .app { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; height: 100dvh; }
+    .mapwrap { order: -1; } .side { border-right: 0; border-top: 1px solid var(--line); }
+    header { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="side">
+    <header>
+      <h1>제주 버스 길찾기</h1>
+      <div class="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · <span id="rtNote">시각은 시간표 기준(실시간 아님)</span></div>
+    </header>
+    <div class="controls">
+      <button id="btnGps" type="button" title="브라우저 위치 사용">📍 내 위치</button>
+      <button id="btnPick" type="button" title="지도를 눌러 출발 위치 정하기">지도에서 위치 고르기</button>
+      <button id="btnReset" type="button">새 대화</button>
+      <label class="now">기준 시각 <input id="nowInput" type="datetime-local" title="비우면 지금 시각"></label>
+      <div class="loc" id="locText">위치: 정하지 않음 (출발지를 말로 알려줘도 됩니다)</div>
+    </div>
+    <div class="msgs" id="msgs">
+      <div class="hello">
+        버스 노선 번호를 몰라도 됩니다. 어디서 어디로 가는지, 어느 정류장에서 기다리는지 편하게 물어보세요.
+        <div class="chips" id="examples"></div>
+      </div>
+    </div>
+    <div class="consent" id="consentBox" hidden>
+      <label><input type="checkbox" id="consent"> 연구용으로 내 질문과 답을 저장하는 데 동의합니다 (선택)</label>
+      <details><summary>무엇을 저장하고 어디로 보내나요?</summary>
+        <p>대학원 수업의 버스 안내 시스템 실험입니다. <b>동의하면</b> 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다(이름·IP·좌표는 저장하지 않음). <b>동의하지 않아도</b> 그대로 쓸 수 있고 질문과 답을 저장하지 않습니다.</p>
+        <p>답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다. <span id="geminiNote"></span> 서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</p>
+        <p id="contactNote"></p>
+      </details>
+    </div>
+    <form id="form" autocomplete="off">
+      <input id="q" placeholder="예: 제대병원 옆 식당인데 공항 가려면?" maxlength="500">
+      <button id="send" type="submit">보내기</button>
+    </form>
+  </section>
+  <section class="mapwrap">
+    <div id="map"></div>
+    <div class="pickhint" id="pickHint">지도를 눌러 출발 위치를 고르세요</div>
+    <div class="maperr" id="mapErr"></div>
+  </section>
+</div>
+<script>
+const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
+const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 도구
+const EXAMPLES = ["제대병원 옆 식당인데 공항 가려면?", "넥슨컴퓨터박물관에서 민속오일장 가는 법",
+                  "지금 제주시청에서 제주대 가는 버스 언제 와?", "365번 첫차 몇 시야?", "여기서 가까운 정류장 알려줘"];
+const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
+const WALK = "#6b7486";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+let session = null;
+try { session = localStorage.getItem("busSession"); } catch (e) {}
+if (!session) { session = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem("busSession", session); } catch (e) {} }
+let userLoc = null, pickMode = false, map = null, overlays = [], meOverlay = null, lastItems = null;
+
+/* ---------- 지도 ---------- */
+function mapError(html) { const el = $("mapErr"); el.innerHTML = html; el.style.display = "block"; }
+const HELP = PUBLIC ? `<p>지도 없이도 질문과 답은 그대로 쓸 수 있습니다.</p>` : `<p>Kakao Developers → 내 애플리케이션 → 이 앱에서</p>
+  <ol><li><b>플랫폼 → Web → 사이트 도메인</b>에 <code>http://localhost:${location.port || 80}</code> 와 <code>http://127.0.0.1:${location.port || 80}</code> 추가</li>
+  <li><b>제품 설정 → 카카오맵</b> 사용 설정이 켜져 있는지 확인</li>
+  <li>.env의 <code>KAKAO_JAVASCRIPT_KEY</code>가 이 앱의 JavaScript 키인지 확인</li></ol>
+  <p>지도 없이도 질문·답은 계속 됩니다.</p>`;
+function loadMap() {
+  if (!KAKAO_JS_KEY || KAKAO_JS_KEY.startsWith("{{")) { mapError("<h3>지도 키가 없습니다</h3>.env에 KAKAO_JAVASCRIPT_KEY를 넣고 서버를 다시 켜세요."); return; }
+  const s = document.createElement("script");
+  s.src = "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=" + encodeURIComponent(KAKAO_JS_KEY);
+  s.onload = () => { try { kakao.maps.load(initMap); } catch (e) { mapError("<h3>지도를 열지 못했습니다</h3>" + HELP); } };
+  s.onerror = () => mapError("<h3>지도 스크립트를 불러오지 못했습니다</h3>" + HELP);
+  document.head.appendChild(s);
+  setTimeout(() => { if (!map) mapError("<h3>지도가 열리지 않습니다</h3>" + HELP); }, 6000);
+}
+function initMap() {
+  map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(33.38, 126.55), level: 10 });
+  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  kakao.maps.event.addListener(map, "click", (e) => {
+    if (!pickMode) return;
+    setLoc(e.latLng.getLat(), e.latLng.getLng(), "지도에서 고른 위치");
+    setPick(false);
+  });
+  $("mapErr").style.display = "none";
+  if (userLoc) drawMe();
+  if (lastItems) draw(lastItems.items, lastItems.idx);
+}
+const LL = (p) => new kakao.maps.LatLng(p[0], p[1]);
+function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
+  if (!a || !b) return false;
+  const dy = (a[0] - b[0]) * 110540, dx = (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180);
+  return Math.hypot(dx, dy) <= m;
+}
+function clearMap() { overlays.forEach((o) => o.setMap(null)); overlays = []; }
+function pin(p, html, cls, color) {
+  const el = document.createElement("div");
+  el.className = "pin " + (cls || "");
+  if (color) el.style.setProperty("--c", color);
+  el.innerHTML = (html ? `<div class="lbl">${html}</div>` : "") + `<div class="dot"></div>`;
+  const ov = new kakao.maps.CustomOverlay({ position: LL(p), content: el, yAnchor: 1, zIndex: cls === "stop" ? 2 : 4 });
+  ov.setMap(map); overlays.push(ov);
+}
+function line(path, color, dashed) {
+  if (!path || path.length < 2) return;
+  const pl = new kakao.maps.Polyline({ path: path.map(LL), strokeWeight: dashed ? 4 : 6, strokeColor: color,
+                                       strokeOpacity: dashed ? 0.9 : 0.85, strokeStyle: dashed ? "shortdash" : "solid" });
+  pl.setMap(map); overlays.push(pl);
+}
+function drawMe() {
+  if (!map || !userLoc) return;
+  if (meOverlay) meOverlay.setMap(null);
+  const el = document.createElement("div"); el.className = "me-dot"; el.title = "내 위치";
+  meOverlay = new kakao.maps.CustomOverlay({ position: LL(userLoc), content: el, zIndex: 6 });
+  meOverlay.setMap(map);
+}
+function fit(points) {
+  if (!points.length) return;
+  if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
+  const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p))); map.setBounds(b, 60, 40, 40, 40);
+}
+function draw(items, idx = 0) {
+  lastItems = { items, idx };
+  if (!map) return;
+  clearMap();
+  const pts = [];
+  const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length && x.result._geo);
+  if (trip) {
+    const r = trip.result, O = r._geo.origin, D = r._geo.destination, opt = r.options[Math.min(idx, r.options.length - 1)];
+    const buses = (opt._geo || []).filter((l) => l.kind === "bus");
+    // 출발지 바로 옆에서 타거나 목적지 바로 옆에서 내리면 표시를 하나로 합친다 (글씨 겹침 방지)
+    const joinStart = buses.length && near(O, buses[0].board), joinEnd = buses.length && near(D, buses[buses.length - 1].alight);
+    // 600m 안이면 출발지·목적지는 이름표 없이 점만 (탑승·하차 이름표와 겹치지 않게)
+    const closeStart = buses.length && near(O, buses[0].board, 600), closeEnd = buses.length && near(D, buses[buses.length - 1].alight, 600);
+    if (!joinStart) pin(O, closeStart ? null : "출발 · " + esc(O[2]), "start");
+    if (!joinEnd) pin(D, closeEnd ? null : "도착 · " + esc(D[2]), "end");
+    pts.push(O, D);
+    let prev = O, k = 0;
+    for (const leg of opt._geo || []) {
+      if (leg.kind === "bus") {
+        const c = COLORS[k++ % COLORS.length], first = leg === buses[0], last = leg === buses[buses.length - 1];
+        line([prev, leg.board], WALK, true);
+        line(leg.path, c, false); leg.path.forEach((p) => pts.push(p));
+        pin(leg.board, `${first && joinStart ? "출발 · " : ""}${esc(leg.route)}번 ${esc(leg.board[3])} 탑승<br><small>${esc(leg.board[2])}</small>`,
+            first && joinStart ? "start" : "board", first && joinStart ? null : c);
+        pin(leg.alight, `${last && joinEnd ? "도착 · " : ""}${esc(leg.alight[3])} 하차<br><small>${esc(leg.alight[2])}</small>`,
+            last && joinEnd ? "end" : "alight", last && joinEnd ? null : c);
+        prev = leg.alight;
+      } else if (leg.kind === "walk" && (leg.path || []).length === 2 && leg.path[0] && leg.path[1]) {
+        line(leg.path, WALK, true); prev = leg.path[1];
+      }
+    }
+    line([prev, D], WALK, true);
+  } else {
+    const named = new Set();  // 같은 이름 정류장(길 양쪽)은 이름표를 한 번만
+    const label = (name) => { if (named.has(name)) return null; named.add(name); return esc(name); };
+    for (const it of items) {
+      const r = it.result || {}, g = r._geo || {};
+      if (it.tool === "search_place") (r.places || []).slice(0, 5).forEach((p) => { pin([p.lat, p.lon], esc(p.name), "place"); pts.push([p.lat, p.lon]); });
+      if (it.tool === "find_stations") (r.stations || []).slice(0, 5).forEach((s) => { pin([s.lat, s.lon], label(s.name), "stop"); pts.push([s.lat, s.lon]); });
+      (g.points || []).forEach((p) => { pin(p, label(p[2]), "stop"); pts.push(p); });
+      (g.lines || []).forEach((l, i) => {
+        const c = COLORS[i % COLORS.length];
+        line(l.path, c, false); l.path.forEach((p) => pts.push(p));
+        if (l.path.length) pin(l.path[l.path.length - 1], `${esc(l.route)}번 → ${esc(l.to)}`, "end", c);
+      });
+      if (g.center) pts.push(g.center);
+    }
+  }
+  if (userLoc) pts.push(userLoc);
+  fit(pts);
+}
+
+/* ---------- 위치 ---------- */
+function setLoc(lat, lon, how) {
+  userLoc = [lat, lon];
+  $("locText").innerHTML = `위치: <b>${esc(how)}</b> (${lat.toFixed(4)}, ${lon.toFixed(4)}) · 질문에 '여기', '내 위치'라고 쓰면 이 위치를 씁니다`;
+  drawMe();
+  if (map) { map.setCenter(LL(userLoc)); if (map.getLevel() > 5) map.setLevel(5); }
+}
+function setPick(on) {
+  pickMode = on; $("btnPick").classList.toggle("on", on); $("pickHint").style.display = on ? "block" : "none";
+}
+$("btnPick").onclick = () => setPick(!pickMode);
+$("btnGps").onclick = () => {
+  if (!navigator.geolocation) { alert("이 브라우저는 위치를 지원하지 않습니다"); return; }
+  $("btnGps").textContent = "📍 찾는 중…";
+  navigator.geolocation.getCurrentPosition(
+    (p) => { $("btnGps").textContent = "📍 내 위치"; setLoc(p.coords.latitude, p.coords.longitude, "내 위치(브라우저)"); },
+    (e) => { $("btnGps").textContent = "📍 내 위치"; alert("위치를 가져오지 못했습니다: " + e.message + "\n'지도에서 위치 고르기'를 써 보세요."); },
+    { enableHighAccuracy: true, timeout: 10000 });
+};
+
+/* ---------- 대화 ---------- */
+function fmtAnswer(t) {
+  const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
+  return lines.map((l) => {
+    if (/^근거[:：]/.test(l.trim())) return `<span class="basis">${l}</span>`;
+    if (/^\s*[-*]\s+/.test(l)) return "• " + l.replace(/^\s*[-*]\s+/, "");
+    return l;
+  }).join("<br>");
+}
+function addMsg(cls, html) {
+  const el = document.createElement("div"); el.className = "msg " + cls; el.innerHTML = html;
+  $("msgs").appendChild(el); $("msgs").scrollTop = $("msgs").scrollHeight; return el;
+}
+function optCards(items, holder) {
+  const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length);
+  if (!trip) return;
+  const wrap = document.createElement("div"); wrap.className = "opts";
+  trip.result.options.forEach((o, i) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (i === 0 ? " sel" : "");
+    b.innerHTML = `<div class="t">${esc(o.leave_at)} 출발 → ${esc(o.arrive_at)} 도착 · ${o.total_min}분 · ${o.transfers ? "환승 " + o.transfers + "회" : "환승 없음"}</div>
+      <ol>${o.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
+    b.onclick = () => { wrap.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); draw(items, i); };
+    wrap.appendChild(b);
+  });
+  holder.appendChild(wrap);
+}
+/* 공개용 모드: 저장 동의, 답 평가 */
+if (REALTIME) document.getElementById("rtNote").textContent = "시간표 + 실시간 도착 예정";
+if (PUBLIC) {
+  document.getElementById("consentBox").hidden = false;
+  // 무료 등급은 Google이 입력을 제품 개선에 쓸 수 있음 → 확인되지 않으면 그렇게 알림
+  const geminiNote = (paid) => { document.getElementById("geminiNote").textContent = paid ? "" : "지금은 Gemini 무료 등급이라 Google이 보낸 내용을 제품 개선에 쓸 수 있습니다."; };
+  geminiNote(false);
+  fetch("/api/config").then((r) => r.json()).then((c) => { geminiNote(c.gemini_paid);
+    if (c.contact) document.getElementById("contactNote").textContent = "문의·삭제 요청: " + c.contact; }).catch(() => {});
+  document.querySelector(".now").style.display = "none";
+  try { document.getElementById("consent").checked = localStorage.getItem("busConsent") === "1"; } catch (e) {}
+  document.getElementById("consent").onchange = (e) => { try { localStorage.setItem("busConsent", e.target.checked ? "1" : "0"); } catch (x) {} };
+}
+function rateBox(id, holder) {
+  const w = document.createElement("div"); w.className = "rate";
+  w.innerHTML = `<span>이 답이 맞았나요?</span><button type="button" data-r="good">👍 맞아요</button><button type="button" data-r="bad">👎 틀려요</button>`;
+  const send = async (rating, comment) => {
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, rating, comment }) }).catch(() => null);
+    w.textContent = r && r.ok ? "의견 고맙습니다." : "의견을 보내지 못했습니다.";
+  };
+  w.querySelector('[data-r="good"]').onclick = () => send("good", "");
+  w.querySelector('[data-r="bad"]').onclick = () => {
+    w.innerHTML = `<input maxlength="300" placeholder="무엇이 틀렸나요? (선택)" aria-label="틀린 점"><button type="button">보내기</button>`;
+    w.querySelector("button").onclick = () => send("bad", w.querySelector("input").value);
+  };
+  holder.appendChild(w);
+}
+let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최근 대화를 함께 보냄
+async function ask(text) {
+  addMsg("me", esc(text));
+  const wait = addMsg("bot typing", "버스 시간표를 확인하는 중…");
+  $("send").disabled = true;
+  const body = { session, message: text };
+  if (userLoc) { body.lat = userLoc[0]; body.lon = userLoc[1]; }
+  if (PUBLIC) { body.consent = $("consent").checked; body.history = turns.slice(-4); }
+  if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
+  try {
+    const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json();
+    wait.remove();
+    if (d.error) { addMsg("bot", "오류: " + esc(d.error)); return; }
+    const el = addMsg("bot", fmtAnswer(d.answer || "(답 없음)"));
+    if (PUBLIC && d.answer) turns.push({ q: text.slice(0, 500), a: d.answer.slice(0, 4000) });
+    if (d.tools && d.tools.length) {
+      const t = document.createElement("div"); t.className = "tools";
+      t.innerHTML = d.tools.map((x) => `<span class="tool">${esc(x.tool)}</span>`).join("");
+      el.appendChild(t);
+    }
+    optCards(d.map || [], el);
+    const m = document.createElement("div"); m.className = "meta";
+    m.textContent = PUBLIC ? `기준 ${d.now} · ${d.sec}초` : `기준 ${d.now} · ${d.sec}초 · LLM ${d.usage.llm_calls}회 · 약 $${d.usage.cost_usd.toFixed(4)}`;
+    el.appendChild(m);
+    if (PUBLIC && d.answer_id) rateBox(d.answer_id, el);
+    if ((d.map || []).length) draw(d.map, 0);
+    $("msgs").scrollTop = $("msgs").scrollHeight;
+  } catch (e) {
+    wait.remove(); addMsg("bot", "서버에 연결하지 못했습니다: " + esc(e.message));
+  } finally { $("send").disabled = false; $("q").focus(); }
+}
+$("form").onsubmit = (e) => { e.preventDefault(); const t = $("q").value.trim(); if (!t) return; $("q").value = ""; ask(t); };
+$("btnReset").onclick = async () => {
+  await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
+  $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; turns = [];
+};
+EXAMPLES.forEach((t) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = t; c.onclick = () => ask(t); $("examples").appendChild(c); });
+loadMap();
+</script>
+</body>
+</html>

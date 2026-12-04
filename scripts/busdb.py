@@ -1,0 +1,641 @@
+"""버스 DB 도구 (DESIGN_v2.md 5장). 에이전트가 부르는 함수들 = 사실은 전부 여기서 나온다.
+
+search_place · find_stations · nearby_stations · station_departures · route_info · route_times · plan_trip
+
+확인용:
+  python -I -X utf8 scripts/busdb.py find_stations name=제대병원
+  python -I -X utf8 scripts/busdb.py station_departures station=제주대학교병원 after=14:00
+  python -I -X utf8 scripts/busdb.py plan_trip origin=33.4691,126.5474 destination=제주국제공항 depart_at=14:00
+  (--now "2026-12-01 14:00" 으로 기준 시각 고정)
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sqlite3
+import sys
+from collections import defaultdict
+from datetime import date as Date, datetime, timedelta
+from pathlib import Path
+
+import holidays
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build_db as B  # noqa: E402  (이름 유사도·줄임말 사전을 같이 쓴다)
+import kakao  # noqa: E402
+import planner as P  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+DB = ROOT / "data" / "bus.db"
+WEEKDAY_KO = "월화수목금토일"
+ACCESS_RADIUS = 700
+TRANSFER_COST = 5  # 경로 정렬에서 환승 1회 = 5분
+HERE_WORDS = {"현재 위치", "현재위치", "내 위치", "내위치", "여기", "지금 위치", "current", "here"}
+
+
+def hhmm(m: int | None) -> str:
+    if m is None:
+        return ""
+    m = int(m)
+    return f"{(m // 60) % 24:02d}:{m % 60:02d}" + ("(다음날)" if m >= 1440 else "")
+
+
+def parse_hhmm(s: str | None) -> int | None:
+    if not s:
+        return None
+    m = re.match(r"\s*(\d{1,2})\s*[:시]\s*(\d{1,2})?", str(s))
+    if not m:
+        return None
+    return int(m.group(1)) * 60 + int(m.group(2) or 0)
+
+
+def norm_route(r: str) -> str:
+    return re.sub(r"\s+|번|버스|노선", "", str(r or ""))
+
+
+class BusDB:
+    def __init__(self, path: Path = DB, now: datetime | None = None, location: tuple[float, float] | None = None):
+        self.con = sqlite3.connect(path, check_same_thread=False)
+        self.now = now or datetime.now()
+        self.location = location  # (위도, 경도) — 사용자 위치(CLI --loc, 나중에 브라우저)
+        self.stations = {sid: {"id": sid, "name": n, "lon": lon, "lat": lat, "dir": d}
+                         for sid, n, lon, lat, d in self.con.execute(
+                             "SELECT station_id, name, lon, lat, dir_tp FROM stations WHERE use_yn='Y'")}
+        self.route_meta = {rid: {"num": num, "nm": nm, "sub": sub, "use": use}
+                           for rid, num, nm, sub, use in self.con.execute(
+                               "SELECT route_id, route_num, route_nm, sub_nm, use_yn FROM routes")}
+        self.station_routes: dict[str, set[str]] = defaultdict(set)
+        for rid, sid in self.con.execute("SELECT route_id, station_id FROM route_stops"):
+            self.station_routes[sid].add(self.route_meta[rid]["num"])
+        self.timetabled = {n for (x,) in self.con.execute("SELECT DISTINCT route_num FROM tt_trips")
+                           for n in x.split(",")}
+        # '중문', '함덕'처럼 지역 이름만 말하면 그 지역의 환승정류장을 먼저 ('중문동' 정류장보다)
+        self.hubs: dict[str, str] = {}
+        for st in self.stations.values():
+            m = re.match(r"(.+?)환승정류장", B.norm(st["name"]))
+            if m and self.station_routes.get(st["id"]):
+                self.hubs.setdefault(m.group(1), st["name"])
+        self._day_cache: dict[tuple, dict] = {}
+        # 계절 조건(동절기 변경 행·동절기 미운행 회차)이 있는 회차와 기간들
+        self.season = {tid: (on, off) for tid, on, off in self.con.execute(
+            "SELECT trip_id, season_on, season_off FROM tt_trips WHERE season_on IS NOT NULL OR season_off IS NOT NULL")}
+        self.season_ranges = sorted({r for on, off in self.season.values() for r in (on, off) if r})
+
+    def runs_in_season(self, trip_id: str, md: str) -> bool:
+        on, off = self.season.get(trip_id, (None, None))
+        if on and not _in_range(md, on):
+            return False
+        return not (off and _in_range(md, off))
+
+    # ---------- 날짜 ----------
+    def day_info(self, d: str | Date | None = None) -> dict:
+        if d is None or d == "" or d == "오늘":
+            day = self.now.date()
+        elif isinstance(d, Date):
+            day = d
+        elif d == "내일":
+            day = self.now.date() + timedelta(days=1)
+        elif d == "모레":
+            day = self.now.date() + timedelta(days=2)
+        else:
+            day = datetime.strptime(str(d)[:10], "%Y-%m-%d").date()
+        hol = holidays.KR(years=[day.year]).get(day)
+        cls = "토·공휴일" if hol or day.weekday() >= 5 else "평일"
+        md = day.strftime("%m-%d")
+        return {"date": day.isoformat(), "weekday": WEEKDAY_KO[day.weekday()], "day_class": cls,
+                "holiday": hol or "", "md": md,
+                "winter": any(_in_range(md, r) for r in getattr(self, "season_ranges", []))}
+
+    def _day(self, di: dict) -> dict:
+        """그날 운행하는 회차와 경로 탐색망 (요일 구분 × 계절 조건)."""
+        key = (di["day_class"], tuple(_in_range(di["md"], r) for r in self.season_ranges))
+        if key in self._day_cache:
+            return self._day_cache[key]
+        rows = self.con.execute(
+            "SELECT tr.trip_id, tr.route_num, t.service_type, t.service_note, t.direction_title, t.table_id "
+            "FROM tt_trips tr JOIN tt_tables t USING(table_id) WHERE t.day_type IN ('매일', ?)",
+            (di["day_class"],)).fetchall()
+        valid: dict[str, dict] = {}
+        for trip_id, rnum, stype, snote, dtitle, tid in rows:
+            if stype == "크루즈 입항일 운행":
+                continue
+            if not self.runs_in_season(trip_id, di["md"]):
+                continue
+            notes = " · ".join(x for x in [stype if stype != "일반" else "", snote] if x)
+            valid[trip_id] = {"route_num": rnum, "notes": notes, "table": tid, "direction_title": dtitle}
+        st_rows = [r for r in self.con.execute(
+            "SELECT trip_id, route_id, ord, station_id, minute, est FROM stop_times ORDER BY trip_id, ord")
+            if r[0].split("#")[0] in valid]
+        net = P.Network(self.stations, st_rows, valid)
+        self._day_cache[key] = {"valid": valid, "net": net}
+        return self._day_cache[key]
+
+    # ---------- 이름 → 정류소 ----------
+    def _station_groups(self, name: str, min_sim: float = 0.7, limit: int = 5) -> list[dict]:
+        q = B.norm(name)
+        q = B.ALIASES.get(q, q)
+        hub = self.hubs.get(q)
+        scored = []
+        for sid, st in self.stations.items():
+            if not self.station_routes.get(sid):
+                continue
+            s = 1.0 if hub and st["name"] == hub else B.sim(q, st["name"])
+            if s < 1.0 and not any(v.startswith(q[:2]) for v in B.name_variants(st["name"])):
+                # 질문 이름과 앞부분이 다른 정류소는 낮춘다: '중앙로사거리' → '사거리' 정류장 (평가 A04에서 발견)
+                s *= 0.9
+            if s >= min_sim:
+                scored.append((s, st["name"], sid))
+        groups: dict[str, dict] = {}
+        for s, nm, sid in sorted(scored, key=lambda x: (-x[0], len(x[1]))):
+            g = groups.setdefault(nm, {"name": nm, "score": round(s, 2), "station_ids": []})
+            g["station_ids"].append(sid)
+        out = list(groups.values())[:limit]
+        for g in out:
+            sts = [self.stations[s] for s in g["station_ids"]]
+            g["lat"] = round(sum(x["lat"] for x in sts) / len(sts), 6)
+            g["lon"] = round(sum(x["lon"] for x in sts) / len(sts), 6)
+            g["routes"] = sorted({r for s in g["station_ids"] for r in self.station_routes[s]}, key=_route_key)
+        return out
+
+    def _resolve_station(self, station: str) -> tuple[list[str], str, list[dict]]:
+        """(정류소 ID들, 해석한 이름, 후보) — 이름이 같은 정류소(길 건너편 포함)는 함께 쓴다."""
+        if re.fullmatch(r"\d{9}", str(station).strip()):
+            sid = str(station).strip()
+            nm = self.stations.get(sid, {}).get("name", "")
+            ids = [s for s, st in self.stations.items() if st["name"] == nm] or [sid]
+            return ids, nm, []
+        groups = self._station_groups(station, limit=10)
+        if not groups:
+            return [], "", []
+        top = groups[0]
+        # 똑같이 잘 맞는 이름이 1km 안에 여럿이면 함께 쓴다: '중앙로터리' = 중앙로터리 + 중앙로터리/제주권역재활병원
+        # (한쪽만 쓰면 반대 방향 버스만 보임 — 평가 A01에서 발견)
+        tie = [g for g in groups if g["score"] >= top["score"] - 0.02
+               and P.haversine(top["lat"], top["lon"], g["lat"], g["lon"]) <= 1000]
+        ids = [s for g in tie for s in g["station_ids"]]
+        name = top["name"] if len(tie) == 1 else " / ".join(g["name"] for g in tie[:4])
+        return ids, name, [g for g in groups if g not in tie]
+
+    def _resolve_for_route(self, name: str, rnum: str) -> tuple[list[str], str]:
+        """노선을 알 때의 정류장 해석: 그 노선이 지나는 정류소 중에서 찾고, 시간표에 시각이 적힌 정류소(est=0)를 우선.
+        '삼양'(351번), '수산 방향'(320번)처럼 섬 전체에서는 애매한 이름을 노선 안에서 풀기 위함 (평가 A02·A06에서 발견)."""
+        rids = [rid for rid, m in self.route_meta.items() if _route_match(m["num"], rnum)]
+        if not rids:
+            return [], ""
+        ph = ",".join("?" * len(rids))
+        on_route = {s for (s,) in self.con.execute(f"SELECT DISTINCT station_id FROM route_stops WHERE route_id IN ({ph})", rids)}
+        timed = {s for (s,) in self.con.execute(
+            f"SELECT DISTINCT station_id FROM stop_times WHERE est=0 AND route_id IN ({ph})", rids)}
+        q = B.ALIASES.get(B.norm(name), B.norm(name))
+        best: dict[str, float] = {}
+        for sid in on_route:
+            st = self.stations.get(sid)
+            if not st:
+                continue
+            s = B.sim(q, st["name"]) + (0.05 if sid in timed else 0)
+            if s >= 0.6:
+                best[sid] = s
+        if not best:
+            return [], ""
+        top = max(best.values())
+        ids = [s for s, v in best.items() if v >= top - 0.02]
+        names = sorted({self.stations[s]["name"] for s in ids})
+        return ids, " / ".join(names[:4])
+
+    # ---------- 도구 ----------
+    def search_place(self, query: str) -> dict:
+        out = {"query": query}
+        if kakao.available():
+            try:
+                near = self.location
+                out["places"] = kakao.search(query, size=5, near=near)
+                if out["places"]:
+                    return out
+            except Exception as e:  # noqa: BLE001
+                out["kakao_error"] = str(e)[:120]
+        else:
+            out["note"] = "카카오 API 키가 없어 정류소 이름으로만 찾았습니다"
+        out["places"] = [{"name": g["name"] + " (정류장)", "lat": g["lat"], "lon": g["lon"], "source": "정류소",
+                          "routes": g["routes"][:12]} for g in self._station_groups(query, 0.6)]
+        return out
+
+    def find_stations(self, name: str) -> dict:
+        groups = self._station_groups(name, 0.6)
+        return {"query": name, "stations": [
+            {"name": g["name"], "match": g["score"], "station_ids": g["station_ids"], "lat": g["lat"],
+             "lon": g["lon"], "routes": g["routes"],
+             "routes_with_timetable": [x for x in g["routes"] if x in self.timetabled]} for g in groups]}
+
+    def nearby_stations(self, lat: float, lon: float, radius_m: int = 500, limit: int = 8) -> dict:
+        lat, lon = float(lat), float(lon)
+        rows = []
+        for sid, st in self.stations.items():
+            if not self.station_routes.get(sid):
+                continue
+            d = P.haversine(lat, lon, st["lat"], st["lon"])
+            if d <= radius_m:
+                rows.append((d, sid))
+        rows.sort()
+        out, seen = [], set()
+        for d, sid in rows:
+            st = self.stations[sid]
+            key = (st["name"], st["dir"])
+            if key in seen:
+                continue
+            seen.add(key)
+            out.append({"name": st["name"], "station_id": sid, "meters": round(d), "walk_min": P.walk_min(d),
+                        "routes": sorted(self.station_routes[sid], key=_route_key)[:15]})
+            if len(out) >= limit:
+                break
+        return {"center": [lat, lon], "radius_m": radius_m, "stations": out,
+                "_geo": {"center": [lat, lon], "points": [[self.stations[x["station_id"]]["lat"],
+                                                           self.stations[x["station_id"]]["lon"], x["name"]] for x in out]}}
+
+    def station_departures(self, station: str, after: str | None = None, route: str | None = None,
+                           date: str | None = None, limit: int = 10) -> dict:
+        di = self.day_info(date)
+        ids, name, groups = self._resolve_station(station)
+        if not ids:
+            return {"error": f"'{station}' 정류장을 찾지 못함", "day": di}
+        t = parse_hhmm(after)
+        if t is None:
+            t = self.now.hour * 60 + self.now.minute if di["date"] == self.now.date().isoformat() else 0
+        day = self._day(di)
+        rnum = norm_route(route) if route else None
+        q = ("SELECT s.trip_id, s.station_id, s.minute, s.est, s.ord, s.route_id FROM stop_times s "
+             f"WHERE s.station_id IN ({','.join('?' * len(ids))}) AND s.minute >= ? ORDER BY s.minute")
+        out = []
+        for trip_id, sid, minute, est, _ord, rid in self.con.execute(q, (*ids, t)):
+            base = trip_id.split("#")[0]
+            v = day["valid"].get(base)
+            if not v:
+                continue
+            if rnum and not _route_match(v["route_num"], rnum):
+                continue
+            nxt, last, turn = self._trip_after(trip_id, _ord)
+            if last is None:  # 종점 도착만 하는 회차는 출발로 치지 않음
+                continue
+            item = {"time": hhmm(minute), "est": bool(est), "route": v["route_num"], "toward": last, "next_stop": nxt}
+            if turn and turn != last:
+                item["turns_at"] = turn  # 왕복 회차: 이 구간의 끝(돌아 나오는 곳)
+            if v["notes"]:
+                item["notes"] = v["notes"]
+            out.append(item)
+            if len(out) >= limit:
+                break
+        res = {"station": name, "station_ids": ids, "day": di, "after": hhmm(t), "departures": out,
+               "_geo": {"points": [[self.stations[s]["lat"], self.stations[s]["lon"], name] for s in ids]}}
+        if len(groups) > 1 and groups[1]["score"] >= groups[0]["score"] - 0.05:
+            res["other_candidates"] = [g["name"] for g in groups[1:4]]
+        if not out:
+            res["note"] = "조건에 맞는 출발이 없음 (막차 이후이거나 이 요일에 운행하지 않음)"
+        return res
+
+    def _trip_after(self, trip_id: str, ord_: int) -> tuple[str | None, str | None, str | None]:
+        """(다음 정류소, 회차의 종점(왕복이면 마지막 구간 끝), 지금 구간의 끝) 이름."""
+        base = trip_id.split("#")[0]
+        rows = self.con.execute(
+            "SELECT trip_id, ord, station_id FROM stop_times WHERE trip_id >= ? AND trip_id < ? ORDER BY trip_id, ord",
+            (base, base + "$")).fetchall()
+        after = [r for r in rows if (r[0], r[1]) > (trip_id, ord_)]
+        if not after:
+            return None, None, None
+        nm = lambda sid: self.stations.get(sid, {}).get("name", sid)  # noqa: E731
+        seg = [r for r in rows if r[0] == trip_id]
+        return nm(after[0][2]), nm(rows[-1][2]), nm(seg[-1][2])
+
+    def route_info(self, route: str, date: str | None = None) -> dict:
+        di = self.day_info(date)
+        r = norm_route(route)
+        tables = [t for t in self.con.execute(
+            "SELECT table_id, route_nums, day_type, service_type, service_note, effective_date, direction_title, "
+            "stops, group_name FROM tt_tables") if any(_route_match(n, r) for n in json.loads(t[1]))]
+        variants = [{"variant": m["nm"], "to": m["sub"]} for rid, m in self.route_meta.items()
+                    if _route_match(m["num"], r) and m["use"] == "Y"]
+        if not tables:
+            if variants:
+                return {"route": r, "note": "노선은 운행 중(공공 API)이지만 시간표 자료가 없음", "variants": variants[:10]}
+            return {"route": r, "error": "자료에 없는 노선 번호"}
+        dirs = []
+        for tid, nums, dtype, stype, snote, eff, dtitle, stops, gname in tables:
+            trips = self.con.execute("SELECT trip_id, route_num, times FROM tt_trips WHERE table_id=?",
+                                     (tid,)).fetchall()
+            hdr = json.loads(stops)
+            starts = []
+            for trip_id, rn, times in trips:
+                if not _route_match(rn, r) or not self.runs_in_season(trip_id, di["md"]):
+                    continue
+                ts = json.loads(times)
+                i = next((k for k, v in enumerate(ts) if v is not None), None)
+                if i is not None:
+                    starts.append((ts[i], hdr[i]))
+            starts.sort()
+            dirs.append({
+                "direction": dtitle or f"{hdr[0]} → {hdr[-1]}", "timetable_stops": hdr,
+                "timetable_day_type": dtype, "runs_on_date": dtype in ("매일", di["day_class"]),
+                "trips_per_day": len(starts),
+                "first": f"{hhmm(starts[0][0])} {starts[0][1]} 출발" if starts else None,
+                "last": f"{hhmm(starts[-1][0])} {starts[-1][1]} 출발" if starts else None,
+                "service": " · ".join(x for x in [stype if stype != "일반" else "", snote] if x),
+                "effective_date": eff})
+        res = {"route": r, "day": di, "directions": dirs, "variants": variants[:12], "_geo": {"lines": self._route_lines(r)}}
+        if not any(d["runs_on_date"] for d in dirs):
+            have = sorted({d["timetable_day_type"] for d in dirs})
+            ref = "; ".join(f"{d['direction']}: 첫차 {d['first']}, 막차 {d['last']}" for d in dirs if d["first"])
+            res["note"] = (f"{di['date']}({di['weekday']})은 {di['day_class']}인데, 이 노선은 "
+                           f"{'·'.join(have)} 시간표만 있음 → 이 날 운행 자료 없음. 참고({'·'.join(have)}): {ref}")
+        return res
+
+    def _route_lines(self, r: str, max_lines: int = 4) -> list[dict]:
+        """지도용: 노선 변형의 경로 좌표 (정류소 수가 많은 변형부터, 서로 다른 종점 우선)."""
+        rids = sorted((rid for rid, m in self.route_meta.items() if _route_match(m["num"], r) and m["use"] == "Y"),
+                      key=lambda rid: -len(self._path_ids(rid)))
+        out, ends = [], set()
+        for rid in rids:
+            ids = self._path_ids(rid)
+            if not ids or (ids[0], ids[-1]) in ends:
+                continue
+            ends.add((ids[0], ids[-1]))
+            out.append({"route": self.route_meta[rid]["num"], "to": self.route_meta[rid]["sub"],
+                        "path": [[self.stations[s]["lat"], self.stations[s]["lon"]] for s in ids if s in self.stations]})
+            if len(out) >= max_lines:
+                break
+        return out
+
+    def _path_ids(self, rid: str) -> list[str]:
+        return [s for (s,) in self.con.execute("SELECT station_id FROM route_stops WHERE route_id=? ORDER BY ord", (rid,))]
+
+    def route_times(self, route: str, station: str | None = None, toward: str | None = None,
+                    date: str | None = None, time_from: str | None = None, time_to: str | None = None,
+                    limit: int = 40) -> dict:
+        di = self.day_info(date)
+        r = norm_route(route)
+        day = self._day(di)
+        trips = [b for b, v in day["valid"].items() if _route_match(v["route_num"], r)]
+        if not trips:
+            info = self.route_info(r, date)
+            return {"route": r, "day": di, "times": [], "note": info.get("error") or "이 날짜에 운행하는 회차 없음",
+                    "variants": info.get("variants")}
+        ids, name = [], None
+        if station:
+            ids, name = self._resolve_for_route(station, r)  # 노선 안에서 먼저
+            if not ids:
+                ids, name, _ = self._resolve_station(station)
+            if not ids:
+                return {"error": f"'{station}' 정류장을 찾지 못함"}
+        tw_ids, tw_name = set(), None
+        if toward:  # 노선 안에서 가장 잘 맞는 정류장(들)만 — '중문'이 중문동 같은 앞 정류장에 붙지 않게
+            tw, tw_name = self._resolve_for_route(toward, r)
+            tw_ids = set(tw)
+            if not tw_ids:
+                gs = self._station_groups(toward, 0.7, 5)
+                tw_ids = {s for g in gs if g["score"] >= gs[0]["score"] - 0.05 for s in g["station_ids"]}
+        lo, hi = parse_hhmm(time_from), parse_hhmm(time_to)
+        cands = []  # (item, 시간표 표 ID, 그곳에 닿는지, 경로상 그쪽인지)
+        for base in trips:
+            rows = self.con.execute("SELECT trip_id, ord, station_id, minute, est, route_id FROM stop_times "
+                                    "WHERE trip_id >= ? AND trip_id < ? ORDER BY trip_id, ord", (base, base + "$")).fetchall()
+            if not rows:
+                continue
+            if ids:
+                hits = [k for k, x in enumerate(rows) if x[2] in ids and k < len(rows) - 1]
+                if not hits:
+                    continue
+            else:
+                hits = [0]
+            for k in hits:
+                arr, on_path = None, False
+                if tw_ids:
+                    arr = next((x for x in rows[k + 1:] if x[2] in tw_ids), None)
+                    on_path = bool({sid for (sid,) in self.con.execute(
+                        "SELECT station_id FROM route_stops WHERE route_id=? AND ord>?", (rows[k][5], rows[k][1]))} & tw_ids)
+                t = rows[k][3]
+                if (lo is not None and t < lo) or (hi is not None and t > hi):
+                    continue
+                item = {"time": hhmm(t), "est": bool(rows[k][4]), "from": self.stations.get(rows[k][2], {}).get("name"),
+                        "toward": self.stations.get(rows[-1][2], {}).get("name"), "_m": t}
+                if tw_ids:
+                    item["at_toward"] = f"{hhmm(arr[3])} 도착{'(추정)' if arr[4] else ''}" if arr else "그곳까지 가지 않는 회차"
+                if day["valid"][base]["notes"]:
+                    item["notes"] = day["valid"][base]["notes"]
+                cands.append((item, day["valid"][base]["table"], bool(arr), on_path))
+        if tw_ids:
+            # '○○ 방향' = 그쪽으로 가는 같은 방향(같은 시간표 표)의 회차 전체. 표 안에서 한 회차라도 ○○에 닿으면 그 표는 ○○ 방향.
+            # (351번 영주고 방향: 대부분 제주대에서 끝나고 일부만 영주고까지 — v1 정답 기준과 같음, 평가 A06에서 발견)
+            tables = {tb for _, tb, reach, _ in cands if reach}
+            # 시간표 머리글 순서로도 본다: 머리글에서 출발 정류장 열보다 ○○ 열이 뒤에 있는 표 (머리글 '영주고' 열이
+            # 정류소에 연결되지 않아 DB에는 영주고에 닿는 회차가 없는 경우 — 351번)
+            for tb in {c[1] for c in cands} - tables:
+                hdr = json.loads(self.con.execute("SELECT stops FROM tt_tables WHERE table_id=?", (tb,)).fetchone()[0])
+                xs = [B.sim(B.norm(toward), h) for h in hdr]
+                xi = max(range(len(hdr)), key=lambda i: xs[i]) if hdr else None
+                if xi is None or xs[xi] < 0.7:
+                    continue
+                if station:
+                    ss = [B.sim(B.norm(station), h) for h in hdr]
+                    si = max(range(len(hdr)), key=lambda i: ss[i])
+                    if ss[si] >= 0.6 and si < xi:
+                        tables.add(tb)
+                elif xi > 0:
+                    tables.add(tb)
+            cands = [c for c in cands if c[2] or c[3] or c[1] in tables]
+        out = [c[0] for c in cands]
+        out.sort(key=lambda x: x["_m"])
+        for x in out:
+            x.pop("_m")
+        res = {"route": r, "station": name or "(회차별 첫 정류장 기준)", "toward": tw_name or toward, "day": di,
+               "count": len(out), "times": out[:limit]}
+        if len(out) > limit:
+            res["truncated"] = f"{len(out)}개 중 {limit}개만"
+        return res
+
+    # ---------- 길찾기 ----------
+    def _endpoint(self, text) -> dict:
+        """'현재 위치' / '33.47,126.54' / 정류장 이름 / 장소 이름 → {lat, lon, label, how, stations?}"""
+        if isinstance(text, dict) and "lat" in text:
+            return {"lat": float(text["lat"]), "lon": float(text["lon"]), "label": text.get("label", "지정 좌표"), "how": "좌표"}
+        s = str(text or "").strip()
+        if s in HERE_WORDS or s.replace(" ", "") in {w.replace(" ", "") for w in HERE_WORDS}:
+            if not self.location:
+                return {"error": "사용자 위치를 모름 — 출발지를 물어봐야 함"}
+            return {"lat": self.location[0], "lon": self.location[1], "label": "현재 위치", "how": "사용자 위치"}
+        m = re.fullmatch(r"\s*(3[23]\.\d+)\s*,\s*(12[67]\.\d+)\s*", s)
+        if m:
+            return {"lat": float(m.group(1)), "lon": float(m.group(2)), "label": "지정 좌표", "how": "좌표"}
+        groups = self._station_groups(s, 0.6, 10)
+        if groups and groups[0]["score"] >= 0.9:
+            g = groups[0]
+            # 같은 이름으로 똑같이 잘 맞는 정류장이 1km 안에 여럿이면(공항 1·2·3·6번, 하차전용 …) 모두 걷기 0분으로
+            tie = [x for x in groups if x["score"] >= g["score"] - 0.02
+                   and P.haversine(g["lat"], g["lon"], x["lat"], x["lon"]) <= 1000]
+            ids = [sid for x in tie for sid in x["station_ids"]]
+            label = g["name"] if len(tie) == 1 else f"{s} (정류장 {len(tie)}곳)"
+            return {"lat": round(sum(x["lat"] for x in tie) / len(tie), 6), "lon": round(sum(x["lon"] for x in tie) / len(tie), 6),
+                    "label": label, "how": "정류장 이름", "stations": ids}
+        if kakao.available():
+            try:
+                places = kakao.search(s, size=3, near=self.location)
+                if places:
+                    p = places[0]
+                    return {"lat": p["lat"], "lon": p["lon"], "label": p["name"], "how": f"카카오 장소 검색({p['address']})"}
+            except Exception as e:  # noqa: BLE001
+                err = str(e)[:80]
+            else:
+                err = "검색 결과 없음"
+        else:
+            err = "카카오 키 없음"
+        if groups:
+            g = groups[0]
+            return {"lat": g["lat"], "lon": g["lon"], "label": g["name"], "how": f"정류장 이름 유사({g['score']}, {err})",
+                    "stations": g["station_ids"]}
+        return {"error": f"'{s}' 위치를 찾지 못함 ({err})"}
+
+    def _access(self, ep: dict) -> dict[str, tuple[int, int]]:
+        acc = {}
+        for radius in (ACCESS_RADIUS, 1200, 2000):
+            for sid, st in self.stations.items():
+                d = P.haversine(ep["lat"], ep["lon"], st["lat"], st["lon"])
+                if d <= radius:
+                    acc[sid] = (P.walk_min(d), round(d))
+            for sid in ep.get("stations", []):
+                acc[sid] = (0, 0)
+            if acc:
+                break
+        return acc
+
+    def plan_trip(self, origin, destination, depart_at: str | None = None, date: str | None = None) -> dict:
+        di = self.day_info(date)
+        o, d = self._endpoint(origin), self._endpoint(destination)
+        if "error" in o or "error" in d:
+            return {"error": o.get("error") or d.get("error"), "origin": o, "destination": d}
+        t0 = parse_hhmm(depart_at)
+        if t0 is None:
+            t0 = self.now.hour * 60 + self.now.minute if di["date"] == self.now.date().isoformat() else 6 * 60
+        day = self._day(di)
+        acc, egr = self._access(o), self._access(d)
+        straight = P.haversine(o["lat"], o["lon"], d["lat"], d["lon"])
+        res = {"origin": _ep_out(o), "destination": _ep_out(d), "depart_at": hhmm(t0), "day": di,
+               "straight_km": round(straight / 1000, 1), "options": []}
+        if straight < 600:
+            res["note"] = "출발지와 목적지가 가까워 걷는 편이 나음"
+            res["walk_min"] = P.walk_min(straight)
+            return res
+        seen, start = set(), t0
+        for _ in range(4):  # 가장 빠른 경로 + 다음 출발 경로들
+            found = day["net"].plan(acc, egr, start)
+            if not found:
+                break
+            for j in found:
+                key = tuple((l["trip"].trip_id if l["type"] == "bus" else l["type"]) for l in j["legs"])
+                if key not in seen:
+                    seen.add(key)
+                    res["options"].append(self._format_journey(j, t0))
+            first_bus = next((l for l in found[0]["legs"] if l["type"] == "bus"), None)
+            if not first_bus or len(res["options"]) >= 3:
+                break
+            walk0 = found[0]["legs"][0]["minutes"] if found[0]["legs"][0]["type"] == "walk_access" else 0
+            start = first_bus["board_time"] - walk0 + 1
+        # 환승 1회는 5분으로 친다: 환승을 더 해서 5분도 안 빨라지는 경로는 뺀다 (예: 1분 빠르려고 1정거장 더 갈아타기)
+        opts = res["options"]
+        opts = [x for x in opts if not any(y["transfers"] < x["transfers"] and
+                                           y["_arrive"] - x["_arrive"] < TRANSFER_COST * (x["transfers"] - y["transfers"])
+                                           for y in opts)]
+        opts.sort(key=lambda x: (x["_arrive"] + TRANSFER_COST * x["transfers"], x["_arrive"]))
+        for x in opts:
+            x.pop("_arrive")
+        res["options"] = opts[:3]
+        res["_geo"] = {"origin": [o["lat"], o["lon"], o.get("label", "출발")],
+                       "destination": [d["lat"], d["lon"], d.get("label", "도착")]}
+        if not res["options"]:
+            res["note"] = "이 시각 이후 탈 수 있는 경로를 찾지 못함 (막차 이후, 시간표 없는 노선, 또는 2회 환승으로도 닿지 않음)"
+        return res
+
+    def _format_journey(self, j: dict, t0: int) -> dict:
+        nm = lambda sid: self.stations.get(sid, {}).get("name", sid)  # noqa: E731
+        lg = j["legs"]
+        if len(lg) >= 2 and lg[-2]["type"] == "walk_transfer" and lg[-1]["type"] == "walk_egress":
+            # 내린 뒤 옆 정류장까지 걷고 다시 목적지로 걷는 것은 '걷기' 하나로
+            w, e = lg[-2], lg[-1]
+            j = {**j, "legs": lg[:-2] + [{"type": "walk_egress", "minutes": w["minutes"] + e["minutes"],
+                                           "meters": w["meters"] + e["meters"]}]}
+        legs, buses = [], [l for l in j["legs"] if l["type"] == "bus"]
+        leave = buses[0]["board_time"] - (j["legs"][0]["minutes"] if j["legs"][0]["type"] == "walk_access" else 0)
+        for l in j["legs"]:
+            if l["type"] == "walk_access":
+                if l["minutes"]:
+                    legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → {nm(l['to'])} 정류장")
+            elif l["type"] == "walk_transfer":
+                legs.append(f"환승 걷기 {l['minutes']}분({l['meters']}m): {nm(l['from'])} → {nm(l['to'])}")
+            elif l["type"] == "bus":
+                tr = l["trip"]
+                legs.append(f"{tr.route_num}번 탑승 {nm(l['board_stop'])} {hhmm(l['board_time'])}"
+                            f"{'(추정)' if l['board_est'] else ''} (다음 정류장 {nm(l['next_stop'])}, 종점 {nm(l['last_stop'])} 방면)"
+                            f" → {nm(l['alight_stop'])} {hhmm(l['alight_time'])}{'(추정)' if l['alight_est'] else ''} 하차"
+                            f", {l['n_stops']}개 정류장{(' · ' + tr.notes) if tr.notes else ''}")
+            elif l["type"] == "walk_egress" and l["minutes"]:
+                legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → 목적지")
+        # 지도용 좌표 (LLM에는 보내지 않음: '_'로 시작하는 키는 agent가 뺀다)
+        pt = lambda sid: [self.stations[sid]["lat"], self.stations[sid]["lon"]] if sid in self.stations else None  # noqa: E731
+        geo = []
+        for l in j["legs"]:
+            if l["type"] == "bus":
+                geo.append({"kind": "bus", "route": l["trip"].route_num,
+                            "path": [p for p in (pt(s) for s in l["stops_seq"]) if p],
+                            "board": [*pt(l["board_stop"]), nm(l["board_stop"]), hhmm(l["board_time"])],
+                            "alight": [*pt(l["alight_stop"]), nm(l["alight_stop"]), hhmm(l["alight_time"])]})
+            elif l["type"] == "walk_transfer":
+                geo.append({"kind": "walk", "path": [pt(l["from"]), pt(l["to"])]})
+            elif l["type"] == "walk_access":
+                geo.append({"kind": "walk", "from": "origin", "path": [pt(l["to"])]})
+            elif l["type"] == "walk_egress":
+                geo.append({"kind": "walk", "to": "destination", "path": []})
+        return {"leave_at": hhmm(leave), "arrive_at": hhmm(j["arrive"]), "total_min": j["arrive"] - leave,
+                "wait_min": leave - t0, "transfers": len(buses) - 1, "routes": [b["trip"].route_num for b in buses],
+                "steps": legs, "_arrive": j["arrive"], "_geo": geo}
+
+
+def _in_range(md: str, rng: str) -> bool:
+    """md='12-01', rng='11-01~02-28' (해를 넘는 기간 포함)."""
+    a, b = rng.split("~")
+    return a <= md <= b if a <= b else (md >= a or md <= b)
+
+
+def _ep_out(e: dict) -> dict:
+    return {k: e[k] for k in ("label", "how", "lat", "lon") if k in e}
+
+
+def _route_key(r: str):
+    m = re.match(r"(\d+)(?:-(\d+))?", r)
+    return (int(m.group(1)), int(m.group(2) or 0)) if m else (10 ** 6, 0)
+
+
+def _route_match(have: str, want: str) -> bool:
+    """'43' 질문은 43-1·43-2·43-3에, '302'는 302에만 (302-1 같은 수요맞춤형 번호는 따로)."""
+    have, want = norm_route(have), norm_route(want)
+    if have == want:
+        return True
+    return want == "43" and have.startswith("43-")
+
+
+def main() -> int:
+    args = sys.argv[1:]
+    now = None
+    if "--now" in args:
+        i = args.index("--now")
+        now = datetime.strptime(args[i + 1], "%Y-%m-%d %H:%M")
+        args = args[:i] + args[i + 2:]
+    loc = None
+    if "--loc" in args:
+        i = args.index("--loc")
+        loc = tuple(float(x) for x in args[i + 1].split(","))
+        args = args[:i] + args[i + 2:]
+    db = BusDB(now=now, location=loc)
+    fn, kw = args[0], dict(a.split("=", 1) for a in args[1:])
+    kw = {k: (int(v) if re.fullmatch(r"-?\d+", v) and k in ("limit", "radius_m") else v) for k, v in kw.items()}
+    print(json.dumps(getattr(db, fn)(**kw), ensure_ascii=False, indent=1, default=str))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

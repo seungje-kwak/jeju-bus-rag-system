@@ -1,0 +1,9 @@
+# 공개용 서버(scripts/server.py) 실행에 필요한 것만
+fastapi==0.165.0
+uvicorn==0.55.0
+google-genai==2.33.0
+pydantic==2.14.4
+python-dotenv==1.1.0
+requests==2.32.3
+holidays==0.107
+openpyxl==3.1.5

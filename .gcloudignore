@@ -1,0 +1,21 @@
+# gcloud run deploy --source 때 올리는 파일 (.dockerignore와 같은 것만). 확인: gcloud meta list-files-for-upload .
+*
+!Dockerfile
+!.dockerignore
+!requirements.txt
+!scripts/
+scripts/*
+!scripts/agent.py
+!scripts/build_db.py
+!scripts/busdb.py
+!scripts/kakao.py
+!scripts/planner.py
+!scripts/server.py
+!scripts/storage.py
+!scripts/ttparse.py
+!web/
+web/*
+!web/index.html
+!data/
+data/*
+!data/bus.db

@@ -1,0 +1,2 @@
+# SQLite 파일은 줄바꿈 변환 없이 그대로
+*.db binary

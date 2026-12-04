@@ -1,0 +1,21 @@
+# 공개용 서버 (Cloud Run). 시간표 DB(data/bus.db)는 읽기만 하므로 이미지에 함께 넣는다
+FROM python:3.13-slim
+
+# 한국 시간 (시간대 자료가 없어도 되는 표기). server.py가 켜질 때 다시 확인한다
+ENV TZ=KST-9 PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONUTF8=1
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# server.py가 쓰는 것만 (build_db·ttparse는 이름 비교 함수 때문에 필요)
+COPY scripts/agent.py scripts/build_db.py scripts/busdb.py scripts/kakao.py scripts/planner.py \
+     scripts/server.py scripts/storage.py scripts/ttparse.py scripts/
+COPY web/index.html web/
+COPY data/bus.db data/
+
+RUN useradd --create-home --uid 10001 app
+USER app
+
+# --no-access-log: 접속 주소를 우리 기록에 남기지 않음. Cloud Run이 PORT를 정해 준다
+CMD exec uvicorn server:app --app-dir scripts --host 0.0.0.0 --port ${PORT:-8080} --no-access-log

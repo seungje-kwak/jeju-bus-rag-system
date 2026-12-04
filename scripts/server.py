@@ -1,0 +1,289 @@
+"""공개용 서버: FastAPI 하나가 화면과 API를 함께 맡는다 (Cloud Run, DESIGN_v2.md 10-10).
+
+- GET  /              화면 (web/index.html, 공개용)
+- GET  /api/health    살아 있는지
+- GET  /api/config    동의 안내에 쓰는 값
+- POST /api/chat      {session, message, consent, history, lat?, lon?}
+- POST /api/feedback  {id, rating, comment}
+- POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
+
+답을 만드는 agent.py·busdb.py·planner.py는 지금 시스템(시연·평가한 것) 그대로 쓰고, 공개에 필요한 것만 여기서 맞춘다.
+실시간 도구는 지금 시스템에 없으므로 답은 시간표 기준이다.
+
+시연용 scripts/web.py와 다른 점
+- 서버가 대화를 기억하지 않음: 화면이 최근 대화를 함께 보냄 (서버가 꺼졌다 켜져도 이어짐)
+- 질문을 동시에 처리: 질문마다 DB 연결과 기준 시각·위치를 따로 둠 (request_db)
+- 에이전트 실행 기록(data/logs/agent_runs.jsonl)은 남기지 않음: 동의하지 않은 질문과 좌표가 들어가므로
+- Gemini가 바쁠 때 오래 붙잡지 않음 (WebAgent: 한 번 15초, 1·2·4초 뒤 다시)
+- 저장은 scripts/storage.py (Supabase). 동의한 질문만, IP·좌표 없이
+
+환경 변수: GEMINI_API_KEY, KAKAO_REST_API_KEY, KAKAO_JAVASCRIPT_KEY (필수),
+  SUPABASE_URL·SUPABASE_SECRET_KEY, SURVEY_SALT, BUS_DAILY_CAP, GEMINI_PAID, CONTACT (선택)
+
+내 컴퓨터에서:  uvicorn server:app --app-dir scripts --host 127.0.0.1 --port 8780
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import threading
+import time
+import uuid
+from contextlib import asynccontextmanager
+from datetime import datetime
+from pathlib import Path
+
+from dotenv import load_dotenv
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel, Field
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import agent as A  # noqa: E402
+import build_db as B  # noqa: E402
+import busdb  # noqa: E402
+import kakao  # noqa: E402
+from storage import Store  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+A.LOG = Path(os.devnull)  # agent.py가 질문마다 쓰는 실행 기록을 버림 (공개 서버에는 남기지 않음, Cloud Run 이미지는 쓰기도 막힘)
+
+
+def env(name: str, default: str = "") -> str:
+    return os.getenv(name, default).strip()
+
+
+DAILY_CAP = int(env("BUS_DAILY_CAP", "150"))   # 하루 전체 질문 수 (비용 상한)
+PER_MIN, PER_DAY = 6, 40                       # 한 사람
+MAX_PARALLEL = 8                               # 동시에 처리하는 질문 수
+MAX_BODY = 40_000
+MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
+SALT = secrets.token_hex(16)                   # 횟수 제한용, 메모리에만
+SURVEY_SALT = env("SURVEY_SALT") or secrets.token_hex(16)
+
+STATE: dict = {}
+SLOTS = threading.BoundedSemaphore(MAX_PARALLEL)
+LIMIT_LOCK = threading.Lock()
+HITS: dict[str, list[float]] = {}
+TOTAL: list[float] = []
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    missing = [k for k in ("GEMINI_API_KEY", "KAKAO_REST_API_KEY", "KAKAO_JAVASCRIPT_KEY") if not env(k)]
+    if missing:
+        raise RuntimeError(f"환경 변수가 없습니다: {', '.join(missing)}")
+    offset = datetime.now().astimezone().utcoffset()
+    if offset is None or offset.total_seconds() != 9 * 3600:
+        raise RuntimeError(f"서버 시간대가 한국 시간이 아닙니다 (지금 {offset}). TZ=KST-9 또는 Asia/Seoul로 두세요")
+    t0 = time.perf_counter()
+    STATE["db"] = busdb.BusDB()
+    STATE["db"]._day(STATE["db"].day_info())  # 오늘 탐색망을 미리
+    STATE["store"] = Store()
+    html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
+    STATE["html"] = (html.replace("{{KAKAO_JS_KEY}}", env("KAKAO_JAVASCRIPT_KEY")).replace("{{PUBLIC}}", "true")
+                     .replace("{{REALTIME}}", "false"))  # 지금 시스템에는 실시간 도구가 없음
+    print(f"준비 완료 {time.perf_counter() - t0:.1f}초 · 저장 {'Supabase' if STATE['store'].remote else '파일'} · "
+          f"시간표 기준 · 하루 {DAILY_CAP}개", flush=True)
+    yield
+
+
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+
+
+@app.middleware("http")
+async def guard(request: Request, call_next):
+    if request.method == "POST":
+        try:
+            size = int(request.headers.get("content-length") or -1)
+        except ValueError:
+            size = -1
+        if not 0 <= size <= MAX_BODY:
+            return JSONResponse({"error": "요청이 너무 크거나 길이를 알 수 없습니다"}, 413)
+    res = await call_next(request)
+    res.headers["X-Content-Type-Options"] = "nosniff"
+    res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    res.headers["X-Frame-Options"] = "DENY"
+    res.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()"
+    res.headers["Cache-Control"] = "no-store"
+    return res
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(_req: Request, _exc: RequestValidationError):
+    return JSONResponse({"error": "잘못된 요청"}, 400)
+
+
+class Turn(BaseModel):
+    q: str = Field(max_length=500)
+    a: str = Field(max_length=4000)
+
+
+class Chat(BaseModel):
+    session: str = Field(default="", max_length=64)
+    message: str = Field(min_length=1, max_length=500)
+    consent: bool = False
+    history: list[Turn] = Field(default_factory=list, max_length=4)
+    lat: float | None = None
+    lon: float | None = None
+
+
+class Feedback(BaseModel):
+    id: uuid.UUID
+    rating: str = Field(pattern="^(good|bad)$")
+    comment: str = Field(default="", max_length=300)
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    return STATE["html"]
+
+
+@app.get("/api/health")
+def health():
+    return {"ok": True}
+
+
+@app.get("/api/config")
+def config():
+    return {"gemini_paid": env("GEMINI_PAID", "0") == "1", "contact": env("CONTACT")}
+
+
+@app.post("/api/reset")
+def reset():
+    return {"ok": True}
+
+
+def client_ip(request: Request) -> str:
+    # Cloud Run은 X-Forwarded-For 맨 뒤에 실제 접속 주소를 붙인다 (앞쪽 값은 보낸 사람이 지어낼 수 있음)
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[-1].strip()
+    return fwd or (request.client.host if request.client else "?")
+
+
+def check_limit(client: str) -> str | None:
+    """한 사람 횟수 제한 + (서버가 켜져 있는 동안의) 전체 한도. 넘으면 안내 문장."""
+    now = time.time()
+    key = hashlib.sha256((SALT + client).encode()).hexdigest()[:16]
+    with LIMIT_LOCK:
+        day = now - 86400
+        TOTAL[:] = [t for t in TOTAL if t > day]
+        for k in [k for k, v in HITS.items() if v[-1] <= day]:
+            del HITS[k]
+        xs = [t for t in HITS.get(key, []) if t > day]
+        if len(TOTAL) >= DAILY_CAP:
+            return "오늘 받을 수 있는 질문 수가 다 찼습니다. 내일 다시 이용해 주세요."
+        if len(xs) >= PER_DAY:
+            return f"한 사람이 하루에 할 수 있는 질문은 {PER_DAY}개입니다. 내일 다시 이용해 주세요."
+        if sum(t > now - 60 for t in xs) >= PER_MIN:
+            return "질문이 너무 빠릅니다. 잠시 뒤에 다시 보내 주세요."
+        HITS[key] = xs + [now]
+        TOTAL.append(now)
+    return None
+
+
+def in_jeju(lat: float | None, lon: float | None) -> tuple[float, float] | None:
+    return (lat, lon) if lat is not None and lon is not None and 32.9 < lat < 34.0 and 125.9 < lon < 127.2 else None
+
+
+def hide_coords(args: dict) -> dict:
+    """도구 인자에 들어간 좌표는 저장하지 않는다."""
+    return {k: "(좌표)" if k in ("lat", "lon") or re.search(r"3[23]\.\d+\s*,\s*12[67]\.\d+", str(v)) else v for k, v in args.items()}
+
+
+class WebAgent(A.Agent):
+    """화면용 에이전트. 답을 만드는 방법은 agent.py 그대로이고, Gemini를 부르는 것만 다르다:
+    사람이 기다리므로 한 번에 15초까지, 오류면 1·2·4초 뒤 다시 (agent.py는 시간 제한 없이 10~90초씩 다섯 번)."""
+    TIMEOUT_MS, WAITS = 15_000, (1, 2, 4)
+
+    def _generate(self, contents, force_tool: bool = False):
+        types = self.types
+        cfg = types.GenerateContentConfig(system_instruction=A.SYSTEM + "\n\n" + self._context(), tools=self.tool_cfg,
+                                          automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
+        if force_tool:
+            cfg.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="ANY"))
+        if self.temperature is not None:
+            cfg.temperature = self.temperature
+        cfg.http_options = types.HttpOptions(timeout=self.TIMEOUT_MS)
+        for attempt in range(len(self.WAITS) + 1):
+            try:
+                return self.client.models.generate_content(model=self.model, contents=contents, config=cfg)
+            except Exception as e:  # noqa: BLE001
+                if attempt == len(self.WAITS):
+                    raise
+                print(f"Gemini 오류 {type(e).__name__}, {self.WAITS[attempt]}초 뒤 다시", flush=True)
+                time.sleep(self.WAITS[attempt])
+
+
+def request_db() -> busdb.BusDB:
+    """질문 하나만 쓰는 DB 사본: 정류소·탐색망은 함께 쓰고, DB 연결·기준 시각·위치는 따로 (질문을 동시에 처리).
+    다 쓰면 con.close()."""
+    c = copy.copy(STATE["db"])
+    c.con = sqlite3.connect(busdb.DB.resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False)
+    c.now, c.location = datetime.now(), None
+    return c
+
+
+def make_agent(db: busdb.BusDB, loc, history: list[Turn]) -> A.Agent:
+    ag = WebAgent(db=db, location=loc)
+    T = ag.types
+    for t in history:
+        ag.history += [T.Content(role="user", parts=[T.Part(text=t.q)]), T.Content(role="model", parts=[T.Part(text=t.a)])]
+    return ag
+
+
+@app.post("/api/chat")
+def chat(body: Chat, request: Request):
+    msg = body.message.strip()
+    if not msg:
+        return JSONResponse({"error": "질문이 비었습니다"}, 400)
+    limited = check_limit(client_ip(request))
+    if limited:
+        return JSONResponse({"error": limited}, 429)
+    store: Store = STATE["store"]
+    if store.take_quota(DAILY_CAP) is False:
+        return JSONResponse({"error": "오늘 받을 수 있는 질문 수가 다 찼습니다. 내일 다시 이용해 주세요."}, 429)
+    if not SLOTS.acquire(timeout=15):
+        return JSONResponse({"error": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요."}, 503)
+    db = None
+    try:
+        db = request_db()
+        ag = make_agent(db, in_jeju(body.lat, body.lon), body.history)
+        rec = ag.ask(msg)
+    except Exception as e:  # noqa: BLE001 — 자세한 내용은 서버 기록에만 (질문 글은 찍지 않음)
+        print(f"오류 {type(e).__name__}", flush=True)
+        return JSONResponse({"error": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요."}, 500)
+    finally:
+        if db is not None:
+            db.con.close()
+        SLOTS.release()
+        if B.sim.cache_info().currsize > MAX_SIM_CACHE:
+            for fn in (B.sim, B.name_variants, B.name_variants_split):
+                fn.cache_clear()
+    answer_id = None
+    if body.consent:
+        qa_id = str(uuid.uuid4())
+        person = hashlib.sha256((SURVEY_SALT + body.session).encode()).hexdigest()[:10]
+        if store.save_qa({
+                "id": qa_id, "person": person, "question": msg, "answer": rec["answer"][:8000],
+                "has_location": ag.location is not None, "realtime": False, "turn": len(body.history) + 1,
+                "tools": [{"tool": c["tool"], "args": hide_coords(c["args"])} for c in rec["tool_calls"]],
+                "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"], "usage": rec["usage"]}):
+            answer_id = qa_id
+    return {"answer_id": answer_id, "answer": rec["answer"], "now": rec["now"], "sec": rec["sec"], "usage": rec["usage"],
+            "map": rec["map"], "tools": [{"tool": c["tool"]} for c in rec["tool_calls"]]}
+
+
+@app.post("/api/feedback")
+def feedback(body: Feedback):
+    got = STATE["store"].save_feedback(str(body.id), body.rating, body.comment.strip())
+    if got in ("ok", "dup"):
+        return {"ok": True}
+    return JSONResponse({"error": "의견을 저장하지 못했습니다"}, 400 if got == "missing" else 503)

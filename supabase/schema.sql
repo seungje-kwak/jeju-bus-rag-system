@@ -1,0 +1,55 @@
+-- 제주 버스 안내 공개 실험: 저장 표 (Supabase SQL Editor에서 한 번 실행)
+-- 브라우저(anon·authenticated)는 아무것도 읽거나 쓸 수 없고, 서버의 비밀 키(service_role)만 쓴다.
+
+create table if not exists public.qa (
+  id             uuid primary key,
+  created_at     timestamptz not null default now(),
+  person         text not null check (char_length(person) <= 16),      -- 같은 사람의 질문을 묶는 임의 번호 (되돌릴 수 없음)
+  question       text not null check (char_length(question) <= 500),
+  answer         text not null check (char_length(answer) <= 8000),
+  has_location   boolean not null default false,                        -- 위치를 켰는지만 (좌표는 저장하지 않음)
+  realtime       boolean not null default false,
+  turn           integer not null default 1,
+  tools          jsonb not null default '[]'::jsonb,                    -- 부른 도구와 인자 (좌표는 '(좌표)'로 가림)
+  guard_rejected boolean not null default false,
+  model          text,
+  sec            real,
+  usage          jsonb
+);
+
+create table if not exists public.feedback (
+  qa_id      uuid primary key references public.qa (id) on delete cascade,  -- 답 하나에 의견 하나, 답을 지우면 함께 지워짐
+  created_at timestamptz not null default now(),
+  rating     text not null check (rating in ('good', 'bad')),
+  comment    text check (char_length(comment) <= 300)
+);
+
+create table if not exists public.daily_usage (
+  day date primary key,
+  n   integer not null default 0
+);
+
+alter table public.qa          enable row level security;
+alter table public.feedback    enable row level security;
+alter table public.daily_usage enable row level security;
+
+revoke all on public.qa, public.feedback, public.daily_usage from anon, authenticated;
+grant select, insert, update, delete on public.qa, public.feedback, public.daily_usage to service_role;
+
+-- 오늘 질문 수를 하나 늘린다. 한도를 넘으면 false (서버가 꺼졌다 켜져도 하루 한도가 유지되게)
+create or replace function public.take_quota(p_cap integer)
+returns boolean
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  insert into public.daily_usage as u (day, n)
+  values ((now() at time zone 'Asia/Seoul')::date, 1)
+  on conflict (day) do update set n = u.n + 1 where u.n < p_cap;
+  return found;
+end;
+$$;
+
+revoke execute on function public.take_quota(integer) from public, anon, authenticated;
+grant  execute on function public.take_quota(integer) to service_role;

@@ -1,0 +1,47 @@
+# 이 저장소에는 공개 웹 서비스에 필요한 파일만 올린다.
+# 연구·평가·발표 자료, 원자료, 질문 기록, 백업은 이 컴퓨터에만 둔다.
+# 새 파일을 올리려면 아래에 '!/경로'를 더한다.
+/*
+!/.gitignore
+!/.gitattributes
+!/.dockerignore
+!/.gcloudignore
+!/.env.example
+!/Dockerfile
+!/requirements.txt
+!/README.md
+!/DEPLOY.md
+
+!/scripts/
+/scripts/*
+!/scripts/agent.py
+!/scripts/build_db.py
+!/scripts/busdb.py
+!/scripts/kakao.py
+!/scripts/planner.py
+!/scripts/server.py
+!/scripts/storage.py
+!/scripts/ttparse.py
+
+!/web/
+/web/*
+!/web/index.html
+
+!/data/
+/data/*
+!/data/bus.db
+
+!/supabase/
+/supabase/*
+!/supabase/schema.sql
+
+!/tests/
+/tests/*
+!/tests/test_server.py
+
+# 비밀 값 — 위 목록과 상관없이 절대 올리지 않음
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc

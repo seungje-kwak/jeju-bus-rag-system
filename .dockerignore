@@ -1,0 +1,14 @@
+# 이미지에 필요한 것만 (Dockerfile의 COPY 목록과 같게)
+*
+!Dockerfile
+!requirements.txt
+!scripts/agent.py
+!scripts/build_db.py
+!scripts/busdb.py
+!scripts/kakao.py
+!scripts/planner.py
+!scripts/server.py
+!scripts/storage.py
+!scripts/ttparse.py
+!web/index.html
+!data/bus.db

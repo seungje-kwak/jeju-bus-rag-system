@@ -1,0 +1,86 @@
+# 공개 배포 안내 (Cloud Run 서울 + Supabase + GitHub)
+
+FastAPI 하나가 화면과 API를 함께 맡습니다. 순서대로 하면 됩니다. **계정·결제·비밀 키 입력은 직접** 해야 합니다.
+
+- Google Cloud 프로젝트: `jeju-bus-rag-system` (명령마다 `--project jeju-bus-rag-system`)
+- Supabase 프로젝트 URL: `https://yonzmcblognowtmirusu.supabase.co`
+- 답을 만드는 코드는 **지금 시스템**(발표·평가한 agent.py·busdb.py·planner.py) 그대로입니다. 실시간 도구가 없어 답은 시간표 기준입니다. `scripts/server.py`가 공개에 필요한 것(동의·저장·횟수 제한·동시 처리)만 맞춥니다.
+
+| 순서 | 할 일 | 누가 |
+|---|---|---|
+| 1 | GitHub 비공개 저장소 만들고 올리기 | 직접 (명령은 아래) |
+| 2 | Supabase 프로젝트 만들고 표 만들기 | 직접 |
+| 3 | Google Cloud 프로젝트·결제·예산 알림 | 직접 |
+| 4 | 비밀 값 넣기 | 직접 |
+| 5 | Cloud Run 배포 | 명령 한 번 |
+| 6 | 카카오 사이트 도메인 등록 | 직접 |
+| 7 | 공개 전 점검 | 아래 목록 |
+
+## 1. GitHub
+
+- 저장소: https://github.com/seungje-kwak/jeju-bus-rag-system (**공개**). 비밀 값은 Secret Manager와 `.env`에만 두고 파일에 적지 않습니다.
+- `.gitignore`는 **올릴 파일만 적은 목록**입니다. 웹에 필요한 파일만 올라가고, `.env`·질문 기록·원자료·평가·발표·백업은 이 컴퓨터에만 남습니다. 새 파일을 올리려면 `.gitignore`에 `!/경로`를 더합니다.
+- 올리기 전에 `git status`로 `.env`가 목록에 없는지 꼭 확인합니다.
+
+## 2. Supabase
+
+1. 새 프로젝트 (리전: Seoul)
+2. SQL Editor에서 `supabase/schema.sql` 전체를 한 번 실행
+3. Project Settings → API Keys에서 **Secret key**(`sb_secret_…`)와 Project URL을 확인. Secret key는 서버에만 넣고 화면·코드에 적지 않습니다.
+- 무료 프로젝트는 7일 동안 활동이 적으면 멈춥니다. 설문 기간 전에 켜져 있는지 확인하세요.
+
+## 3. Google Cloud
+
+1. 프로젝트 만들기, 결제 계정 연결 (카드 필요)
+2. **예산 알림** 만들기 (예: 월 5,000원). 알림만 오고 자동으로 멈추지는 않습니다. 비용 상한은 아래 `--max-instances 1`과 `BUS_DAILY_CAP`이 맡습니다.
+
+## 4. 비밀 값
+
+Secret Manager에 아래 이름으로 만듭니다 (콘솔 → 보안 → Secret Manager).
+
+`GEMINI_API_KEY` · `KAKAO_REST_API_KEY` · `KAKAO_JAVASCRIPT_KEY` · `SUPABASE_SECRET_KEY` · `SURVEY_SALT`(아무 긴 글자)
+
+Cloud Run이 쓰는 서비스 계정에 이 비밀들의 **Secret Accessor** 권한을 줍니다.
+
+## 5. 배포
+
+```powershell
+gcloud run deploy jeju-bus --source . --project jeju-bus-rag-system --region asia-northeast3 --allow-unauthenticated --memory 512Mi --cpu 1 --min-instances 0 --max-instances 1 --concurrency 20 --timeout 180 --set-env-vars "BUS_DAILY_CAP=150,GEMINI_PAID=0,LLM_MODEL=gemini-3.1-flash-lite,SUPABASE_URL=https://yonzmcblognowtmirusu.supabase.co" --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest,KAKAO_REST_API_KEY=KAKAO_REST_API_KEY:latest,KAKAO_JAVASCRIPT_KEY=KAKAO_JAVASCRIPT_KEY:latest,SUPABASE_SECRET_KEY=SUPABASE_SECRET_KEY:latest,SURVEY_SALT=SURVEY_SALT:latest"
+```
+
+- 올라가는 파일은 `.gcloudignore`가 정합니다 (`.env`·질문 기록은 빠짐). 확인: `gcloud meta list-files-for-upload .`
+
+- `--max-instances 1`: 비용 상한이자, 한 사람 횟수 제한이 메모리에 있어서 꼭 1이어야 합니다.
+- Gemini를 유료로 바꾸면 `GEMINI_PAID=1`로 (동의 안내문이 바뀝니다). 유료가 아닌데 1로 두면 안 됩니다.
+- 문의처를 보이려면 `CONTACT=이메일`을 더합니다.
+- GitHub에 올릴 때마다 자동 배포하려면 Cloud Run 화면의 "저장소 연결"에서 Dockerfile 빌드를 고릅니다.
+
+## 6. 카카오
+
+Kakao Developers → 앱 → 플랫폼 → Web → 사이트 도메인에 Cloud Run 주소(`https://jeju-bus-….run.app`)를 추가합니다.
+
+## 7. 공개 전 점검
+
+- [ ] `https://…/api/health` 가 `{"ok":true}`
+- [ ] 화면에 지도가 보임
+- [ ] "365번 첫차 몇 시야?" → 시간표 답, 이어서 "그럼 막차는?" → 앞 질문을 이어받은 답
+- [ ] "지금 제주시청에서 제주대 가는 버스 몇 분 남았어?" → 실시간은 "자료에 없습니다"라고 말하고 시간표로 답함 (지금 시스템에는 실시간 도구가 없음)
+- [ ] 동의를 켜고 질문 → Supabase `qa`에 한 줄, 👍 → `feedback`에 한 줄
+- [ ] 동의를 끄고 질문 → `qa`가 늘지 않음
+- [ ] 동의 안내문을 지도교수·학교 기준에 맞게 확인 (연구윤리 심의가 필요한지 포함)
+
+## 내 컴퓨터에서 시험
+
+requirements.txt의 FastAPI는 Python 3.11 이상이 필요합니다 (서버 이미지는 3.13). 이 컴퓨터의 Python 3.10에서는 `fastapi==0.162.5`로 시험했습니다.
+
+```powershell
+python -m pip install -r requirements.txt pytest httpx
+```
+
+```powershell
+python -m pytest tests -q
+```
+
+```powershell
+python -m uvicorn server:app --app-dir scripts --host 127.0.0.1 --port 8780
+```
