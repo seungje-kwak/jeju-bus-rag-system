@@ -62,18 +62,29 @@ def rows(c):
 def test_page_and_headers(client):
     r = client.get("/")
     assert r.status_code == 200 and "const PUBLIC = true" in r.text and not any(k in r.text for k in ("{{KAKAO", "{{PUBLIC", "{{REALTIME"))
+    assert 'id="consent"' not in r.text and "저장됩니다" in r.text  # 동의 체크 없이 안내만
     assert r.headers["x-frame-options"] == "DENY"
     assert client.get("/docs").status_code == 404 and client.get("/openapi.json").status_code == 404
     assert client.get("/api/config").json() == {"gemini_paid": False, "contact": ""}
 
 
-def test_no_consent_saves_nothing(client):
+def test_every_question_is_saved(client):
+    """2026-12-04부터 동의 확인 없이 모든 질문을 저장한다 (화면에는 안내만). 예전 화면이 보내는 consent 값은 무시."""
     d = client.post("/api/chat", json={"session": "a", "message": "안녕"}).json()
-    assert d["answer"] == "답: 안녕" and d["answer_id"] is None and rows(client) == []
+    assert d["answer"] == "답: 안녕" and d["answer_id"] == rows(client)[0]["id"]
+    d = client.post("/api/chat", json={"session": "a", "message": "또", "consent": False}).json()
+    assert d["answer_id"] is not None and len(rows(client)) == 2
 
 
-def test_consent_saves_without_coordinates(client):
-    d = client.post("/api/chat", json={"session": "my-session", "message": "여기서 공항", "consent": True, "lat": 33.46911, "lon": 126.54739}).json()
+def test_phone_and_email_are_masked(client):
+    d = client.post("/api/chat", json={"session": "a", "message": "010-1234-5678 a.b@x.co.kr 365번 07:30"}).json()
+    row = rows(client)[0]
+    assert "5678" in d["answer"]  # 화면에 보이는 답은 그대로
+    assert row["question"] == "[전화번호] [이메일] 365번 07:30" and "5678" not in row["answer"] and "x.co.kr" not in row["answer"]
+
+
+def test_saves_without_coordinates(client):
+    d = client.post("/api/chat", json={"session": "my-session", "message": "여기서 공항", "lat": 33.46911, "lon": 126.54739}).json()
     text = client.survey.read_text(encoding="utf-8")
     row = rows(client)[0]
     assert d["answer_id"] == row["id"] and row["has_location"] is True
@@ -81,7 +92,7 @@ def test_consent_saves_without_coordinates(client):
 
 
 def test_feedback(client):
-    i = client.post("/api/chat", json={"session": "a", "message": "질문", "consent": True}).json()["answer_id"]
+    i = client.post("/api/chat", json={"session": "a", "message": "질문"}).json()["answer_id"]
     assert client.post("/api/feedback", json={"id": i, "rating": "bad", "comment": "틀림"}).json() == {"ok": True}
     client.post("/api/feedback", json={"id": i, "rating": "good"})
     assert [r["rating"] for r in rows(client) if r["kind"] == "feedback"] == ["bad"]  # 하나만
@@ -207,5 +218,5 @@ def test_real_agent_with_fake_gemini(client, monkeypatch):
 def test_unwritable_disk_still_answers(client, tmp_path):
     (tmp_path / "f").write_text("")
     S.STATE["store"] = Store("", "", tmp_path / "f" / "survey.jsonl")  # 파일 아래 폴더라 쓸 수 없음
-    d = client.post("/api/chat", json={"message": "질문", "consent": True})
+    d = client.post("/api/chat", json={"message": "질문"})
     assert d.status_code == 200 and d.json()["answer_id"] is None

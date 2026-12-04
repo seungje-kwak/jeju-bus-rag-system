@@ -45,7 +45,7 @@
   .opt .t { font-weight: 600; }
   .opt ol { margin: 4px 0 0 18px; padding: 0; font-size: 12.5px; color: #3b4560; }
   .consent { margin: 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f9fb; font-size: 12.5px; color: #3b4560; }
-  .consent label { display: flex; gap: 8px; align-items: flex-start; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .consent .savehead { font-weight: 600; color: var(--ink); }
   .consent p { margin: 4px 0 0; }
   .consent summary { cursor: pointer; color: var(--muted); margin-top: 4px; }
   .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
@@ -102,9 +102,9 @@
       </div>
     </div>
     <div class="consent" id="consentBox" hidden>
-      <label><input type="checkbox" id="consent"> 연구용으로 내 질문과 답을 저장하는 데 동의합니다 (선택)</label>
+      <div class="savehead">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
       <details><summary>무엇을 저장하고 어디로 보내나요?</summary>
-        <p>대학원 수업의 버스 안내 시스템 실험입니다. <b>동의하면</b> 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다(이름·IP·좌표는 저장하지 않음). <b>동의하지 않아도</b> 그대로 쓸 수 있고 질문과 답을 저장하지 않습니다.</p>
+        <p>대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다.</p>
         <p>답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다. <span id="geminiNote"></span> 서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</p>
         <p id="contactNote"></p>
       </details>
@@ -294,7 +294,7 @@ function optCards(items, holder) {
   });
   holder.appendChild(wrap);
 }
-/* 공개용 모드: 저장 동의, 답 평가 */
+/* 공개용 모드: 저장 안내, 답 평가 */
 if (REALTIME) document.getElementById("rtNote").textContent = "시간표 + 실시간 도착 예정";
 if (PUBLIC) {
   document.getElementById("consentBox").hidden = false;
@@ -304,8 +304,6 @@ if (PUBLIC) {
   fetch("/api/config").then((r) => r.json()).then((c) => { geminiNote(c.gemini_paid);
     if (c.contact) document.getElementById("contactNote").textContent = "문의·삭제 요청: " + c.contact; }).catch(() => {});
   document.querySelector(".now").style.display = "none";
-  try { document.getElementById("consent").checked = localStorage.getItem("busConsent") === "1"; } catch (e) {}
-  document.getElementById("consent").onchange = (e) => { try { localStorage.setItem("busConsent", e.target.checked ? "1" : "0"); } catch (x) {} };
 }
 function rateBox(id, holder) {
   const w = document.createElement("div"); w.className = "rate";
@@ -328,7 +326,7 @@ async function ask(text) {
   $("send").disabled = true;
   const body = { session, message: text };
   if (userLoc) { body.lat = userLoc[0]; body.lon = userLoc[1]; }
-  if (PUBLIC) { body.consent = $("consent").checked; body.history = turns.slice(-4); }
+  if (PUBLIC) body.history = turns.slice(-4);
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

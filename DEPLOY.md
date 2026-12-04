@@ -4,7 +4,7 @@ FastAPI 하나가 화면과 API를 함께 맡습니다. 순서대로 하면 됩�
 
 - Google Cloud 프로젝트: `jeju-bus-rag-system` (명령마다 `--project jeju-bus-rag-system`)
 - Supabase 프로젝트 URL: `https://yonzmcblognowtmirusu.supabase.co`
-- 답을 만드는 코드는 **지금 시스템**(발표·평가한 agent.py·busdb.py·planner.py) 그대로입니다. 실시간 도구가 없어 답은 시간표 기준입니다. `scripts/server.py`가 공개에 필요한 것(동의·저장·횟수 제한·동시 처리)만 맞춥니다.
+- 답을 만드는 코드는 **지금 시스템**(발표·평가한 agent.py·busdb.py·planner.py) 그대로입니다. 실시간 도구가 없어 답은 시간표 기준입니다. `scripts/server.py`가 공개에 필요한 것(저장·횟수 제한·동시 처리)만 맞춥니다.
 
 | 순서 | 할 일 | 누가 |
 |---|---|---|
@@ -51,7 +51,7 @@ gcloud run deploy jeju-bus --source . --project jeju-bus-rag-system --region asi
 - 올라가는 파일은 `.gcloudignore`가 정합니다 (`.env`·질문 기록은 빠짐). 확인: `gcloud meta list-files-for-upload .`
 
 - `--max-instances 1`: 비용 상한이자, 한 사람 횟수 제한이 메모리에 있어서 꼭 1이어야 합니다.
-- Gemini를 유료로 바꾸면 `GEMINI_PAID=1`로 (동의 안내문이 바뀝니다). 유료가 아닌데 1로 두면 안 됩니다.
+- Gemini를 유료로 바꾸면 `GEMINI_PAID=1`로 (저장 안내문이 바뀝니다). 유료가 아닌데 1로 두면 안 됩니다.
 - 문의처를 보이려면 `CONTACT=이메일`을 더합니다.
 - GitHub에 올릴 때마다 자동 배포하려면 Cloud Run 화면의 "저장소 연결"에서 Dockerfile 빌드를 고릅니다.
 
@@ -65,9 +65,9 @@ Kakao Developers → 앱 → 플랫폼 → Web → 사이트 도메인에 Cloud 
 - [ ] 화면에 지도가 보임
 - [ ] "365번 첫차 몇 시야?" → 시간표 답, 이어서 "그럼 막차는?" → 앞 질문을 이어받은 답
 - [ ] "지금 제주시청에서 제주대 가는 버스 몇 분 남았어?" → 실시간은 "자료에 없습니다"라고 말하고 시간표로 답함 (지금 시스템에는 실시간 도구가 없음)
-- [ ] 동의를 켜고 질문 → Supabase `qa`에 한 줄, 👍 → `feedback`에 한 줄
-- [ ] 동의를 끄고 질문 → `qa`가 늘지 않음
-- [ ] 동의 안내문을 지도교수·학교 기준에 맞게 확인 (연구윤리 심의가 필요한지 포함)
+- [ ] 화면에 저장 안내가 보이고 동의 체크박스는 없음 (2026-12-04부터 동의 확인 없이 모두 저장)
+- [ ] 질문 → Supabase `qa`에 한 줄 (전화번호·이메일은 가려짐), 👍 → `feedback`에 한 줄
+- [ ] 저장 안내문을 지도교수·학교 기준에 맞게 확인 (연구윤리 심의가 필요한지 포함)
 
 ## 내 컴퓨터에서 시험
 

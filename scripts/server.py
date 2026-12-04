@@ -2,8 +2,8 @@
 
 - GET  /              화면 (web/index.html, 공개용)
 - GET  /api/health    살아 있는지
-- GET  /api/config    동의 안내에 쓰는 값
-- POST /api/chat      {session, message, consent, history, lat?, lon?}
+- GET  /api/config    저장 안내에 쓰는 값
+- POST /api/chat      {session, message, history, lat?, lon?}
 - POST /api/feedback  {id, rating, comment}
 - POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
 
@@ -13,9 +13,10 @@
 시연용 scripts/web.py와 다른 점
 - 서버가 대화를 기억하지 않음: 화면이 최근 대화를 함께 보냄 (서버가 꺼졌다 켜져도 이어짐)
 - 질문을 동시에 처리: 질문마다 DB 연결과 기준 시각·위치를 따로 둠 (request_db)
-- 에이전트 실행 기록(data/logs/agent_runs.jsonl)은 남기지 않음: 동의하지 않은 질문과 좌표가 들어가므로
+- 에이전트 실행 기록(data/logs/agent_runs.jsonl)은 남기지 않음: 좌표가 들어가므로
 - Gemini가 바쁠 때 오래 붙잡지 않음 (WebAgent: 한 번 15초, 1·2·4초 뒤 다시)
-- 저장은 scripts/storage.py (Supabase). 동의한 질문만, IP·좌표 없이
+- 저장은 scripts/storage.py (Supabase). 모든 질문을 저장(2026-12-04부터 동의 확인 없이, 화면에 안내만), IP·좌표 없이,
+  전화번호·이메일은 가려서 (mask_pii)
 
 환경 변수: GEMINI_API_KEY, KAKAO_REST_API_KEY, KAKAO_JAVASCRIPT_KEY (필수),
   SUPABASE_URL·SUPABASE_SECRET_KEY, SURVEY_SALT, BUS_DAILY_CAP, GEMINI_PAID, CONTACT (선택)
@@ -130,7 +131,6 @@ class Turn(BaseModel):
 class Chat(BaseModel):
     session: str = Field(default="", max_length=64)
     message: str = Field(min_length=1, max_length=500)
-    consent: bool = False
     history: list[Turn] = Field(default_factory=list, max_length=4)
     lat: float | None = None
     lon: float | None = None
@@ -191,6 +191,15 @@ def check_limit(client: str) -> str | None:
 
 def in_jeju(lat: float | None, lon: float | None) -> tuple[float, float] | None:
     return (lat, lon) if lat is not None and lon is not None and 32.9 < lat < 34.0 and 125.9 < lon < 127.2 else None
+
+
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?82[-. ]?)?0?1[016789][-. ]?\d{3,4}[-. ]?\d{4}(?!\d)|(?<!\d)0\d{1,2}[-. ]\d{3,4}[-. ]\d{4}(?!\d)")
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def mask_pii(text: str) -> str:
+    """동의 없이 저장하므로 질문·답에 적힌 전화번호·이메일은 가리고 저장한다 (버스 번호·시각은 그대로)."""
+    return PHONE_RE.sub("[전화번호]", EMAIL_RE.sub("[이메일]", text))
 
 
 def hide_coords(args: dict) -> dict:
@@ -267,16 +276,16 @@ def chat(body: Chat, request: Request):
         if B.sim.cache_info().currsize > MAX_SIM_CACHE:
             for fn in (B.sim, B.name_variants, B.name_variants_split):
                 fn.cache_clear()
+    # 모든 질문을 저장한다 (동의 확인 없이, 화면에 안내만). 이름·IP·좌표는 저장하지 않고 전화번호·이메일은 가린다
     answer_id = None
-    if body.consent:
-        qa_id = str(uuid.uuid4())
-        person = hashlib.sha256((SURVEY_SALT + body.session).encode()).hexdigest()[:10]
-        if store.save_qa({
-                "id": qa_id, "person": person, "question": msg, "answer": rec["answer"][:8000],
-                "has_location": ag.location is not None, "realtime": False, "turn": len(body.history) + 1,
-                "tools": [{"tool": c["tool"], "args": hide_coords(c["args"])} for c in rec["tool_calls"]],
-                "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"], "usage": rec["usage"]}):
-            answer_id = qa_id
+    qa_id = str(uuid.uuid4())
+    person = hashlib.sha256((SURVEY_SALT + body.session).encode()).hexdigest()[:10]
+    if store.save_qa({
+            "id": qa_id, "person": person, "question": mask_pii(msg), "answer": mask_pii(rec["answer"][:8000]),
+            "has_location": ag.location is not None, "realtime": False, "turn": len(body.history) + 1,
+            "tools": [{"tool": c["tool"], "args": hide_coords(c["args"])} for c in rec["tool_calls"]],
+            "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"], "usage": rec["usage"]}):
+        answer_id = qa_id
     return {"answer_id": answer_id, "answer": rec["answer"], "now": rec["now"], "sec": rec["sec"], "usage": rec["usage"],
             "map": rec["map"], "tools": [{"tool": c["tool"]} for c in rec["tool_calls"]]}
 

@@ -5,14 +5,14 @@ Gemini가 질문을 읽고 도구를 고르면, 시간표 DB(`data/bus.db`)가 �
 
 - 시간표 기준 경로 찾기 (걷기·탑승·환승·도착 시각), 정류장 다음 차, 노선 첫차·막차
 - 카카오 장소 검색과 지도
-- 연구용 저장은 사용자가 동의한 질문만, 이름·IP·좌표 없이 (Supabase)
+- 연구용 저장: 모든 질문과 답을 저장 (화면에 안내, 이름·IP·좌표 없이, 전화번호·이메일은 가림, Supabase)
 - 실시간 도착 정보는 없습니다 (시간표 기준)
 
 ## 구조
 
 | 경로 | 내용 |
 |---|---|
-| `scripts/server.py` | FastAPI 서버: 화면과 API, 동의·저장, 횟수 제한 |
+| `scripts/server.py` | FastAPI 서버: 화면과 API, 저장, 횟수 제한 |
 | `scripts/agent.py` | Gemini 함수 호출 에이전트 |
 | `scripts/busdb.py` · `planner.py` | 도구: 정류장 찾기, 다음 차, 노선 정보, 경로 탐색 |
 | `scripts/build_db.py` · `ttparse.py` | 정류장 이름 비교 (DB를 만들 때 쓴 코드) |
