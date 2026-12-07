@@ -28,6 +28,8 @@
   .now { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
   .now input { font: inherit; font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; padding: 3px 6px; color: var(--ink); }
   .loc { font-size: 12.5px; color: var(--muted); width: 100%; }
+  .langs { display: flex; gap: 4px; margin-left: auto; }
+  .langs button { padding: 3px 8px; font-size: 12px; }
   .loc b { color: var(--ok); font-weight: 600; }
   .msgs { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
   .hello { color: var(--muted); font-size: 13.5px; }
@@ -44,6 +46,7 @@
   .opt.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .opt .t { font-weight: 600; }
   .opt ol { margin: 4px 0 0 18px; padding: 0; font-size: 12.5px; color: #3b4560; }
+  .opt .fare { margin-top: 4px; font-size: 12px; color: var(--muted); }
   .consent { margin: 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f9fb; font-size: 12.5px; color: #3b4560; }
   .consent .savehead { font-weight: 600; color: var(--ink); }
   .consent p { margin: 4px 0 0; }
@@ -85,50 +88,64 @@
 <div class="app">
   <section class="side">
     <header>
-      <h1>제주 버스 길찾기</h1>
-      <div class="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · <span id="rtNote">시각은 시간표 기준(실시간 아님)</span></div>
+      <h1 data-i18n="title">제주 버스 길찾기</h1>
+      <div class="sub"><span data-i18n="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · </span><span id="rtNote">시각은 시간표 기준(실시간 아님)</span></div>
     </header>
     <div class="controls">
-      <button id="btnGps" type="button" title="브라우저 위치 사용">📍 내 위치</button>
-      <button id="btnPick" type="button" title="지도를 눌러 출발 위치 정하기">지도에서 위치 고르기</button>
-      <button id="btnReset" type="button">새 대화</button>
-      <label class="now">기준 시각 <input id="nowInput" type="datetime-local" title="비우면 지금 시각"></label>
+      <button id="btnGps" type="button" title="브라우저 위치 사용" data-i18n="gps" data-i18n-title="gps_title">📍 내 위치</button>
+      <button id="btnPick" type="button" title="지도를 눌러 출발 위치 정하기" data-i18n="pick" data-i18n-title="pick_title">지도에서 위치 고르기</button>
+      <button id="btnReset" type="button" data-i18n="reset">새 대화</button>
+      <div class="langs" id="langs" role="group" aria-label="Language"></div>
+      <label class="now"><span data-i18n="now_label">기준 시각</span> <input id="nowInput" type="datetime-local" title="비우면 지금 시각" data-i18n-title="now_title"></label>
       <div class="loc" id="locText">위치: 정하지 않음 (출발지를 말로 알려줘도 됩니다)</div>
     </div>
     <div class="msgs" id="msgs">
       <div class="hello">
-        버스 노선 번호를 몰라도 됩니다. 어디서 어디로 가는지, 어느 정류장에서 기다리는지 편하게 물어보세요.
+        <span data-i18n="hello">버스 노선 번호를 몰라도 됩니다. 어디서 어디로 가는지, 어느 정류장에서 기다리는지 편하게 물어보세요.</span>
         <div class="chips" id="examples"></div>
       </div>
     </div>
     <div class="consent" id="consentBox" hidden>
-      <div class="savehead">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
-      <details><summary>무엇을 저장하고 어디로 보내나요?</summary>
-        <p>대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다.</p>
-        <p>답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다. <span id="geminiNote"></span> 서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</p>
+      <div class="savehead" data-i18n="save_head">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
+      <details><summary data-i18n="save_more">무엇을 저장하고 어디로 보내나요?</summary>
+        <p data-i18n="save_p1">대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다.</p>
+        <p><span data-i18n="save_p2">답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다.</span> <span id="geminiNote"></span> <span data-i18n="save_p3">서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</span></p>
         <p id="contactNote"></p>
       </details>
     </div>
     <form id="form" autocomplete="off">
-      <input id="q" placeholder="예: 제대병원 옆 식당인데 공항 가려면?" maxlength="500">
-      <button id="send" type="submit">보내기</button>
+      <input id="q" placeholder="예: 제대병원 옆 식당인데 공항 가려면?" maxlength="500" data-i18n-ph="placeholder">
+      <button id="send" type="submit" data-i18n="send">보내기</button>
     </form>
   </section>
   <section class="mapwrap">
     <div id="map"></div>
-    <div class="pickhint" id="pickHint">지도를 눌러 출발 위치를 고르세요</div>
+    <div class="pickhint" id="pickHint" data-i18n="pick_hint">지도를 눌러 출발 위치를 고르세요</div>
     <div class="maperr" id="mapErr"></div>
   </section>
 </div>
 <script>
 const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
 const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 도구
-const EXAMPLES = ["제대병원 옆 식당인데 공항 가려면?", "넥슨컴퓨터박물관에서 민속오일장 가는 법",
-                  "지금 제주시청에서 제주대 가는 버스 언제 와?", "365번 첫차 몇 시야?", "여기서 가까운 정류장 알려줘"];
+const I18N = {{I18N}};  // 서버가 채움: 화면 글 사전 web/i18n.json (DESIGN_v2.1.1.md 3-6)
+const LANGS = ["ko", "en", "zh", "ja"];
 const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
 const WALK = "#6b7486";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+/* ---------- 화면 언어: 고른 값 → 브라우저 언어 → 한국어. 질문하면 그 질문의 언어로 바뀐다 ---------- */
+let LANG = (() => {
+  try { const s = localStorage.getItem("busLang"); if (LANGS.includes(s)) return s; } catch (e) {}
+  const b = (navigator.language || "ko").slice(0, 2).toLowerCase();
+  return LANGS.includes(b) ? b : "ko";
+})();
+function t(key, vars, lang) {  // 사전 글. {이름} 자리를 vars로 채운다. 그 언어에 없으면 한국어
+  const d = I18N[lang || LANG] || I18N.ko;
+  let s = d[key] ?? I18N.ko[key] ?? key;
+  if (vars && typeof s === "string") s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  return s;
+}
 
 let session = null;
 try { session = localStorage.getItem("busSession"); } catch (e) {}
@@ -137,31 +154,31 @@ let userLoc = null, pickMode = false, map = null, overlays = [], meOverlay = nul
 
 /* ---------- 지도 ---------- */
 function mapError(html) { const el = $("mapErr"); el.innerHTML = html; el.style.display = "block"; }
-const HELP = PUBLIC ? `<p>지도 없이도 질문과 답은 그대로 쓸 수 있습니다.</p>` : `<p>Kakao Developers → 내 애플리케이션 → 이 앱에서</p>
+const HELP = () => PUBLIC ? `<p>${esc(t("map_without"))}</p>` : `<p>Kakao Developers → 내 애플리케이션 → 이 앱에서</p>
   <ol><li><b>플랫폼 → Web → 사이트 도메인</b>에 <code>http://localhost:${location.port || 80}</code> 와 <code>http://127.0.0.1:${location.port || 80}</code> 추가</li>
   <li><b>제품 설정 → 카카오맵</b> 사용 설정이 켜져 있는지 확인</li>
   <li>.env의 <code>KAKAO_JAVASCRIPT_KEY</code>가 이 앱의 JavaScript 키인지 확인</li></ol>
   <p>지도 없이도 질문·답은 계속 됩니다.</p>`;
 function loadMap() {
-  if (!KAKAO_JS_KEY || KAKAO_JS_KEY.startsWith("{{")) { mapError("<h3>지도 키가 없습니다</h3>.env에 KAKAO_JAVASCRIPT_KEY를 넣고 서버를 다시 켜세요."); return; }
+  if (!KAKAO_JS_KEY || KAKAO_JS_KEY.startsWith("{{")) { mapError(`<h3>${esc(t("map_nokey"))}</h3>` + (PUBLIC ? HELP() : ".env에 KAKAO_JAVASCRIPT_KEY를 넣고 서버를 다시 켜세요.")); return; }
   const s = document.createElement("script");
   s.src = "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=" + encodeURIComponent(KAKAO_JS_KEY);
-  s.onload = () => { try { kakao.maps.load(initMap); } catch (e) { mapError("<h3>지도를 열지 못했습니다</h3>" + HELP); } };
-  s.onerror = () => mapError("<h3>지도 스크립트를 불러오지 못했습니다</h3>" + HELP);
+  s.onload = () => { try { kakao.maps.load(initMap); } catch (e) { mapError(`<h3>${esc(t("map_fail"))}</h3>` + HELP()); } };
+  s.onerror = () => mapError(`<h3>${esc(t("map_script"))}</h3>` + HELP());
   document.head.appendChild(s);
-  setTimeout(() => { if (!map) mapError("<h3>지도가 열리지 않습니다</h3>" + HELP); }, 6000);
+  setTimeout(() => { if (!map) mapError(`<h3>${esc(t("map_timeout"))}</h3>` + HELP()); }, 6000);
 }
 function initMap() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(33.38, 126.55), level: 10 });
   map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
   kakao.maps.event.addListener(map, "click", (e) => {
     if (!pickMode) return;
-    setLoc(e.latLng.getLat(), e.latLng.getLng(), "지도에서 고른 위치");
+    setLoc(e.latLng.getLat(), e.latLng.getLng(), "how_map");
     setPick(false);
   });
   $("mapErr").style.display = "none";
   if (userLoc) drawMe();
-  if (lastItems) draw(lastItems.items, lastItems.idx);
+  if (lastItems) draw(lastItems.items, lastItems.idx, lastItems.lang);
 }
 const LL = (p) => new kakao.maps.LatLng(p[0], p[1]);
 function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
@@ -187,7 +204,7 @@ function line(path, color, dashed) {
 function drawMe() {
   if (!map || !userLoc) return;
   if (meOverlay) meOverlay.setMap(null);
-  const el = document.createElement("div"); el.className = "me-dot"; el.title = "내 위치";
+  const el = document.createElement("div"); el.className = "me-dot"; el.title = t("me_title");
   meOverlay = new kakao.maps.CustomOverlay({ position: LL(userLoc), content: el, zIndex: 6 });
   meOverlay.setMap(map);
 }
@@ -196,8 +213,8 @@ function fit(points) {
   if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p))); map.setBounds(b, 60, 40, 40, 40);
 }
-function draw(items, idx = 0) {
-  lastItems = { items, idx };
+function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 언어로
+  lastItems = { items, idx, lang: L };
   if (!map) return;
   clearMap();
   const pts = [];
@@ -209,8 +226,9 @@ function draw(items, idx = 0) {
     const joinStart = buses.length && near(O, buses[0].board), joinEnd = buses.length && near(D, buses[buses.length - 1].alight);
     // 600m 안이면 출발지·목적지는 이름표 없이 점만 (탑승·하차 이름표와 겹치지 않게)
     const closeStart = buses.length && near(O, buses[0].board, 600), closeEnd = buses.length && near(D, buses[buses.length - 1].alight, 600);
-    if (!joinStart) pin(O, closeStart ? null : "출발 · " + esc(O[2]), "start");
-    if (!joinEnd) pin(D, closeEnd ? null : "도착 · " + esc(D[2]), "end");
+    const START = esc(t("start_tag", null, L)) + " · ", END = esc(t("end_tag", null, L)) + " · ";
+    if (!joinStart) pin(O, closeStart ? null : START + esc(O[2]), "start");
+    if (!joinEnd) pin(D, closeEnd ? null : END + esc(D[2]), "end");
     pts.push(O, D);
     let prev = O, k = 0;
     for (const leg of opt._geo || []) {
@@ -218,9 +236,9 @@ function draw(items, idx = 0) {
         const c = COLORS[k++ % COLORS.length], first = leg === buses[0], last = leg === buses[buses.length - 1];
         line([prev, leg.board], WALK, true);
         line(leg.path, c, false); leg.path.forEach((p) => pts.push(p));
-        pin(leg.board, `${first && joinStart ? "출발 · " : ""}${esc(leg.route)}번 ${esc(leg.board[3])} 탑승<br><small>${esc(leg.board[2])}</small>`,
+        pin(leg.board, `${first && joinStart ? START : ""}${esc(t("map_board", { route: leg.route, time: leg.board[3] }, L))}<br><small>${esc(leg.board[2])}</small>`,
             first && joinStart ? "start" : "board", first && joinStart ? null : c);
-        pin(leg.alight, `${last && joinEnd ? "도착 · " : ""}${esc(leg.alight[3])} 하차<br><small>${esc(leg.alight[2])}</small>`,
+        pin(leg.alight, `${last && joinEnd ? END : ""}${esc(t("map_alight", { time: leg.alight[3] }, L))}<br><small>${esc(leg.alight[2])}</small>`,
             last && joinEnd ? "end" : "alight", last && joinEnd ? null : c);
         prev = leg.alight;
       } else if (leg.kind === "walk" && (leg.path || []).length === 2 && leg.path[0] && leg.path[1]) {
@@ -239,7 +257,7 @@ function draw(items, idx = 0) {
       (g.lines || []).forEach((l, i) => {
         const c = COLORS[i % COLORS.length];
         line(l.path, c, false); l.path.forEach((p) => pts.push(p));
-        if (l.path.length) pin(l.path[l.path.length - 1], `${esc(l.route)}번 → ${esc(l.to)}`, "end", c);
+        if (l.path.length) pin(l.path[l.path.length - 1], esc(t("map_line_to", { route: l.route, to: l.to }, L)), "end", c);
       });
       if (g.center) pts.push(g.center);
     }
@@ -249,9 +267,14 @@ function draw(items, idx = 0) {
 }
 
 /* ---------- 위치 ---------- */
+let locHow = null;  // 위치를 정한 방법 (사전 키: how_map, how_gps)
+function renderLoc() {
+  if (!userLoc) { $("locText").textContent = t("loc_none"); return; }
+  $("locText").innerHTML = `${esc(t("loc_prefix"))} <b>${esc(t(locHow))}</b> (${userLoc[0].toFixed(4)}, ${userLoc[1].toFixed(4)}) · ${esc(t("loc_hint"))}`;
+}
 function setLoc(lat, lon, how) {
-  userLoc = [lat, lon];
-  $("locText").innerHTML = `위치: <b>${esc(how)}</b> (${lat.toFixed(4)}, ${lon.toFixed(4)}) · 질문에 '여기', '내 위치'라고 쓰면 이 위치를 씁니다`;
+  userLoc = [lat, lon]; locHow = how;
+  renderLoc();
   drawMe();
   if (map) { map.setCenter(LL(userLoc)); if (map.getLevel() > 5) map.setLevel(5); }
 }
@@ -260,11 +283,11 @@ function setPick(on) {
 }
 $("btnPick").onclick = () => setPick(!pickMode);
 $("btnGps").onclick = () => {
-  if (!navigator.geolocation) { alert("이 브라우저는 위치를 지원하지 않습니다"); return; }
-  $("btnGps").textContent = "📍 찾는 중…";
+  if (!navigator.geolocation) { alert(t("no_geo")); return; }
+  $("btnGps").textContent = t("gps_busy");
   navigator.geolocation.getCurrentPosition(
-    (p) => { $("btnGps").textContent = "📍 내 위치"; setLoc(p.coords.latitude, p.coords.longitude, "내 위치(브라우저)"); },
-    (e) => { $("btnGps").textContent = "📍 내 위치"; alert("위치를 가져오지 못했습니다: " + e.message + "\n'지도에서 위치 고르기'를 써 보세요."); },
+    (p) => { $("btnGps").textContent = t("gps"); setLoc(p.coords.latitude, p.coords.longitude, "how_gps"); },
+    (e) => { $("btnGps").textContent = t("gps"); alert(t("geo_fail", { msg: e.message })); },
     { enableHighAccuracy: true, timeout: 10000 });
 };
 
@@ -272,7 +295,7 @@ $("btnGps").onclick = () => {
 function fmtAnswer(t) {
   const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
   return lines.map((l) => {
-    if (/^근거[:：]/.test(l.trim())) return `<span class="basis">${l}</span>`;
+    if (/^(근거|출처|sources?|来源|來源|依据|出典|根拠)\s*[:：]/i.test(l.trim())) return `<span class="basis">${l}</span>`;
     if (/^\s*[-*]\s+/.test(l)) return "• " + l.replace(/^\s*[-*]\s+/, "");
     return l;
   }).join("<br>");
@@ -281,40 +304,68 @@ function addMsg(cls, html) {
   const el = document.createElement("div"); el.className = "msg " + cls; el.innerHTML = html;
   $("msgs").appendChild(el); $("msgs").scrollTop = $("msgs").scrollHeight; return el;
 }
-function optCards(items, holder) {
+/* 경로 카드: 한국어는 도구가 준 한국어 문장 그대로, 다른 언어는 구조화된 값(_legs, _card_won, _transfers)을 사전 틀에 채운다.
+   번역하지 않으므로 시각·정류장·요금 숫자는 어느 언어에서나 같다 (DESIGN_v2.1.1.md 3-4, 3-5) */
+function money(v, L) {
+  if (v === null || v === undefined) return t("money_unknown", null, L);
+  const f = (n) => Number(n).toLocaleString("en-US");
+  return t("money", { n: Array.isArray(v) ? f(v[0]) + "~" + f(v[1]) : f(v) }, L);
+}
+function stepsFor(o, L) {
+  if (L === "ko" || !o._legs) return o.steps;
+  const e = t("est", null, L);
+  return o._legs.map((g) => {
+    if (g.kind === "bus") return t("leg_bus", { ...g, bt: g.board_time + (g.board_est ? e : ""), at: g.alight_time + (g.alight_est ? e : "") }, L) + (g.note ? " · " + g.note : "");
+    return t("leg_" + g.kind, g, L);
+  });
+}
+function fareLine(f, L) {
+  if (!f || !f.card) return "";
+  const won = f._card_won;
+  if (L === "ko" || !won) {  // v2.1 한국어 요금 줄 그대로 (교통카드 일반 기준, 할인 안 되는 환승이 있으면 그 이유)
+    const noDisc = (f.transfer_discount || []).filter((x) => x.indexOf("할인됨") < 0);
+    return `<div class="fare">요금 ${esc(f.card["일반"])} (교통카드 일반${f.card["청소년"] ? " · 청소년 " + esc(f.card["청소년"]) : ""}${f.card["어린이"] ? " · 어린이 " + esc(f.card["어린이"]) : ""})${noDisc.length ? " · " + noDisc.map(esc).join(" · ") : ""}</div>`;
+  }
+  const rest = ("청소년" in won ? " · " + t("youth", { v: money(won["청소년"], L) }, L) : "") + ("어린이" in won ? " · " + t("child", { v: money(won["어린이"], L) }, L) : "");
+  const bad = (f._transfers || []).filter((x) => x.code !== "ok" && x.code !== "pair")
+    .map((x) => t("tr_" + x.code, { from: x.from, to: x.to, wait: x.wait_min, won: money(x.pair_won, L) }, L));
+  return `<div class="fare">${esc(t("fare", { a: money(won["일반"], L), rest }, L))}${bad.length ? " · " + bad.map(esc).join(" · ") : ""}</div>`;
+}
+function optCards(items, holder, L = LANG) {
   const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length);
   if (!trip) return;
   const wrap = document.createElement("div"); wrap.className = "opts";
   trip.result.options.forEach((o, i) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (i === 0 ? " sel" : "");
-    b.innerHTML = `<div class="t">${esc(o.leave_at)} 출발 → ${esc(o.arrive_at)} 도착 · ${o.total_min}분 · ${o.transfers ? "환승 " + o.transfers + "회" : "환승 없음"}</div>
-      <ol>${o.steps.map((s) => `<li>${esc(s)}</li>`).join("")}</ol>`;
-    b.onclick = () => { wrap.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); draw(items, i); };
+    const tr = !o.transfers ? t("no_transfer", null, L) : o.transfers === 1 ? t("transfer_one", null, L) : t("transfers", { n: o.transfers }, L);
+    b.innerHTML = `<div class="t">${esc(t("card_head", { leave: o.leave_at, arrive: o.arrive_at, min: o.total_min, tr }, L))}</div>
+      <ol>${stepsFor(o, L).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>${fareLine(o.fare, L)}`;
+    b.onclick = () => { wrap.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); draw(items, i, L); };
     wrap.appendChild(b);
   });
   holder.appendChild(wrap);
 }
 /* 공개용 모드: 저장 안내, 답 평가 */
-if (REALTIME) document.getElementById("rtNote").textContent = "시간표 + 실시간 도착 예정";
+let geminiPaid = false, contact = "";  // 무료 등급은 Google이 입력을 제품 개선에 쓸 수 있음 → 확인되지 않으면 그렇게 알림
+function renderNotes() {
+  $("geminiNote").textContent = geminiPaid ? "" : t("gemini_free");
+  $("contactNote").textContent = contact ? t("contact", { c: contact }) : "";
+}
 if (PUBLIC) {
   document.getElementById("consentBox").hidden = false;
-  // 무료 등급은 Google이 입력을 제품 개선에 쓸 수 있음 → 확인되지 않으면 그렇게 알림
-  const geminiNote = (paid) => { document.getElementById("geminiNote").textContent = paid ? "" : "지금은 Gemini 무료 등급이라 Google이 보낸 내용을 제품 개선에 쓸 수 있습니다."; };
-  geminiNote(false);
-  fetch("/api/config").then((r) => r.json()).then((c) => { geminiNote(c.gemini_paid);
-    if (c.contact) document.getElementById("contactNote").textContent = "문의·삭제 요청: " + c.contact; }).catch(() => {});
+  fetch("/api/config").then((r) => r.json()).then((c) => { geminiPaid = !!c.gemini_paid; contact = c.contact || ""; renderNotes(); }).catch(() => {});
   document.querySelector(".now").style.display = "none";
 }
-function rateBox(id, holder) {
+function rateBox(id, holder, L = LANG) {
   const w = document.createElement("div"); w.className = "rate";
-  w.innerHTML = `<span>이 답이 맞았나요?</span><button type="button" data-r="good">👍 맞아요</button><button type="button" data-r="bad">👎 틀려요</button>`;
+  w.innerHTML = `<span>${esc(t("rate_q", null, L))}</span><button type="button" data-r="good">${esc(t("rate_good", null, L))}</button><button type="button" data-r="bad">${esc(t("rate_bad", null, L))}</button>`;
   const send = async (rating, comment) => {
     const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, rating, comment }) }).catch(() => null);
-    w.textContent = r && r.ok ? "의견 고맙습니다." : "의견을 보내지 못했습니다.";
+    w.textContent = r && r.ok ? t("rate_thanks", null, L) : t("rate_fail", null, L);
   };
   w.querySelector('[data-r="good"]').onclick = () => send("good", "");
   w.querySelector('[data-r="bad"]').onclick = () => {
-    w.innerHTML = `<input maxlength="300" placeholder="무엇이 틀렸나요? (선택)" aria-label="틀린 점"><button type="button">보내기</button>`;
+    w.innerHTML = `<input maxlength="300" placeholder="${esc(t("rate_input", null, L))}" aria-label="${esc(t("rate_input_label", null, L))}"><button type="button">${esc(t("send", null, L))}</button>`;
     w.querySelector("button").onclick = () => send("bad", w.querySelector("input").value);
   };
   holder.appendChild(w);
@@ -322,9 +373,9 @@ function rateBox(id, holder) {
 let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최근 대화를 함께 보냄
 async function ask(text) {
   addMsg("me", esc(text));
-  const wait = addMsg("bot typing", "버스 시간표를 확인하는 중…");
+  const wait = addMsg("bot typing", esc(t("typing")));
   $("send").disabled = true;
-  const body = { session, message: text };
+  const body = { session, message: text, lang_hint: LANG };
   if (userLoc) { body.lat = userLoc[0]; body.lon = userLoc[1]; }
   if (PUBLIC) body.history = turns.slice(-4);
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
@@ -332,23 +383,28 @@ async function ask(text) {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
     wait.remove();
-    if (d.error) { addMsg("bot", "오류: " + esc(d.error)); return; }
-    const el = addMsg("bot", fmtAnswer(d.answer || "(답 없음)"));
+    if (d.error) {  // 코드가 있으면 지금 화면 언어로, 모르는 코드면 서버의 한국어 문장 그대로
+      addMsg("bot", esc(t("err_prefix")) + esc(d.code && I18N[LANG]["err_" + d.code] ? t("err_" + d.code, { n: d.n }) : d.error)); return;
+    }
+    // 답의 언어 = 질문 언어 (서버가 판정). 화면 글도 마지막 질문의 언어로 바꾼다
+    const L = LANGS.includes(d.lang) ? d.lang : LANG;
+    if (L !== LANG) setLang(L);
+    const el = addMsg("bot", fmtAnswer(d.answer || t("no_answer", null, L)));
     if (PUBLIC && d.answer) turns.push({ q: text.slice(0, 500), a: d.answer.slice(0, 4000) });
     if (d.tools && d.tools.length) {
       const t = document.createElement("div"); t.className = "tools";
       t.innerHTML = d.tools.map((x) => `<span class="tool">${esc(x.tool)}</span>`).join("");
       el.appendChild(t);
     }
-    optCards(d.map || [], el);
+    optCards(d.map || [], el, L);
     const m = document.createElement("div"); m.className = "meta";
-    m.textContent = PUBLIC ? `기준 ${d.now} · ${d.sec}초` : `기준 ${d.now} · ${d.sec}초 · LLM ${d.usage.llm_calls}회 · 약 $${d.usage.cost_usd.toFixed(4)}`;
+    m.textContent = t("meta", { now: d.now, sec: d.sec }, L) + (PUBLIC ? "" : ` · LLM ${d.usage.llm_calls}회 · 약 $${d.usage.cost_usd.toFixed(4)}`);
     el.appendChild(m);
-    if (PUBLIC && d.answer_id) rateBox(d.answer_id, el);
-    if ((d.map || []).length) draw(d.map, 0);
+    if (PUBLIC && d.answer_id) rateBox(d.answer_id, el, L);
+    if ((d.map || []).length) draw(d.map, 0, L);
     $("msgs").scrollTop = $("msgs").scrollHeight;
   } catch (e) {
-    wait.remove(); addMsg("bot", "서버에 연결하지 못했습니다: " + esc(e.message));
+    wait.remove(); addMsg("bot", esc(t("conn_fail", { msg: e.message })));
   } finally { $("send").disabled = false; $("q").focus(); }
 }
 $("form").onsubmit = (e) => { e.preventDefault(); const t = $("q").value.trim(); if (!t) return; $("q").value = ""; ask(t); };
@@ -356,7 +412,29 @@ $("btnReset").onclick = async () => {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
   $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; turns = [];
 };
-EXAMPLES.forEach((t) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = t; c.onclick = () => ask(t); $("examples").appendChild(c); });
+function renderExamples() {
+  $("examples").textContent = "";
+  t("examples").forEach((q) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = q; c.onclick = () => ask(q); $("examples").appendChild(c); });
+}
+/* 화면 글을 그 언어로. 이미 나온 답과 카드는 그때 언어 그대로 둔다 */
+function setLang(lang, save = true) {
+  LANG = LANGS.includes(lang) ? lang : "en";
+  if (save) try { localStorage.setItem("busLang", LANG); } catch (e) {}
+  document.documentElement.lang = LANG === "zh" ? "zh-CN" : LANG;
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
+  $("rtNote").textContent = t(REALTIME ? "rt_on" : "rt_off");
+  $("langs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+  if (meOverlay) meOverlay.getContent().title = t("me_title");
+  renderLoc(); renderExamples(); renderNotes();
+}
+LANGS.forEach((l) => {
+  const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l; b.lang = l; b.textContent = I18N[l].lang_name;
+  b.onclick = () => setLang(l); $("langs").appendChild(b);
+});
+setLang(LANG, false);
 loadMap();
 </script>
 </body>

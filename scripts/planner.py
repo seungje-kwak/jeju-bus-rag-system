@@ -4,7 +4,8 @@ Network = 하루치(요일 구분 × 동절기 여부) 운행 회차를 '패턴'
 plan() = 출발 접근(걷기) → 라운드 k마다 버스 1번 더 타기 → 환승 걷기 → 도착 접근(걷기).
 
 - 왕복 회차(302 등)는 DB에서 구간 2개(trip_id, trip_id#1)로 나뉘어 있으므로 여기서 하나로 잇는다(갈아타지 않음).
-- 걷는 시간 = 직선거리 × 1.3 ÷ 75m/분 (시속 4.5km), 환승 여유 2분, 환승 걷기 300m 이내.
+- 걷는 시간 = 직선거리 × 1.3 ÷ 75m/분 (시속 4.5km), 환승 여유 최소 5분, 환승 걷기 300m 이내.
+  (환승 여유: 앞 버스에서 내려 갈아탈 정류장에 닿은 뒤(걷기 포함) 다음 버스 출발까지 최소 시간)
 """
 
 from __future__ import annotations
@@ -16,7 +17,7 @@ from dataclasses import dataclass, field
 
 WALK_M_PER_MIN = 75.0
 DETOUR = 1.3
-TRANSFER_SLACK = 2
+TRANSFER_SLACK = 5  # 분 (2026-12-04에 2분 → 5분)
 FOOT_RADIUS = 300
 INF = 10 ** 9
 

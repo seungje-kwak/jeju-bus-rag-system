@@ -51,6 +51,7 @@ import agent as A  # noqa: E402
 import build_db as B  # noqa: E402
 import busdb  # noqa: E402
 import kakao  # noqa: E402
+import lang as LG  # noqa: E402
 from storage import Store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -91,7 +92,8 @@ async def lifespan(_app: FastAPI):
     STATE["store"] = Store()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     STATE["html"] = (html.replace("{{KAKAO_JS_KEY}}", env("KAKAO_JAVASCRIPT_KEY")).replace("{{PUBLIC}}", "true")
-                     .replace("{{REALTIME}}", "false"))  # 지금 시스템에는 실시간 도구가 없음
+                     .replace("{{REALTIME}}", "false")  # 지금 시스템에는 실시간 도구가 없음
+                     .replace("{{I18N}}", LG.i18n_js()))  # 화면 글 4개 언어 (DESIGN_v2.1.1.md 3-6)
     print(f"준비 완료 {time.perf_counter() - t0:.1f}초 · 저장 {'Supabase' if STATE['store'].remote else '파일'} · "
           f"시간표 기준 · 하루 {DAILY_CAP}개", flush=True)
     yield
@@ -108,7 +110,7 @@ async def guard(request: Request, call_next):
         except ValueError:
             size = -1
         if not 0 <= size <= MAX_BODY:
-            return JSONResponse({"error": "요청이 너무 크거나 길이를 알 수 없습니다"}, 413)
+            return fail("too_large", 413)
     res = await call_next(request)
     res.headers["X-Content-Type-Options"] = "nosniff"
     res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -120,7 +122,27 @@ async def guard(request: Request, call_next):
 
 @app.exception_handler(RequestValidationError)
 async def bad_request(_req: Request, _exc: RequestValidationError):
-    return JSONResponse({"error": "잘못된 요청"}, 400)
+    return fail("bad_request", 400)
+
+
+# 오류·제한 안내: 한국어 error(예전 화면 호환)와 code(화면이 그 언어로 바꿈, DESIGN_v2.1.1.md 3-7)
+ERRORS = {
+    "too_large": "요청이 너무 크거나 길이를 알 수 없습니다",
+    "bad_request": "잘못된 요청",
+    "empty": "질문이 비었습니다",
+    "daily_all": "오늘 받을 수 있는 질문 수가 다 찼습니다. 내일 다시 이용해 주세요.",
+    "per_person": "한 사람이 하루에 할 수 있는 질문은 {n}개입니다. 내일 다시 이용해 주세요.",
+    "too_fast": "질문이 너무 빠릅니다. 잠시 뒤에 다시 보내 주세요.",
+    "busy": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요.",
+    "failed": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요.",
+}
+
+
+def fail(code: str, status: int) -> JSONResponse:
+    body = {"error": ERRORS[code].format(n=PER_DAY), "code": code}
+    if code == "per_person":
+        body["n"] = PER_DAY
+    return JSONResponse(body, status)
 
 
 class Turn(BaseModel):
@@ -131,6 +153,7 @@ class Turn(BaseModel):
 class Chat(BaseModel):
     session: str = Field(default="", max_length=64)
     message: str = Field(min_length=1, max_length=500)
+    lang_hint: str = Field(default="", max_length=8)  # 지금 화면 언어 (질문 언어를 못 정할 때만 씀, DESIGN_v2.1.1.md 3-1)
     history: list[Turn] = Field(default_factory=list, max_length=4)
     lat: float | None = None
     lon: float | None = None
@@ -169,7 +192,7 @@ def client_ip(request: Request) -> str:
 
 
 def check_limit(client: str) -> str | None:
-    """한 사람 횟수 제한 + (서버가 켜져 있는 동안의) 전체 한도. 넘으면 안내 문장."""
+    """한 사람 횟수 제한 + (서버가 켜져 있는 동안의) 전체 한도. 넘으면 오류 코드 (ERRORS)."""
     now = time.time()
     key = hashlib.sha256((SALT + client).encode()).hexdigest()[:16]
     with LIMIT_LOCK:
@@ -179,11 +202,11 @@ def check_limit(client: str) -> str | None:
             del HITS[k]
         xs = [t for t in HITS.get(key, []) if t > day]
         if len(TOTAL) >= DAILY_CAP:
-            return "오늘 받을 수 있는 질문 수가 다 찼습니다. 내일 다시 이용해 주세요."
+            return "daily_all"
         if len(xs) >= PER_DAY:
-            return f"한 사람이 하루에 할 수 있는 질문은 {PER_DAY}개입니다. 내일 다시 이용해 주세요."
+            return "per_person"
         if sum(t > now - 60 for t in xs) >= PER_MIN:
-            return "질문이 너무 빠릅니다. 잠시 뒤에 다시 보내 주세요."
+            return "too_fast"
         HITS[key] = xs + [now]
         TOTAL.append(now)
     return None
@@ -252,23 +275,23 @@ def make_agent(db: busdb.BusDB, loc, history: list[Turn]) -> A.Agent:
 def chat(body: Chat, request: Request):
     msg = body.message.strip()
     if not msg:
-        return JSONResponse({"error": "질문이 비었습니다"}, 400)
+        return fail("empty", 400)
     limited = check_limit(client_ip(request))
     if limited:
-        return JSONResponse({"error": limited}, 429)
+        return fail(limited, 429)
     store: Store = STATE["store"]
     if store.take_quota(DAILY_CAP) is False:
-        return JSONResponse({"error": "오늘 받을 수 있는 질문 수가 다 찼습니다. 내일 다시 이용해 주세요."}, 429)
+        return fail("daily_all", 429)
     if not SLOTS.acquire(timeout=15):
-        return JSONResponse({"error": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요."}, 503)
+        return fail("busy", 503)
     db = None
     try:
         db = request_db()
         ag = make_agent(db, in_jeju(body.lat, body.lon), body.history)
-        rec = ag.ask(msg)
+        rec = ag.ask(msg, body.lang_hint)
     except Exception as e:  # noqa: BLE001 — 자세한 내용은 서버 기록에만 (질문 글은 찍지 않음)
         print(f"오류 {type(e).__name__}", flush=True)
-        return JSONResponse({"error": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요."}, 500)
+        return fail("failed", 500)
     finally:
         if db is not None:
             db.con.close()
@@ -284,10 +307,12 @@ def chat(body: Chat, request: Request):
             "id": qa_id, "person": person, "question": mask_pii(msg), "answer": mask_pii(rec["answer"][:8000]),
             "has_location": ag.location is not None, "realtime": False, "turn": len(body.history) + 1,
             "tools": [{"tool": c["tool"], "args": hide_coords(c["args"])} for c in rec["tool_calls"]],
-            "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"], "usage": rec["usage"]}):
+            "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"],
+            # 코드 버전(agent.VERSION)과 Cloud Run 리비전: E3 질문을 버전별로 나누기 위해 (DESIGN_v2.1.md C3)
+            "usage": {**rec["usage"], "revision": env("K_REVISION")}}):
         answer_id = qa_id
-    return {"answer_id": answer_id, "answer": rec["answer"], "now": rec["now"], "sec": rec["sec"], "usage": rec["usage"],
-            "map": rec["map"], "tools": [{"tool": c["tool"]} for c in rec["tool_calls"]]}
+    return {"answer_id": answer_id, "answer": rec["answer"], "lang": rec.get("lang", "ko"), "now": rec["now"], "sec": rec["sec"],
+            "usage": rec["usage"], "map": rec["map"], "tools": [{"tool": c["tool"]} for c in rec["tool_calls"]]}
 
 
 @app.post("/api/feedback")

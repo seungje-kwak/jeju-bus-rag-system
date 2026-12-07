@@ -1,4 +1,6 @@
-"""버스 안내 에이전트: Gemini function calling + busdb 도구 (DESIGN_v2.md 7장).
+"""버스 안내 에이전트: Gemini function calling + busdb 도구 (DESIGN_v2.md 7장, v2.1: DESIGN_v2.1.md).
+
+v2.1: 요금·환승 할인·이용 안내(bus_fare, bus_info, plan_trip의 fare)와 다국어 답(질문한 언어, 한국어 원문 병기).
 
 질문 → Gemini가 도구를 골라 부름 → busdb가 DB로 계산 → 결과를 보고 다시 도구 또는 답.
 대화를 이어 갈 수 있음(되묻기에 답하기). 실행 기록은 data/logs/agent_runs.jsonl.
@@ -26,27 +28,33 @@ from dotenv import load_dotenv
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import busdb  # noqa: E402
 import kakao  # noqa: E402
+import lang as LG  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "data" / "logs" / "agent_runs.jsonl"
 PRICE = {"input": 0.25, "output": 1.50}  # 달러 / 100만 토큰 (v1 DESIGN.md 2-2)
 MAX_ROUNDS = 6
 RESULT_CHARS = 6000
-FACT_RE = re.compile(r"\d{1,2}:\d{2}|\d{2,4}(?:-\d{1,2})?번")  # 시각 또는 노선 번호
-HERE_RE = re.compile(r"여기|내\s*위치|현재\s*위치|지금\s*있는\s*(곳|데)|이\s*근처|이\s*주변|가까운")
+VERSION = "v2.1.1"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
+# 도구 없이 말하면 지어낸 것으로 보는 사실: 시각, 노선 번호, 요금 (v2.1: 영어·중국어·일본어 표기와 요금 추가)
+FACT_RE = re.compile(r"\d{1,2}:\d{2}|\d{2,4}(?:-\d{1,2})?번|\d[\d,]*\s*(?:원|won\b|KRW)|₩\s*\d"
+                     r"|\b(?:bus|route|line|no\.)\s*#?\d{2,4}\b|\d{2,4}(?:-\d{1,2})?\s*(?:路|番|號|号)", re.I)
+HERE_RE = re.compile(r"여기|내\s*위치|현재\s*위치|지금\s*있는\s*(곳|데)|이\s*근처|이\s*주변|가까운"
+                     r"|\bhere\b|\bmy\s+(?:current\s+)?location\b|\bnear\s+me\b|\bnearby\b|\bnearest\b"
+                     r"|这里|這裡|我的位置|附近|最近的|ここ|現在地|近く|最寄り", re.I)
 
-SYSTEM = """너는 제주도 버스 안내원이다. 한국어로 짧고 정확하게 답한다.
+SYSTEM = """너는 제주도 버스 안내원이다. 사용자가 쓴 언어로 짧고 정확하게 답한다 (한국어 질문은 한국어로). 질문 끝에 [답할 언어] 메모가 있으면 답 전체를 그 언어로 쓴다.
 
 [사실의 출처]
-1. 버스 노선·시각·정류장·경로는 반드시 도구 결과로만 답한다. 도구 결과에 없는 시각·노선·요금은 지어내지 말고 "자료에 없습니다"라고 말한다.
-2. 실시간 버스 위치·도착 예정, 요금, 택시 등 도구로 알 수 없는 것을 물으면 먼저 "그 정보는 제공하는 자료에 없습니다"라고 말하고, 도움이 되면 시간표 정보만 덧붙인다.
+1. 버스 노선·시각·정류장·경로·요금은 반드시 도구 결과로만 답한다. 도구 결과에 없는 시각·노선·요금은 지어내지 말고 "자료에 없습니다"라고 말한다.
+2. 실시간 버스 위치·도착 예정, 택시 등 도구로 알 수 없는 것을 물으면 먼저 "그 정보는 제공하는 자료에 없습니다"라고 말하고, 도움이 되면 시간표 정보만 덧붙인다.
 3. 도구 결과의 시각 중 est=true 또는 "(추정)"은 시간표의 앞뒤 정류장 시각으로 계산한 추정값이다. 답에 "약 14:12(추정)"처럼 쓴다.
 
 [질문 해석]
 4. [현재 정보]의 날짜·요일·시각으로 '지금, 오늘, 내일, 다음 차'를 해석한다. 도구의 date에는 YYYY-MM-DD 또는 '오늘'·'내일'을 넣는다.
-5. 장소·정류장 이름은 정식 이름으로 바꿔 도구에 넘긴다 (예: 제대병원 → 제주대학교병원, 제대 → 제주대학교, 공항 → 제주국제공항, 터미널 → 제주버스터미널).
+5. 장소·정류장 이름은 한국어 정식 이름으로 바꿔 도구에 넘긴다 (예: 제대병원 → 제주대학교병원, 제대 → 제주대학교, 공항 → 제주국제공항, 터미널 → 제주버스터미널). 외국어 이름도 한국어로 바꾼다 (예: Jeju Airport·济州机场·済州空港 → 제주국제공항, Seongsan Ilchulbong → 성산일출봉, Jungmun → 중문).
 6. "○○ 옆/근처/앞 식당·카페·편의점"처럼 말하면 사용자는 ○○ 근처에 있다는 뜻이다. ○○을 출발지로 쓴다.
-7. 사용자가 '여기, 내 위치, 지금 있는 곳, 이 근처'라고 하면 앞 대화에 나온 장소가 아니라 [사용자 위치] 좌표를 뜻한다. origin에 "현재 위치"를 넣는다(nearby_stations에는 그 좌표). [사용자 위치]가 '모름'이면 어디에 있는지 되묻는다.
+7. 사용자가 '여기, 내 위치, 지금 있는 곳, 이 근처'(다른 언어의 here, my location, 这里, ここ 등)라고 하면 앞 대화에 나온 장소가 아니라 [사용자 위치] 좌표를 뜻한다. origin에 "현재 위치"를 넣는다(nearby_stations에는 그 좌표). [사용자 위치]가 '모름'이면 어디에 있는지 되묻는다. 길찾기에서 출발지를 아예 말하지 않았을 때(예: '공항 가는 버스'): 바로 앞의 길찾기를 이어 묻는 말(예: '그럼 성산은?')이면 앞의 출발지를 그대로 쓰고, 아니면 [사용자 위치]가 있을 때 origin에 "현재 위치"를 넣고 답 첫 문장에 '현재 위치에서'라고 밝힌다. [사용자 위치]가 '모름'이면 어디서 출발하는지 되묻는다.
 8. 목적지가 없는 길찾기, 정류장이 여러 곳 후보로 나와 결과가 크게 달라지는 경우처럼 꼭 필요한 정보가 없으면 짧게 되묻는다. 추측해서 답하지 않는다.
 
 [도구 고르기]
@@ -54,12 +62,18 @@ SYSTEM = """너는 제주도 버스 안내원이다. 한국어로 짧고 정확�
 10. 어떤 정류장에 오는 버스·다음 차 → station_departures. 특정 노선이면 route도 넣는다.
 11. 노선의 경로·첫차·막차·운행 요일·횟수 → route_info. 특정 정류장·방향·시간대의 시각 목록 → route_times.
 12. 장소가 어디인지, 근처 정류장 → search_place, nearby_stations, find_stations.
+13. 요금 규칙·환승 할인·교통카드(구입·충전·청소년 등록)·교통복지카드(65세 이상 등 무료 대상)·공항 리무진 안내·노선 변경·임시 운행·심야 버스 공지처럼 버스 이용 방법을 물으면 bus_info로 공식 안내를 찾는다. 외국인이 자주 겪는 문제(현금 결제, 해외 카드, 내릴 때 태그, 여럿이 카드 한 장, 음료 컵, 길 건너편 같은 이름 정류장, 배차 간격·막차, 서광로 섬식정류장, 구글 지도)도 bus_info의 이용 팁에 있다. query에는 한국어 핵심어를 넣는다(외국어 질문도 한국어로 바꿔서).
+14. 특정 노선의 요금 금액 → bus_fare (급행 1xx번은 board·alight를 넣으면 거리 요금까지). 어디에서 어디로 가는 요금 → plan_trip 결과의 fare. 현금 요금을 말할 때는 제주 버스가 현금을 받지 않는다는 점(cash_note)을 함께 말한다.
 
 [답 쓰기]
-13. 길찾기 답: 어느 정류장에서(걷는 시간), 몇 번을 몇 시에(어느 방면 = 다음 정류장·종점), 어디서 내리는지, 도착 시각, 환승. 선택지가 여럿이면 가장 빠른 것 하나를 먼저, 다른 것은 한 줄씩.
-14. 운행 조건(동절기, 방학 미운행, 수요맞춤형, 실시간 호출형 등)이 답에 영향을 주면 말한다.
-15. 답은 3~7문장. 시각은 HH:MM. 마지막 줄에 "근거:" 뒤에 실제로 부른 도구와 노선·정류장을 짧게 적는다. 도구를 부르지 않았으면 "근거: 없음".
-16. route_info에서 질문한 날짜에 운행하지 않는다고 나오면(runs_on_date=false), 그 요일 시간표가 없다고 먼저 말하고 다른 요일 시간표(첫차·막차)를 참고로 알려준다."""
+15. 길찾기 답: 어느 정류장에서(걷는 시간), 몇 번을 몇 시에(어느 방면 = 다음 정류장·종점), 어디서 내리는지, 도착 시각, 환승. 선택지가 여럿이면 가장 빠른 것 하나를 먼저, 다른 것은 한 줄씩. 끝에 첫 번째 경로의 요금을 한 줄로 쓴다(fare.card.일반, 교통카드 일반 기준). 환승 할인이 안 되는 환승이 있으면 그 이유도 쓴다.
+16. 운행 조건(동절기, 방학 미운행, 수요맞춤형, 실시간 호출형 등)이 답에 영향을 주면 말한다.
+17. 이용 정보 답은 bus_info·bus_fare 결과에 있는 내용만 쓰고, 출처와 날짜를 함께 쓴다(예: "제주버스정보시스템 요금 안내, 2026-12-04 확인", "공지, 2026-11-20 등록"). past=true인 공지는 이미 끝난 일로 말한다. 이용 팁(kind '이용 팁')은 sources의 이름과 날짜를 쓰고(예: "제민일보 2025-12-03 보도"), official=false면 공식 안내가 아니라 보도·이 시스템 자료 기준이라 지금은 다를 수 있다고 밝힌다. 출처의 kind가 '경험'이면 공식 규정이 아니라 제주에 사는 운영자가 직접 겪은 일이라 기사·상황에 따라 다를 수 있다고 말한다. 결과에 없는 내용은 "자료에 없습니다".
+18. 답은 3~7문장. 시각은 HH:MM, 요금은 원(외국어 답이면 KRW). 마지막 줄에 "근거:" 뒤에 실제로 부른 도구와 노선·정류장을 짧게 적는다(다른 언어로 답할 때는 그 언어의 말로, 예: "Sources:"). 도구를 부르지 않았으면 "근거: 없음".
+19. route_info에서 질문한 날짜에 운행하지 않는다고 나오면(runs_on_date=false), 그 요일 시간표가 없다고 먼저 말하고 다른 요일 시간표(첫차·막차)를 참고로 알려준다.
+
+[다른 언어로 답할 때]
+20. 정류장·노선·장소 이름은 처음 나올 때 한국어 원문을 괄호에 함께 적는다(예: Jeju National University Hospital (제주대학교병원)). 정류장 표지판과 버스 화면이 한국어라서 사용자가 맞춰 볼 수 있어야 한다. 버스 번호·시각·요금 숫자는 그대로 쓴다."""
 
 TOOLS = [
     {"name": "search_place", "description": "장소 이름(식당·병원·관광지·건물·주소 등)으로 위치(위도·경도)를 찾는다. 제주도 안에서만.",
@@ -87,12 +101,29 @@ TOOLS = [
          "toward": {"type": "string", "description": "방향·목적 정류장 이름 (선택)"},
          "date": {"type": "string"}, "time_from": {"type": "string", "description": "HH:MM"},
          "time_to": {"type": "string", "description": "HH:MM"}}, "required": ["route"]}},
-    {"name": "plan_trip", "description": "출발지에서 목적지까지 버스 경로(걷기·탑승·하차·환승, 시각). 최대 3개 선택지.",
+    {"name": "plan_trip", "description": "출발지에서 목적지까지 버스 경로(걷기·탑승·하차·환승, 시각). 최대 3개 선택지. "
+                                         "선택지마다 요금(fare: 교통카드 나이별 합계, 현금, 환승 할인 판정).",
      "parameters": {"type": "object", "properties": {
          "origin": {"type": "string", "description": "장소·정류장 이름, '현재 위치', 또는 '위도,경도'"},
          "destination": {"type": "string", "description": "장소·정류장 이름 또는 '위도,경도'"},
          "depart_at": {"type": "string", "description": "HH:MM, 없으면 지금"},
          "date": {"type": "string"}}, "required": ["origin", "destination"]}},
+    {"name": "bus_fare", "description": "노선 하나의 요금(일반·청소년·어린이, 카드·현금). 급행(1xx번)은 거리 비례라서 "
+                                        "탈 정류장·내릴 정류장을 주면 그 구간 요금을 계산한다. 공항 리무진(600·601·800·800-1·801번)도 "
+                                        "두 정류장을 주면 공식 구간 요금표로 계산하고, 없으면 요금 범위.",
+     "parameters": {"type": "object", "properties": {
+         "route": {"type": "string", "description": "노선 번호, 예: 101, 365"},
+         "board": {"type": "string", "description": "탈 정류장 (급행·공항 리무진일 때)"},
+         "alight": {"type": "string", "description": "내릴 정류장 (급행·공항 리무진일 때)"},
+         "age": {"type": "string", "description": "일반·청소년·어린이 (없으면 일반)"},
+         "payment": {"type": "string", "description": "카드·현금 (없으면 카드)"}}, "required": ["route"]}},
+    {"name": "bus_info", "description": "제주 버스 이용 정보의 공식 안내(제주버스정보시스템)를 찾는다: 요금표, 교통카드 환승 할인 "
+                                        "규칙(시간·횟수·같은 번호), 교통카드 종류·구입·청소년 등록, 교통복지카드 무료 대상(65세 이상 등), "
+                                        "공항 리무진 600·800번 안내, 노선·시간표 변경과 임시 운행·심야 급행 공지, 외국인 이용 팁(현금 없는 버스·"
+                                        "해외 카드·하차 태그·다인승·음료 컵·반대편 정류장·배차와 막차·섬식정류장·지도 앱). 원문 조각·출처·날짜를 돌려준다.",
+     "parameters": {"type": "object", "properties": {
+         "query": {"type": "string", "description": "한국어 핵심어, 예: 환승 할인 시간, 65세 무료, 공항 리무진 600번 중문, 심야 급행"}},
+                    "required": ["query"]}},
 ]
 
 
@@ -156,10 +187,20 @@ class Agent:
                 print(f"   (Gemini 오류, {waits[attempt]}초 뒤 재시도: {type(e).__name__}: {str(e)[:80]})", flush=True)
                 time.sleep(waits[attempt])
 
-    def ask(self, question: str) -> dict:
+    @staticmethod
+    def _count(usage: dict, r) -> None:
+        u = r.usage_metadata
+        usage["prompt"] += u.prompt_token_count or 0
+        usage["output"] += u.candidates_token_count or 0
+        usage["thoughts"] += u.thoughts_token_count or 0
+        usage["llm_calls"] += 1
+
+    def ask(self, question: str, lang_hint: str | None = None) -> dict:
         types = self.types
         t0 = time.perf_counter()
-        text_in = question
+        # 답할 언어는 코드가 정해 LLM에 알린다 (DESIGN_v2.1.1.md 3-2). 한국어 질문에는 메모를 붙이지 않는다
+        det = LG.detect(question, lang_hint)
+        text_in = question + LG.memo(det)
         if self.location and HERE_RE.search(question):
             # 대화 중에 위치를 새로 정했는데 앞 대화의 장소를 출발지로 쓰는 일이 있어(웹 화면 시험에서 발견) 메모를 붙인다
             text_in += (f"\n\n[메모] 이 질문의 '여기·내 위치'는 [사용자 위치] 좌표({self.location[0]:.5f},"
@@ -167,15 +208,11 @@ class Agent:
         self.history.append(types.Content(role="user", parts=[types.Part(text=text_in)]))
         calls_log, usage = [], {"prompt": 0, "output": 0, "thoughts": 0, "llm_calls": 0}
         map_items = []  # 지도용: 도구 결과 전체 (좌표 포함)
-        answer, force, guard = "", False, None
+        answer, force, guard, final_added, stopped = "", False, None, False, False
         for _round in range(MAX_ROUNDS + 1):
             r = self._generate(self.history, force_tool=force)
             force = False
-            u = r.usage_metadata
-            usage["prompt"] += u.prompt_token_count or 0
-            usage["output"] += u.candidates_token_count or 0
-            usage["thoughts"] += u.thoughts_token_count or 0
-            usage["llm_calls"] += 1
+            self._count(usage, r)
             content = r.candidates[0].content if r.candidates else None
             calls = r.function_calls or []
             text = (r.text or "").strip() if not calls else ""
@@ -187,7 +224,9 @@ class Agent:
             if content is not None:
                 self.history.append(content)
             if not calls or _round == MAX_ROUNDS:
-                answer = text if not calls else "(도구 호출이 너무 많아 멈춤)"
+                stopped = bool(calls)
+                answer = text if not calls else LG.STOP[det["lang"]]
+                final_added = content is not None
                 break
             parts = []
             for c in calls:
@@ -203,13 +242,28 @@ class Agent:
                                   "result": txt[:1500]})
                 parts.append(types.Part.from_function_response(name=c.name, response={"result": result}))
             self.history.append(types.Content(role="user", parts=parts))
+        # 답 언어 가드 (3-3): 외국어 질문인데 답이 한국어로 흘렀으면 한 번만 다시 쓰게 한다 (도구는 다시 안 부름)
+        lang_retry = False
+        if answer and not stopped and not LG.answer_ok(answer, det):
+            lang_retry = True
+            self.history.append(types.Content(role="user", parts=[types.Part(text=LG.retry_memo(det))]))
+            r = self._generate(self.history)
+            self._count(usage, r)
+            self.history.pop()  # 다시 쓰라는 메모는 대화 기록에 남기지 않는다
+            new = (r.text or "").strip() if not r.function_calls else ""
+            if new and LG.answer_ok(new, det):
+                answer = new
+                if final_added:
+                    self.history[-1] = types.Content(role="model", parts=[types.Part(text=new)])
+        usage["lang"], usage["lang_retry"] = det["lang"], lang_retry
+        usage["version"] = VERSION
         usage["cost_usd"] = round((usage["prompt"] * PRICE["input"] + (usage["output"] + usage["thoughts"]) * PRICE["output"]) / 1e6, 6)
         rec = {"ts": datetime.now().isoformat(timespec="seconds"), "question": question,
                "now": (self.fixed_now or datetime.now()).strftime("%Y-%m-%d %H:%M"),
                # 위치는 로그에 약 100m 정밀도로만 (DESIGN_v2.md 9장)
                "location": [round(x, 3) for x in self.location] if self.location else None,
                "model": self.model, "tool_calls": calls_log, "answer": answer,
-               "guard_rejected": guard,
+               "guard_rejected": guard, "lang": det["lang"], "lang_name": det["name"], "lang_retry": lang_retry,
                "usage": usage, "sec": round(time.perf_counter() - t0, 2), "turn": sum(
                    1 for h in self.history if h.role == "user" and any(p.text for p in h.parts))}
         LOG.parent.mkdir(parents=True, exist_ok=True)

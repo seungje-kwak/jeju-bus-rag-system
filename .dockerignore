@@ -5,10 +5,15 @@
 !scripts/agent.py
 !scripts/build_db.py
 !scripts/busdb.py
+!scripts/businfo.py
+!scripts/fares.py
 !scripts/kakao.py
+!scripts/lang.py
 !scripts/planner.py
 !scripts/server.py
 !scripts/storage.py
 !scripts/ttparse.py
 !web/index.html
+!web/i18n.json
 !data/bus.db
+!data/info/docs.json

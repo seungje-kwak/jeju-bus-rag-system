@@ -17,7 +17,10 @@
 !/scripts/agent.py
 !/scripts/build_db.py
 !/scripts/busdb.py
+!/scripts/businfo.py
+!/scripts/fares.py
 !/scripts/kakao.py
+!/scripts/lang.py
 !/scripts/planner.py
 !/scripts/server.py
 !/scripts/storage.py
@@ -26,10 +29,15 @@
 !/web/
 /web/*
 !/web/index.html
+!/web/i18n.json
 
 !/data/
 /data/*
 !/data/bus.db
+!/data/info/
+/data/info/*
+!/data/info/docs.json
+!/data/info/tips.json
 
 !/supabase/
 /supabase/*
@@ -38,6 +46,8 @@
 !/tests/
 /tests/*
 !/tests/test_server.py
+!/tests/test_v21.py
+!/tests/test_v211.py
 
 # 비밀 값 — 위 목록과 상관없이 절대 올리지 않음
 .env

@@ -1,11 +1,14 @@
-"""버스 DB 도구 (DESIGN_v2.md 5장). 에이전트가 부르는 함수들 = 사실은 전부 여기서 나온다.
+"""버스 DB 도구 (DESIGN_v2.md 5장, v2.1 3-8). 에이전트가 부르는 함수들 = 사실은 전부 여기서 나온다.
 
 search_place · find_stations · nearby_stations · station_departures · route_info · route_times · plan_trip
++ v2.1: bus_fare(노선 요금) · bus_info(공식 이용 안내 검색), plan_trip 선택지마다 요금(fare)
 
 확인용:
   python -I -X utf8 scripts/busdb.py find_stations name=제대병원
   python -I -X utf8 scripts/busdb.py station_departures station=제주대학교병원 after=14:00
   python -I -X utf8 scripts/busdb.py plan_trip origin=33.4691,126.5474 destination=제주국제공항 depart_at=14:00
+  python -I -X utf8 scripts/busdb.py bus_fare route=101 board=제주국제공항 alight=성산일출봉입구
+  python -I -X utf8 scripts/busdb.py bus_info query="환승 할인 시간"
   (--now "2026-12-01 14:00" 으로 기준 시각 고정)
 """
 
@@ -23,6 +26,8 @@ import holidays
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_db as B  # noqa: E402  (이름 유사도·줄임말 사전을 같이 쓴다)
+import businfo  # noqa: E402
+import fares as F  # noqa: E402
 import kakao  # noqa: E402
 import planner as P  # noqa: E402
 
@@ -81,6 +86,8 @@ class BusDB:
         self.season = {tid: (on, off) for tid, on, off in self.con.execute(
             "SELECT trip_id, season_on, season_off FROM tt_trips WHERE season_on IS NOT NULL OR season_off IS NOT NULL")}
         self.season_ranges = sorted({r for on, off in self.season.values() for r in (on, off) if r})
+        self.info = businfo.InfoIndex()  # v2.1: 공식 이용 안내 (data/info/docs.json)
+        self._dist_cache: dict[str, list] = {}
 
     def runs_in_season(self, trip_id: str, md: str) -> bool:
         on, off = self.season.get(trip_id, (None, None))
@@ -545,6 +552,12 @@ class BusDB:
         for x in opts:
             x.pop("_arrive")
         res["options"] = opts[:3]
+        if res["options"]:
+            res["fare_basis"] = (f"{F.BASIS}. 요금은 교통카드 기준이고, 환승 할인은 내릴 때 카드를 태그한 뒤 "
+                                 f"{F.TRANSFER_MIN}분 안에 다음 버스를 타야 적용(최대 {F.MAX_TRANSFERS}회)")
+            if any(F.route_type(x) == "공항 리무진" for o in res["options"] for x in o["routes"]):
+                res["fare_basis"] += f". 공항 리무진은 {F.LIMOUSINE_BASIS}"
+            res["fare_basis"] += f". {F.CASH_NOTE}"
         res["_geo"] = {"origin": [o["lat"], o["lon"], o.get("label", "출발")],
                        "destination": [d["lat"], d["lon"], d.get("label", "도착")]}
         if not res["options"]:
@@ -560,21 +573,31 @@ class BusDB:
             j = {**j, "legs": lg[:-2] + [{"type": "walk_egress", "minutes": w["minutes"] + e["minutes"],
                                            "meters": w["meters"] + e["meters"]}]}
         legs, buses = [], [l for l in j["legs"] if l["type"] == "bus"]
+        card = []  # 화면이 언어마다 그리는 구조화된 단계 (DESIGN_v2.1.1.md 3-4). 한국어 steps는 LLM용으로 그대로
         leave = buses[0]["board_time"] - (j["legs"][0]["minutes"] if j["legs"][0]["type"] == "walk_access" else 0)
         for l in j["legs"]:
             if l["type"] == "walk_access":
                 if l["minutes"]:
                     legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → {nm(l['to'])} 정류장")
+                    card.append({"kind": "walk_access", "min": l["minutes"], "m": l["meters"], "to": nm(l["to"])})
             elif l["type"] == "walk_transfer":
                 legs.append(f"환승 걷기 {l['minutes']}분({l['meters']}m): {nm(l['from'])} → {nm(l['to'])}")
+                card.append({"kind": "walk_transfer", "min": l["minutes"], "m": l["meters"],
+                             "from": nm(l["from"]), "to": nm(l["to"])})
             elif l["type"] == "bus":
                 tr = l["trip"]
+                card.append({"kind": "bus", "route": tr.route_num, "board": nm(l["board_stop"]),
+                             "board_time": hhmm(l["board_time"]), "board_est": bool(l["board_est"]),
+                             "next": nm(l["next_stop"]), "last": nm(l["last_stop"]), "alight": nm(l["alight_stop"]),
+                             "alight_time": hhmm(l["alight_time"]), "alight_est": bool(l["alight_est"]),
+                             "stops": l["n_stops"], "note": tr.notes or ""})
                 legs.append(f"{tr.route_num}번 탑승 {nm(l['board_stop'])} {hhmm(l['board_time'])}"
                             f"{'(추정)' if l['board_est'] else ''} (다음 정류장 {nm(l['next_stop'])}, 종점 {nm(l['last_stop'])} 방면)"
                             f" → {nm(l['alight_stop'])} {hhmm(l['alight_time'])}{'(추정)' if l['alight_est'] else ''} 하차"
                             f", {l['n_stops']}개 정류장{(' · ' + tr.notes) if tr.notes else ''}")
             elif l["type"] == "walk_egress" and l["minutes"]:
                 legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → 목적지")
+                card.append({"kind": "walk_egress", "min": l["minutes"], "m": l["meters"]})
         # 지도용 좌표 (LLM에는 보내지 않음: '_'로 시작하는 키는 agent가 뺀다)
         pt = lambda sid: [self.stations[sid]["lat"], self.stations[sid]["lon"]] if sid in self.stations else None  # noqa: E731
         geo = []
@@ -592,7 +615,145 @@ class BusDB:
                 geo.append({"kind": "walk", "to": "destination", "path": []})
         return {"leave_at": hhmm(leave), "arrive_at": hhmm(j["arrive"]), "total_min": j["arrive"] - leave,
                 "wait_min": leave - t0, "transfers": len(buses) - 1, "routes": [b["trip"].route_num for b in buses],
-                "steps": legs, "_arrive": j["arrive"], "_geo": geo}
+                "steps": legs, "fare": self._journey_fare(buses), "_arrive": j["arrive"], "_geo": geo, "_legs": card}
+
+    # ---------- 요금 (v2.1) ----------
+    def _journey_fare(self, buses: list[dict]) -> dict:
+        """경로의 버스 구간으로 요금·환승 할인 판정 (fares.py, 공식 규칙). 급행은 탄 구간 거리로, 공항 리무진은 구간 요금표로."""
+        rides, est = [], False
+        for l in buses:
+            tr, km, secs = l["trip"], None, None
+            typ = F.route_type(tr.route_num)
+            if typ == "급행":
+                km, e = self._ride_km(tr.route_ids, l["board_stop"], l["alight_stop"], l["stops_seq"])
+                est = est or e
+            elif typ == "공항 리무진":
+                secs = self._limo_sections(tr.route_num, tr.route_ids, [l["board_stop"]], [l["alight_stop"]])
+            rides.append({"route": tr.route_num, "board_time": l["board_time"], "alight_time": l["alight_time"], "km": km,
+                          "sections": secs})
+        out = F.summary_for_trip(rides)
+        if est:
+            out.setdefault("notes", []).append("급행 거리 일부는 정류장 직선거리로 추정")
+        return out
+
+    def _route_dists(self, rid: str) -> list[tuple[str, int]]:
+        if rid not in self._dist_cache:
+            self._dist_cache[rid] = self.con.execute(
+                "SELECT station_id, dist FROM route_stops WHERE route_id=? ORDER BY ord", (rid,)).fetchall()
+        return self._dist_cache[rid]
+
+    def _limo_sections(self, num: str, route_ids: list[str], boards: list[str], alights: list[str]) -> tuple | None:
+        """공항 리무진: 탄·내린 정류장의 요금표 구간 ((lo, hi), (lo, hi)). 노선 변형마다 운행 순서로 찾는다.
+        후보가 여럿이면 요금이 하나로 정해지는(요금표에 있는) 쪽을 고른다. 못 찾으면 None."""
+        tb = F.limousine_table(num)
+        if not tb:
+            return None
+        nm = lambda s: self.stations.get(s, {}).get("name", "")  # noqa: E731
+        # 같은 요금표 정류장이면 방향이 다른 정류소(예: 컨벤션센터 가는 쪽·오는 쪽)도 같은 곳으로 본다
+        b_keys = {F.limousine_stop(tb, nm(s)) for s in boards} - {None}
+        a_keys = {F.limousine_stop(tb, nm(s)) for s in alights} - {None}
+        best = None
+        for rid in route_ids:
+            sids = [s for s, _ in self._route_dists(rid)]
+            secs = F.limousine_sections(tb, [nm(s) for s in sids])
+            is_b = [s in boards or (sc is not None and sc[0] == sc[1] and sc[0] in b_keys) for s, sc in zip(sids, secs)]
+            is_a = [s in alights or (sc is not None and sc[0] == sc[1] and sc[0] in a_keys) for s, sc in zip(sids, secs)]
+            for i, s in enumerate(sids):
+                if not is_b[i] or not secs[i]:
+                    continue
+                j = next((k for k in range(i + 1, len(sids)) if is_a[k] and secs[k]), None)
+                if j is None:
+                    continue
+                cand = (secs[i], secs[j])
+                exact = secs[i][0] == secs[i][1] and secs[j][0] == secs[j][1]
+                if best is None or (exact and not best[1]):
+                    best = (cand, exact)
+        return best[0] if best else None
+
+    def _ride_km(self, route_ids: list[str], board: str, alight: str, stops_seq: list[str] | None = None) -> tuple[float | None, bool]:
+        """(탄 정류장~내린 정류장 도로 거리 km, 추정 여부). 공공 API 경유 정류소의 기점 거리(routeDist)를 쓰고,
+        왕복 회차(변형 2개)는 이어 붙인다. 찾지 못하면 지나는 정류장 직선거리 합 × 1.1."""
+        seq: list[tuple[str, float]] = []
+        for rid in route_ids:
+            rows = self._route_dists(rid)
+            if not rows:
+                continue
+            off = 0.0
+            if seq:
+                off = seq[-1][1] - (rows[0][1] or 0) if seq[-1][0] == rows[0][0] else seq[-1][1]
+                if seq[-1][0] == rows[0][0]:
+                    rows = rows[1:]
+            seq += [(sid, (d or 0) + off) for sid, d in rows]
+        i = next((k for k, x in enumerate(seq) if x[0] == board), None)
+        j = next((k for k in range(i + 1, len(seq)) if seq[k][0] == alight), None) if i is not None else None
+        if i is not None and j is not None:
+            return round((seq[j][1] - seq[i][1]) / 1000, 1), False
+        if stops_seq and len(stops_seq) >= 2:
+            pts = [self.stations[s] for s in stops_seq if s in self.stations]
+            m = sum(P.haversine(a["lat"], a["lon"], b["lat"], b["lon"]) for a, b in zip(pts, pts[1:]))
+            return round(m * 1.1 / 1000, 1), True
+        return None, True
+
+    def bus_fare(self, route: str, board: str | None = None, alight: str | None = None,
+                 age: str | None = None, payment: str | None = None) -> dict:
+        """노선 하나의 요금. 탈·내릴 정류장을 주면 급행은 그 구간 거리로, 공항 리무진은 구간 요금표로 계산."""
+        r = norm_route(route)
+        typ = F.route_type(r)
+        km, b_name, a_name, note, secs = None, None, None, None, None
+        if typ == "공항 리무진" and board and alight:
+            b_ids, b_name = self._resolve_for_route(board, r)
+            a_ids, a_name = self._resolve_for_route(alight, r)
+            rids = [rid for rid, m in self.route_meta.items() if _route_match(m["num"], r) and m["use"] == "Y"]
+            secs = self._limo_sections(r, rids, b_ids, a_ids) if b_ids and a_ids else None
+            if secs is None:
+                note = "두 정류장을 이 노선의 같은 방향 경로에서 찾지 못해 요금표 전체 범위로 계산"
+        if typ == "급행" and board and alight:
+            b_ids, b_name = self._resolve_for_route(board, r)
+            a_ids, a_name = self._resolve_for_route(alight, r)
+            best = None
+            for rid, m in self.route_meta.items():
+                if not _route_match(m["num"], r) or m["use"] != "Y":
+                    continue
+                rows = self._route_dists(rid)
+                for i, (sid, d) in enumerate(rows):
+                    if sid not in b_ids:
+                        continue
+                    for sid2, d2 in rows[i + 1:]:
+                        if sid2 in a_ids:
+                            if best is None or d2 - d < best:
+                                best = d2 - d
+                            break
+            if best is not None:
+                km = round(best / 1000, 1)
+            else:
+                note = "두 정류장을 이 노선의 같은 방향 경로에서 찾지 못해 거리 요금을 범위로 계산"
+        f = F.ride_fare(r, age, payment, km, secs)
+        res = {"route": r, "type": f["type"], "age": f"{f['age']}({F.AGE_RANGE[f['age']]})", "payment": f["pay"],
+               "fare": F.won(f["total"])}
+        if typ == "급행":
+            res["detail"] = (f"기본 {F.won(f['base'])}(20km까지, 탈 때) + 거리 요금 {F.won(f['extra'])}(내릴 때)"
+                             if f["pay"] == F.CARD else "현금은 최대 요금")
+        elif typ == "공항 리무진":
+            res["detail"] = f"{f['table']}번 구간 요금표 기준 (요금표에 카드·현금 구분이 없음)"
+            if f.get("section"):
+                res["section"] = f["section"]
+        if km is not None or secs is not None:
+            if km is not None:
+                res["km"] = km
+            res["board"], res["alight"] = b_name, a_name
+        res["all_ages"] = {a: {"카드": F.won(F.ride_fare(r, a, F.CARD, km, secs)["total"]),
+                               "현금": F.won(F.ride_fare(r, a, F.CASH, km, secs)["total"])} for a in F.AGES}
+        notes = f["notes"] + ([note] if note else [])
+        if notes:
+            res["notes"] = notes
+        res["transfer_rule"] = F.TIPS[0]
+        res["cash_note"] = F.CASH_NOTE
+        res["basis"] = F.BASIS + (f"; {F.LIMOUSINE_BASIS}" if typ == "공항 리무진" else "")
+        return res
+
+    def bus_info(self, query: str) -> dict:
+        """공식 이용 안내(요금·환승·교통카드·복지카드·공항 리무진·공지) 검색."""
+        return self.info.search(query, today=self.now.date())
 
 
 def _in_range(md: str, rng: str) -> bool:

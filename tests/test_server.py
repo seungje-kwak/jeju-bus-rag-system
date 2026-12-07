@@ -28,8 +28,8 @@ SEEN = []
 REAL_ASK = A.Agent.ask
 
 
-def fake_ask(self, q):
-    SEEN.append({"q": q, "history": [(h.role, h.parts[0].text) for h in self.history], "location": self.location})
+def fake_ask(self, q, lang_hint=None):
+    SEEN.append({"q": q, "history": [(h.role, h.parts[0].text) for h in self.history], "location": self.location, "hint": lang_hint})
     self._context()  # 실제처럼 기준 시각·위치를 DB 사본에 적음
     if q == "느린 질문":
         time.sleep(0.5)
@@ -61,7 +61,7 @@ def rows(c):
 
 def test_page_and_headers(client):
     r = client.get("/")
-    assert r.status_code == 200 and "const PUBLIC = true" in r.text and not any(k in r.text for k in ("{{KAKAO", "{{PUBLIC", "{{REALTIME"))
+    assert r.status_code == 200 and "const PUBLIC = true" in r.text and not any(k in r.text for k in ("{{KAKAO", "{{PUBLIC", "{{REALTIME", "{{I18N"))
     assert 'id="consent"' not in r.text and "저장됩니다" in r.text  # 동의 체크 없이 안내만
     assert r.headers["x-frame-options"] == "DENY"
     assert client.get("/docs").status_code == 404 and client.get("/openapi.json").status_code == 404
@@ -89,6 +89,13 @@ def test_saves_without_coordinates(client):
     row = rows(client)[0]
     assert d["answer_id"] == row["id"] and row["has_location"] is True
     assert "33.469" not in text and "126.547" not in text and "my-session" not in text and "testclient" not in text
+
+
+def test_saved_usage_has_revision(client, monkeypatch):
+    """v2.1: E3 질문을 코드 버전별로 나누도록 Cloud Run 리비전을 함께 저장 (DESIGN_v2.1.md C3)."""
+    monkeypatch.setenv("K_REVISION", "jeju-bus-00009-abc")
+    client.post("/api/chat", json={"session": "a", "message": "질문"})
+    assert rows(client)[0]["usage"]["revision"] == "jeju-bus-00009-abc"
 
 
 def test_feedback(client):
