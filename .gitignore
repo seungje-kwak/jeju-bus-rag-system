@@ -48,6 +48,7 @@
 !/tests/test_server.py
 !/tests/test_v21.py
 !/tests/test_v211.py
+!/tests/test_v212.py
 
 # 비밀 값 — 위 목록과 상관없이 절대 올리지 않음
 .env

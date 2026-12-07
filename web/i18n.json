@@ -1,5 +1,5 @@
 {
-  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9).",
+  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서 더함.",
   "ko": {
     "lang_name": "한국어",
     "title": "제주 버스 길찾기",
@@ -59,7 +59,15 @@
     "err_per_person": "한 사람이 하루에 할 수 있는 질문은 {n}개입니다. 내일 다시 이용해 주세요.",
     "err_too_fast": "질문이 너무 빠릅니다. 잠시 뒤에 다시 보내 주세요.",
     "err_busy": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요.",
-    "err_failed": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요."
+    "err_failed": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요.",
+    "sheet_handle": "대화 창 크기 바꾸기",
+    "lang_label": "언어",
+    "save_short": "질문은 연구용으로 저장됩니다",
+    "save_short_more": "자세히",
+    "map_show": "지도에서 보기",
+    "card_route": "{route}번",
+    "loc_using": "📍 {how} 사용 중",
+    "loc_clear": "위치 지우기"
   },
   "en": {
     "lang_name": "English",
@@ -120,7 +128,15 @@
     "err_per_person": "Each person can ask {n} questions a day. Please try again tomorrow.",
     "err_too_fast": "You are asking too fast. Please wait a moment and send it again.",
     "err_busy": "Many questions right now. Please send it again in a moment.",
-    "err_failed": "Could not make an answer. Please try again in a moment."
+    "err_failed": "Could not make an answer. Please try again in a moment.",
+    "sheet_handle": "Resize chat panel",
+    "lang_label": "Language",
+    "save_short": "Questions are saved for research",
+    "save_short_more": "Details",
+    "map_show": "Show on map",
+    "card_route": "{route}",
+    "loc_using": "📍 Using {how}",
+    "loc_clear": "Clear location"
   },
   "zh": {
     "lang_name": "中文",
@@ -181,7 +197,15 @@
     "err_per_person": "每人每天最多可提问{n}次。请明天再试。",
     "err_too_fast": "提问太快了。请稍后再发送。",
     "err_busy": "现在提问的人很多。请稍后再发送。",
-    "err_failed": "未能生成回答。请稍后再试。"
+    "err_failed": "未能生成回答。请稍后再试。",
+    "sheet_handle": "调整对话窗口大小",
+    "lang_label": "语言",
+    "save_short": "问题将被保存用于研究",
+    "save_short_more": "详情",
+    "map_show": "在地图上查看",
+    "card_route": "{route}路",
+    "loc_using": "📍 正在使用{how}",
+    "loc_clear": "清除位置"
   },
   "ja": {
     "lang_name": "日本語",
@@ -242,6 +266,14 @@
     "err_per_person": "1人が1日にできる質問は{n}件です。明日またご利用ください。",
     "err_too_fast": "質問が速すぎます。少し待ってから送ってください。",
     "err_busy": "現在質問が混み合っています。少し待ってから送ってください。",
-    "err_failed": "回答を作成できませんでした。少し待ってから再度お試しください。"
+    "err_failed": "回答を作成できませんでした。少し待ってから再度お試しください。",
+    "sheet_handle": "チャット画面の大きさを変える",
+    "lang_label": "言語",
+    "save_short": "質問は研究のため保存されます",
+    "save_short_more": "詳しく",
+    "map_show": "地図で見る",
+    "card_route": "{route}番",
+    "loc_using": "📍 {how}を使用中",
+    "loc_clear": "位置を消す"
   }
 }

@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>제주 버스 길찾기</title>
 <style>
   :root {
@@ -31,7 +31,7 @@
   .langs { display: flex; gap: 4px; margin-left: auto; }
   .langs button { padding: 3px 8px; font-size: 12px; }
   .loc b { color: var(--ok); font-weight: 600; }
-  .msgs { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .msgs { position: relative; flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
   .hello { color: var(--muted); font-size: 13.5px; }
   .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .msg { max-width: 92%; padding: 10px 12px; border-radius: var(--radius); white-space: normal; word-break: keep-all; overflow-wrap: anywhere; }
@@ -41,16 +41,33 @@
   .meta { font-size: 11.5px; color: var(--muted); margin-top: 6px; }
   .tools { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .tool { font-size: 11.5px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--muted); }
+  /* 경로 카드: 요약 두 줄(머리 버튼) + 펼치면 단계·요금 (tasks/prd-mobile-ui-v2.1.2.md US-007) */
   .opts { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
-  .opt { text-align: left; border-radius: 10px; padding: 8px 10px; background: #fff; border: 1px solid var(--line); }
+  .opt { border-radius: 10px; background: #fff; border: 1px solid var(--line); }
   .opt.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .opt-head { display: block; width: 100%; text-align: left; border: 0; border-radius: 10px; background: none; padding: 7px 10px; }
+  .opt-head:hover { background: #f8f9fb; }
   .opt .t { font-weight: 600; }
-  .opt ol { margin: 4px 0 0 18px; padding: 0; font-size: 12.5px; color: #3b4560; }
+  .opt .sum { font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+  .sum .rt { white-space: nowrap; color: #3b4560; }
+  .sum .rt i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; vertical-align: 1px; }
+  .opt-body { padding: 0 10px 8px; }
+  .opt:not(.open) .opt-body { display: none; }
+  .opt ol { margin: 0 0 0 18px; padding: 0; font-size: 12.5px; color: #3b4560; }
   .opt .fare { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .mapshow { display: none; margin-top: 6px; }
+  /* 저장 안내: 첫 질문 전에는 전체, 그 뒤에는 한 줄 (US-009) */
   .consent { margin: 0 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #f8f9fb; font-size: 12.5px; color: #3b4560; }
   .consent .savehead { font-weight: 600; color: var(--ink); }
   .consent p { margin: 4px 0 0; }
   .consent summary { cursor: pointer; color: var(--muted); margin-top: 4px; }
+  .saveshort { display: none; width: 100%; text-align: left; border: 0; border-radius: 8px; background: none; padding: 2px 4px;
+               font-size: 12.5px; color: var(--muted); }
+  .saveshort u { text-underline-offset: 2px; }
+  .consent.short { padding: 0; border: 0; background: none; }
+  .consent.short .saveshort { display: block; }
+  .consent.short:not(.open) .savefull { display: none; }
+  .consent.short.open .savefull { margin-top: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #f8f9fb; }
   .rate { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: 12.5px; color: var(--muted); }
   .rate input { flex: 1; min-width: 140px; font: inherit; font-size: 12.5px; border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; }
   .typing { color: var(--muted); font-size: 13px; }
@@ -58,6 +75,7 @@
   form input { flex: 1; font: inherit; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; min-width: 0; }
   form input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
   form button { border-radius: 10px; background: var(--accent); color: #fff; border-color: var(--accent); padding: 0 16px; }
+  form button:hover { background: #174bb3; border-color: #174bb3; }
   form button:disabled { opacity: .5; cursor: default; }
   .mapwrap { position: relative; min-height: 0; }
   #map { position: absolute; inset: 0; }
@@ -67,6 +85,8 @@
   .maperr code { background: #f1f3f7; padding: 1px 5px; border-radius: 4px; }
   .pickhint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
               padding: 6px 12px; border-radius: 999px; font-size: 13px; display: none; z-index: 5; }
+  /* 모바일에서만 쓰는 것: 데스크톱에서는 숨김 */
+  .handle, .sheethead, .peekroute, .locchip, .fabs, .mapstrip { display: none; }
   /* 지도 위 표시 */
   .pin { display: flex; flex-direction: column; align-items: center; transform: translateY(-2px); pointer-events: none; }
   .pin .lbl { background: #fff; border: 2px solid var(--c, var(--ink)); color: var(--ink); border-radius: 8px; padding: 2px 7px;
@@ -77,24 +97,92 @@
   .pin.start { --c: #0f8a5f; } .pin.end { --c: #c62828; } .pin.place { --c: #7c3aed; } .pin.stop { --c: #475569; }
   .pin.stop .lbl { font-weight: 500; }
   .me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1d5bd8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,91,216,.22); }
+
+  /* ---------- 모바일: 지도 + 아래에서 끌어올리는 대화 시트 (tasks/prd-mobile-ui-v2.1.2.md) ----------
+     시트 높이 --sheet-h, 지도 높이 --map-h는 JS가 정한다. 화면 높이는 보이는 높이(--vvh, 화면 키보드 제외) */
   @media (max-width: 820px) {
-    .app { grid-template-columns: 1fr; grid-template-rows: 46vh 1fr; height: 100dvh; }
-    .mapwrap { order: -1; } .side { border-right: 0; border-top: 1px solid var(--line); }
-    header { display: none; }
+    html, body { overflow: hidden; overscroll-behavior: none; }
+    .app { display: block; position: fixed; left: 0; right: 0; top: var(--vvt, 0px); height: var(--vvh, 100dvh); overflow: hidden; }
+    .mapwrap { position: absolute; left: 0; right: 0; top: 0; height: var(--map-h, 50%); }
+    .side { position: absolute; left: 0; right: 0; bottom: 0; height: var(--sheet-h, 55%); z-index: 10; border-right: 0;
+            border-radius: 14px 14px 0 0; box-shadow: 0 -2px 12px rgba(23,32,51,.16); transition: height .2s ease-out; }
+    .app.dragging .side { transition: none; }
+    header, .controls { display: none; }
+    /* 손잡이와 시트 머리 줄: 여기를 끌면 시트 높이가 바뀐다 (대화 목록 안은 목록 스크롤) */
+    .handle { display: block; flex: none; width: 100%; height: 24px; padding: 0; border: 0; border-radius: 14px 14px 0 0; background: none;
+              touch-action: none; cursor: grab; }
+    .handle:hover { background: none; }
+    .handle span { display: block; width: 36px; height: 4px; margin: 0 auto; border-radius: 2px; background: #c6cdda; }
+    .sheethead { display: flex; flex-shrink: 1; min-height: 0; overflow: hidden; align-items: center; gap: 8px; padding: 0 12px 4px;
+                 border-bottom: 1px solid var(--line); touch-action: none; }
+    .sh-title { flex: 1; min-width: 0; }
+    .sh-name { font-weight: 700; font-size: 15px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .iconbtn { width: 44px; padding: 0; display: flex; align-items: center; justify-content: center; flex: none; }
+    .iconbtn svg { width: 20px; height: 20px; }
+    .sh-rt { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+    .sh-rt::first-letter { text-transform: uppercase; }
+    .langsel { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink);
+               padding: 0 8px; max-width: 108px; }
+    .app[data-sheet="peek"]:not(.dragging) .sheethead, .app[data-sheet="peek"]:not(.dragging) .msgs { display: none; }
+    .app[data-sheet="peek"] .peekroute:not([hidden]) { display: block; }
+    .app[data-sheet="peek"]:not(.dragging) .handle { margin-bottom: auto; }  /* 줄어드는 동안에도 입력칸은 아래에 붙어 있게 */
+    .peekroute { flex: none; height: 52px; margin: 0 12px 4px; padding: 6px 10px; text-align: left; border: 1px solid var(--accent);
+                 border-radius: 10px; background: #fff; overflow: hidden; }
+    .peekroute .t, .peekroute .sum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .peekroute .t { font-weight: 600; font-size: 13.5px; line-height: 1.4; }
+    .peekroute .sum { font-size: 12px; color: var(--muted); line-height: 1.4; }
+    .msgs { padding: 10px 12px; }
+    .msg.bot { max-width: 100%; }
+    .chips { flex-wrap: nowrap; overflow-x: auto; margin: 8px -12px 0; padding: 0 12px 2px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; white-space: nowrap; }
+    .opt .t { font-size: 14px; line-height: 1.35; }  /* 영어처럼 첫 줄이 두 줄로 접혀도 요약 카드가 72px 안에 */
+    .opt .sum { line-height: 1.4; }
+    .mapshow { display: inline-flex; align-items: center; }
+    .consent { margin: 0 12px 4px; }
+    .locchip:not([hidden]) { display: flex; align-items: center; gap: 4px; margin: 4px 12px 0; font-size: 13px; color: var(--ok); }
+    .locchip span { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .locchip button { width: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 16px; }
+    form { padding: 8px 12px max(10px, env(safe-area-inset-bottom)); border-top: 0; }
+    form input, .rate input { font-size: 16px; }
+    /* 누르는 높이 44px 이상 (손잡이는 화면 폭 전체라 24px) */
+    .side button:not(.handle), .side select, .fab { min-height: 44px; }
+    /* 지도 위 둥근 버튼 */
+    .fabs { display: flex; flex-direction: column; gap: 10px; position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 6; }
+    .fab { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #fff; border: 0; color: var(--ink);
+           box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
+    .fab svg { width: 22px; height: 22px; }
+    .fab.on { background: var(--accent); color: #fff; }
+    .fab.busy svg { animation: pulse 1s ease-in-out infinite; }
+    .pickhint { top: max(12px, env(safe-area-inset-top)); max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app[data-sheet="full"] .fabs { display: none; }
+    .app[data-sheet="full"] .mapstrip { display: block; position: absolute; inset: 0; z-index: 7; width: 100%; border: 0; border-radius: 0;
+                                        background: rgba(255,255,255,.01); }
   }
+  @keyframes pulse { 50% { opacity: .35; } }
+  @media (prefers-reduced-motion: reduce) { .side { transition: none !important; } .fab.busy svg { animation: none; } }
 </style>
 </head>
 <body>
-<div class="app">
-  <section class="side">
+<div class="app" id="app">
+  <section class="side" id="side">
+    <button class="handle" id="handle" type="button" aria-expanded="false" data-i18n-aria="sheet_handle" data-i18n-title="sheet_handle"><span></span></button>
+    <div class="sheethead" id="sheetHead">
+      <div class="sh-title"><div class="sh-name" data-i18n="title">제주 버스 길찾기</div><div class="sh-rt rtnote">시각은 시간표 기준(실시간 아님)</div></div>
+      <select class="langsel" id="langSel" data-i18n-aria="lang_label"></select>
+      <button id="btnReset2" class="reset iconbtn" type="button" data-i18n-aria="reset" data-i18n-title="reset">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
+    <button class="peekroute" id="peekRoute" type="button" hidden></button>
     <header>
       <h1 data-i18n="title">제주 버스 길찾기</h1>
-      <div class="sub"><span data-i18n="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · </span><span id="rtNote">시각은 시간표 기준(실시간 아님)</span></div>
+      <div class="sub"><span data-i18n="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · </span><span id="rtNote" class="rtnote">시각은 시간표 기준(실시간 아님)</span></div>
     </header>
     <div class="controls">
       <button id="btnGps" type="button" title="브라우저 위치 사용" data-i18n="gps" data-i18n-title="gps_title">📍 내 위치</button>
       <button id="btnPick" type="button" title="지도를 눌러 출발 위치 정하기" data-i18n="pick" data-i18n-title="pick_title">지도에서 위치 고르기</button>
-      <button id="btnReset" type="button" data-i18n="reset">새 대화</button>
+      <button id="btnReset" class="reset" type="button" data-i18n="reset">새 대화</button>
       <div class="langs" id="langs" role="group" aria-label="Language"></div>
       <label class="now"><span data-i18n="now_label">기준 시각</span> <input id="nowInput" type="datetime-local" title="비우면 지금 시각" data-i18n-title="now_title"></label>
       <div class="loc" id="locText">위치: 정하지 않음 (출발지를 말로 알려줘도 됩니다)</div>
@@ -106,20 +194,33 @@
       </div>
     </div>
     <div class="consent" id="consentBox" hidden>
-      <div class="savehead" data-i18n="save_head">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
-      <details><summary data-i18n="save_more">무엇을 저장하고 어디로 보내나요?</summary>
-        <p data-i18n="save_p1">대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다.</p>
-        <p><span data-i18n="save_p2">답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다.</span> <span id="geminiNote"></span> <span data-i18n="save_p3">서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</span></p>
-        <p id="contactNote"></p>
-      </details>
+      <button class="saveshort" id="saveShort" type="button" aria-expanded="false">ⓘ <span data-i18n="save_short">질문은 연구용으로 저장됩니다</span> · <u data-i18n="save_short_more">자세히</u></button>
+      <div class="savefull">
+        <div class="savehead" data-i18n="save_head">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
+        <details id="saveDetails"><summary data-i18n="save_more">무엇을 저장하고 어디로 보내나요?</summary>
+          <p data-i18n="save_p1">대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다.</p>
+          <p><span data-i18n="save_p2">답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다.</span> <span id="geminiNote"></span> <span data-i18n="save_p3">서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</span></p>
+          <p id="contactNote"></p>
+        </details>
+      </div>
     </div>
+    <div class="locchip" id="locChip" hidden><span id="locChipText"></span><button id="locClear" type="button" data-i18n-aria="loc_clear" data-i18n-title="loc_clear">✕</button></div>
     <form id="form" autocomplete="off">
-      <input id="q" placeholder="예: 제대병원 옆 식당인데 공항 가려면?" maxlength="500" data-i18n-ph="placeholder">
+      <input id="q" placeholder="예: 제대병원 옆 식당인데 공항 가려면?" maxlength="500" enterkeyhint="send" data-i18n-ph="placeholder">
       <button id="send" type="submit" data-i18n="send">보내기</button>
     </form>
   </section>
-  <section class="mapwrap">
+  <section class="mapwrap" id="mapwrap">
     <div id="map"></div>
+    <div class="fabs">
+      <button class="fab" id="fabGps" type="button" data-i18n-aria="gps_title" data-i18n-title="gps_title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </button>
+      <button class="fab" id="fabPick" type="button" data-i18n-aria="pick_title" data-i18n-title="pick_title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2A6.5 6.5 0 0 1 18.5 9.8C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></svg>
+      </button>
+    </div>
+    <button class="mapstrip" id="mapStrip" type="button" data-i18n-aria="map_show"></button>
     <div class="pickhint" id="pickHint" data-i18n="pick_hint">지도를 눌러 출발 위치를 고르세요</div>
     <div class="maperr" id="mapErr"></div>
   </section>
@@ -133,6 +234,9 @@ const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
 const WALK = "#6b7486";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const MOBILE = matchMedia("(max-width: 820px)");   // CSS의 모바일 기준과 같게
+const TOUCH = matchMedia("(pointer: coarse)");       // 터치 기기: 답이 온 뒤 입력칸에 다시 초점을 주지 않음 (화면 키보드가 답을 가림)
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)");
 
 /* ---------- 화면 언어: 고른 값 → 브라우저 언어 → 한국어. 질문하면 그 질문의 언어로 바뀐다 ---------- */
 let LANG = (() => {
@@ -151,6 +255,114 @@ let session = null;
 try { session = localStorage.getItem("busSession"); } catch (e) {}
 if (!session) { session = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem("busSession", session); } catch (e) {} }
 let userLoc = null, pickMode = false, map = null, overlays = [], meOverlay = null, lastItems = null;
+let lastPts = null, userPanned = false;  // 마지막으로 맞춘 점들, 그 뒤 사용자가 지도를 끌었는지
+
+/* ---------- 모바일 시트: 접힘(peek) · 반(half) · 전체(full) (tasks/prd-mobile-ui-v2.1.2.md 4-2) ---------- */
+const app = $("app");
+const OVERLAP = 14;  // 지도가 시트의 둥근 모서리 밑까지 (px)
+let SHEET = "half", sheetH = 0, mapH = 0, mapTimer = null, relayoutPending = false;
+const isMobile = () => MOBILE.matches;
+const viewH = () => app.clientHeight;
+function sheetHeights() {
+  const H = viewH(), full = Math.max(160, H - 64);
+  const shown = (el) => (el.hidden ? 0 : el.offsetHeight);
+  let peek = $("handle").offsetHeight + shown($("consentBox")) + shown($("locChip")) + $("form").offsetHeight + 4;
+  if (!$("peekRoute").hidden) peek += 56;
+  peek = Math.min(peek, full);
+  const half = Math.min(full, Math.max(peek + 160, Math.round(H * 0.6)));
+  return { peek, half, full };
+}
+function relayoutMap() {
+  if (!map || relayoutPending) return;
+  relayoutPending = true;
+  requestAnimationFrame(() => { relayoutPending = false; map.relayout(); });
+}
+function setMapH(px, refit = true) {
+  mapH = px; app.style.setProperty("--map-h", px + "px");
+  if (!map) return;
+  map.relayout();
+  if (refit && lastPts && !userPanned) fit(lastPts);  // 사용자가 지도를 옮기지 않았으면 경로가 다 보이게 다시 맞춤
+}
+function setSheet(state, instant = false) {
+  if (!isMobile()) return;
+  SHEET = state; app.dataset.sheet = state;
+  const hs = sheetHeights(), h = hs[state], target = viewH() - h + OVERLAP;
+  sheetH = h;
+  if (instant) app.classList.add("dragging");
+  app.style.setProperty("--sheet-h", h + "px");
+  if (instant) { void app.offsetHeight; app.classList.remove("dragging"); }
+  $("handle").setAttribute("aria-expanded", String(state === "full"));
+  clearTimeout(mapTimer);
+  // 지도가 커질 때는 바로(내려가는 시트가 덮음), 작아질 때는 시트가 다 올라온 뒤에: 지도와 시트 사이에 빈 틈이 생기지 않게
+  if (instant || REDUCED.matches || target >= mapH) setMapH(target);
+  else mapTimer = setTimeout(() => setMapH(target), 220);
+}
+function refreshSheet() { if (isMobile()) setSheet(SHEET); }  // 시트 안 내용(안내·위치 칩)이 바뀐 뒤 높이 다시 계산
+/* 끌기: 손잡이와 시트 머리 줄에서만. 손을 떼면 가까운 단계로, 빠르게 튕기면 그 방향 다음 단계로 */
+let drag = null, eatClick = false;
+function dragStart(e) {
+  if (!isMobile() || (e.pointerType === "mouse" && e.button !== 0)) return;
+  if (e.target.closest("select") || (e.target.closest("button") && !e.target.closest(".handle"))) return;
+  eatClick = false;
+  drag = { id: e.pointerId, y0: e.clientY, h0: sheetH, y: e.clientY, t: e.timeStamp, v: 0, moved: false };
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}  // 이미 끝난 포인터면 잡지 못해도 끌기는 계속
+}
+function dragMove(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const dy = e.clientY - drag.y0;
+  if (!drag.moved && Math.abs(dy) < 6) return;
+  if (!drag.moved) { drag.moved = true; app.classList.add("dragging"); }
+  const hs = sheetHeights(), h = Math.max(hs.peek, Math.min(hs.full, drag.h0 - dy));
+  const dt = e.timeStamp - drag.t;
+  if (dt > 0) drag.v = (e.clientY - drag.y) / dt;  // + 아래로, px/ms
+  drag.y = e.clientY; drag.t = e.timeStamp;
+  sheetH = h; app.style.setProperty("--sheet-h", h + "px");
+  const need = viewH() - h + OVERLAP;  // 끄는 동안 지도는 커지기만 한다 (빈 틈 방지)
+  if (need > mapH) { mapH = need; app.style.setProperty("--map-h", need + "px"); relayoutMap(); }
+}
+function dragEnd(e) {
+  if (!drag || e.pointerId !== drag.id) return;
+  const d = drag; drag = null;
+  if (!d.moved) return;  // 움직이지 않았으면 누르기 (손잡이의 click이 처리)
+  eatClick = true; setTimeout(() => { eatClick = false; }, 0);  // 끌고 뗀 바로 그 click만 먹는다
+  app.classList.remove("dragging");
+  const hs = sheetHeights(), order = ["peek", "half", "full"];
+  let target;
+  if (Math.abs(d.v) > 0.5 && e.type !== "pointercancel") {
+    target = d.v < 0 ? (order.find((s) => hs[s] > sheetH + 4) || "full") : ([...order].reverse().find((s) => hs[s] < sheetH - 4) || "peek");
+  } else {
+    target = order.reduce((a, s) => (Math.abs(hs[s] - sheetH) < Math.abs(hs[a] - sheetH) ? s : a), "half");
+  }
+  setSheet(target);
+}
+for (const el of [$("handle"), $("sheetHead")]) {
+  el.addEventListener("pointerdown", dragStart);
+  el.addEventListener("pointermove", dragMove);
+  el.addEventListener("pointerup", dragEnd);
+  el.addEventListener("pointercancel", dragEnd);
+}
+$("handle").onclick = () => {
+  if (eatClick) { eatClick = false; return; }
+  setSheet(SHEET === "peek" ? "half" : SHEET === "half" ? "full" : "half");
+};
+$("mapStrip").onclick = () => setSheet("half");
+$("peekRoute").onclick = () => setSheet("half");
+/* 화면 키보드: 보이는 높이(visualViewport)에 앱 높이를 맞춘다. 안드로이드 Chrome은 meta의 interactive-widget으로도 줄어든다 */
+function syncViewport() {
+  const vv = window.visualViewport;
+  document.documentElement.style.setProperty("--vvh", (vv ? vv.height : innerHeight) + "px");
+  document.documentElement.style.setProperty("--vvt", (vv ? vv.offsetTop : 0) + "px");
+}
+function onViewportResize() { syncViewport(); if (isMobile() && !drag) setSheet(SHEET, true); }
+if (window.visualViewport) {
+  visualViewport.addEventListener("resize", onViewportResize);
+  visualViewport.addEventListener("scroll", syncViewport);
+}
+window.addEventListener("resize", onViewportResize);
+MOBILE.addEventListener("change", () => {
+  if (isMobile()) setSheet(SHEET, true);
+  else if (map) { map.relayout(); if (lastPts) fit(lastPts); }
+});
 
 /* ---------- 지도 ---------- */
 function mapError(html) { const el = $("mapErr"); el.innerHTML = html; el.style.display = "block"; }
@@ -170,12 +382,13 @@ function loadMap() {
 }
 function initMap() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(33.38, 126.55), level: 10 });
-  map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);
+  if (!isMobile()) map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);  // 모바일은 두 손가락 확대
   kakao.maps.event.addListener(map, "click", (e) => {
     if (!pickMode) return;
     setLoc(e.latLng.getLat(), e.latLng.getLng(), "how_map");
     setPick(false);
   });
+  kakao.maps.event.addListener(map, "dragstart", () => { userPanned = true; });
   $("mapErr").style.display = "none";
   if (userLoc) drawMe();
   if (lastItems) draw(lastItems.items, lastItems.idx, lastItems.lang);
@@ -209,9 +422,11 @@ function drawMe() {
   meOverlay.setMap(map);
 }
 function fit(points) {
-  if (!points.length) return;
+  lastPts = points; userPanned = false;
+  if (!map || !points.length) return;
   if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
-  const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p))); map.setBounds(b, 60, 40, 40, 40);
+  const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
+  map.setBounds(b, 60, isMobile() ? 64 : 40, 40, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
 }
 function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 언어로
   lastItems = { items, idx, lang: L };
@@ -269,25 +484,37 @@ function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 �
 /* ---------- 위치 ---------- */
 let locHow = null;  // 위치를 정한 방법 (사전 키: how_map, how_gps)
 function renderLoc() {
+  $("locChip").hidden = !userLoc;
   if (!userLoc) { $("locText").textContent = t("loc_none"); return; }
   $("locText").innerHTML = `${esc(t("loc_prefix"))} <b>${esc(t(locHow))}</b> (${userLoc[0].toFixed(4)}, ${userLoc[1].toFixed(4)}) · ${esc(t("loc_hint"))}`;
+  $("locChipText").textContent = t("loc_using", { how: t(locHow) });
 }
 function setLoc(lat, lon, how) {
   userLoc = [lat, lon]; locHow = how;
-  renderLoc();
+  renderLoc(); refreshSheet();
   drawMe();
   if (map) { map.setCenter(LL(userLoc)); if (map.getLevel() > 5) map.setLevel(5); }
 }
+$("locClear").onclick = () => {
+  userLoc = null; locHow = null;
+  if (meOverlay) { meOverlay.setMap(null); meOverlay = null; }
+  renderLoc(); refreshSheet();
+};
 function setPick(on) {
-  pickMode = on; $("btnPick").classList.toggle("on", on); $("pickHint").style.display = on ? "block" : "none";
+  const was = pickMode;
+  pickMode = on; $("btnPick").classList.toggle("on", on); $("fabPick").classList.toggle("on", on);
+  $("fabPick").setAttribute("aria-pressed", String(on));
+  $("pickHint").style.display = on ? "block" : "none";
+  if (on) setSheet("peek"); else if (was) setSheet("half");  // 고르는 동안 지도를 크게
 }
-$("btnPick").onclick = () => setPick(!pickMode);
-$("btnGps").onclick = () => {
+$("btnPick").onclick = $("fabPick").onclick = () => setPick(!pickMode);
+function gpsBusy(on) { $("btnGps").textContent = t(on ? "gps_busy" : "gps"); $("fabGps").classList.toggle("busy", on); }
+$("btnGps").onclick = $("fabGps").onclick = () => {
   if (!navigator.geolocation) { alert(t("no_geo")); return; }
-  $("btnGps").textContent = t("gps_busy");
+  gpsBusy(true);
   navigator.geolocation.getCurrentPosition(
-    (p) => { $("btnGps").textContent = t("gps"); setLoc(p.coords.latitude, p.coords.longitude, "how_gps"); },
-    (e) => { $("btnGps").textContent = t("gps"); alert(t("geo_fail", { msg: e.message })); },
+    (p) => { gpsBusy(false); setLoc(p.coords.latitude, p.coords.longitude, "how_gps"); },
+    (e) => { gpsBusy(false); alert(t("geo_fail", { msg: e.message })); },
     { enableHighAccuracy: true, timeout: 10000 });
 };
 
@@ -331,19 +558,51 @@ function fareLine(f, L) {
     .map((x) => t("tr_" + x.code, { from: x.from, to: x.to, wait: x.wait_min, won: money(x.pair_won, L) }, L));
   return `<div class="fare">${esc(t("fare", { a: money(won["일반"], L), rest }, L))}${bad.length ? " · " + bad.map(esc).join(" · ") : ""}</div>`;
 }
+/* 카드 요약 두 줄: 1줄 card_head 그대로, 2줄 탈 노선(지도 선 색 점) → … · 교통카드 일반 요금 */
+function cardSummary(o, L) {
+  const tr = !o.transfers ? t("no_transfer", null, L) : o.transfers === 1 ? t("transfer_one", null, L) : t("transfers", { n: o.transfers }, L);
+  const head = esc(t("card_head", { leave: o.leave_at, arrive: o.arrive_at, min: o.total_min, tr }, L));
+  const routes = (o._legs || []).filter((g) => g.kind === "bus")
+    .map((g, k) => `<span class="rt"><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(t("card_route", { route: g.route }, L))}</span>`);
+  const f = o.fare || {}, won = f._card_won;
+  const fare = won && "일반" in won ? money(won["일반"], L) : (f.card && f.card["일반"]) || "";
+  return { head, sum: routes.join(" → ") + (fare ? " · " + esc(fare) : "") };
+}
+function setPeekRoute(o, L) {  // 시트가 접혔을 때 지도에 그린 경로의 요약
+  const el = $("peekRoute");
+  if (!o) { el.hidden = true; el.textContent = ""; return; }
+  const s = cardSummary(o, L);
+  el.innerHTML = `<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
+  el.hidden = false;
+}
+let cardSeq = 0;
 function optCards(items, holder, L = LANG) {
   const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length);
-  if (!trip) return;
+  if (!trip) return null;
   const wrap = document.createElement("div"); wrap.className = "opts";
   trip.result.options.forEach((o, i) => {
-    const b = document.createElement("button"); b.type = "button"; b.className = "opt" + (i === 0 ? " sel" : "");
-    const tr = !o.transfers ? t("no_transfer", null, L) : o.transfers === 1 ? t("transfer_one", null, L) : t("transfers", { n: o.transfers }, L);
-    b.innerHTML = `<div class="t">${esc(t("card_head", { leave: o.leave_at, arrive: o.arrive_at, min: o.total_min, tr }, L))}</div>
-      <ol>${stepsFor(o, L).map((s) => `<li>${esc(s)}</li>`).join("")}</ol>${fareLine(o.fare, L)}`;
-    b.onclick = () => { wrap.querySelectorAll(".opt").forEach((x) => x.classList.remove("sel")); b.classList.add("sel"); draw(items, i, L); };
-    wrap.appendChild(b);
+    const id = "opt" + (++cardSeq), s = cardSummary(o, L), open = i === 0;
+    const card = document.createElement("div"); card.className = "opt" + (open ? " sel open" : "");
+    card.innerHTML = `<button type="button" class="opt-head" aria-expanded="${open}" aria-controls="${id}"><div class="t">${s.head}</div><div class="sum">${s.sum}</div></button>
+      <div class="opt-body" id="${id}"><ol>${stepsFor(o, L).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${fareLine(o.fare, L)}
+      <button type="button" class="mapshow">${esc(t("map_show", null, L))}</button></div>`;
+    const head = card.querySelector(".opt-head");
+    head.onclick = () => {
+      if (card.classList.contains("open")) {  // 펼친 카드를 다시 누르면 접기만 (선택은 그대로)
+        card.classList.remove("open"); head.setAttribute("aria-expanded", "false"); return;
+      }
+      wrap.querySelectorAll(".opt").forEach((x) => { x.classList.remove("sel", "open"); x.querySelector(".opt-head").setAttribute("aria-expanded", "false"); });
+      card.classList.add("sel", "open"); head.setAttribute("aria-expanded", "true");
+      draw(items, i, L); setPeekRoute(o, L);
+    };
+    card.querySelector(".mapshow").onclick = () => {  // 모바일: 시트를 내리고 이 경로가 다 보이게
+      if (!card.classList.contains("sel")) head.onclick();
+      userPanned = false; setSheet("peek");
+    };
+    wrap.appendChild(card);
   });
   holder.appendChild(wrap);
+  return trip.result.options[0];
 }
 /* 공개용 모드: 저장 안내, 답 평가 */
 let geminiPaid = false, contact = "";  // 무료 등급은 Google이 입력을 제품 개선에 쓸 수 있음 → 확인되지 않으면 그렇게 알림
@@ -356,6 +615,12 @@ if (PUBLIC) {
   fetch("/api/config").then((r) => r.json()).then((c) => { geminiPaid = !!c.gemini_paid; contact = c.contact || ""; renderNotes(); }).catch(() => {});
   document.querySelector(".now").style.display = "none";
 }
+$("saveShort").onclick = () => {  // 한 줄 안내를 누르면 자세한 안내를 펼치고 접는다
+  const box = $("consentBox"), open = !box.classList.contains("open");
+  box.classList.toggle("open", open); $("saveShort").setAttribute("aria-expanded", String(open));
+  $("saveDetails").open = open;
+  refreshSheet();
+};
 function rateBox(id, holder, L = LANG) {
   const w = document.createElement("div"); w.className = "rate";
   w.innerHTML = `<span>${esc(t("rate_q", null, L))}</span><button type="button" data-r="good">${esc(t("rate_good", null, L))}</button><button type="button" data-r="bad">${esc(t("rate_bad", null, L))}</button>`;
@@ -372,6 +637,9 @@ function rateBox(id, holder, L = LANG) {
 }
 let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최근 대화를 함께 보냄
 async function ask(text) {
+  // 처음 질문하면 저장 안내를 한 줄로 (페이지를 새로 열면 다시 전체 안내부터)
+  if (PUBLIC && !$("consentBox").classList.contains("short")) { $("consentBox").classList.add("short"); $("saveDetails").open = false; }
+  if (isMobile()) { if (TOUCH.matches) $("q").blur(); setSheet("half"); }  // 화면 키보드를 닫고 답 볼 자리를 만든다
   addMsg("me", esc(text));
   const wait = addMsg("bot typing", esc(t("typing")));
   $("send").disabled = true;
@@ -396,22 +664,28 @@ async function ask(text) {
       t.innerHTML = d.tools.map((x) => `<span class="tool">${esc(x.tool)}</span>`).join("");
       el.appendChild(t);
     }
-    optCards(d.map || [], el, L);
+    const first = optCards(d.map || [], el, L);
+    if ((d.map || []).length) setPeekRoute(first, L);  // 지도를 새로 그리는 답이면 접힘 줄도 그 답으로 (경로가 없으면 숨김)
     const m = document.createElement("div"); m.className = "meta";
     m.textContent = t("meta", { now: d.now, sec: d.sec }, L) + (PUBLIC ? "" : ` · LLM ${d.usage.llm_calls}회 · 약 $${d.usage.cost_usd.toFixed(4)}`);
     el.appendChild(m);
     if (PUBLIC && d.answer_id) rateBox(d.answer_id, el, L);
+    if (isMobile() && SHEET === "peek") setSheet("half");
+    refreshSheet();
     if ((d.map || []).length) draw(d.map, 0, L);
-    $("msgs").scrollTop = $("msgs").scrollHeight;
+    $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);  // 답의 첫 줄부터 보이게 (맨 아래 평가 칸이 아니라)
   } catch (e) {
     wait.remove(); addMsg("bot", esc(t("conn_fail", { msg: e.message })));
-  } finally { $("send").disabled = false; $("q").focus(); }
+  } finally { $("send").disabled = false; if (!TOUCH.matches) $("q").focus(); }
 }
 $("form").onsubmit = (e) => { e.preventDefault(); const t = $("q").value.trim(); if (!t) return; $("q").value = ""; ask(t); };
-$("btnReset").onclick = async () => {
+$("q").addEventListener("focus", () => { if (isMobile() && TOUCH.matches) setSheet("full"); });  // 쓰는 동안 대화를 크게
+async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
-  $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; turns = [];
-};
+  $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
+  setPeekRoute(null); setSheet("half");
+}
+$("btnReset").onclick = $("btnReset2").onclick = resetChat;
 function renderExamples() {
   $("examples").textContent = "";
   t("examples").forEach((q) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = q; c.onclick = () => ask(q); $("examples").appendChild(c); });
@@ -425,16 +699,22 @@ function setLang(lang, save = true) {
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); });
-  $("rtNote").textContent = t(REALTIME ? "rt_on" : "rt_off");
+  document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+  document.querySelectorAll(".rtnote").forEach((el) => { el.textContent = t(REALTIME ? "rt_on" : "rt_off"); });
   $("langs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
+  $("langSel").value = LANG;
   if (meOverlay) meOverlay.getContent().title = t("me_title");
   renderLoc(); renderExamples(); renderNotes();
 }
 LANGS.forEach((l) => {
   const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l; b.lang = l; b.textContent = I18N[l].lang_name;
   b.onclick = () => setLang(l); $("langs").appendChild(b);
+  const o = document.createElement("option"); o.value = l; o.lang = l; o.textContent = I18N[l].lang_name; $("langSel").appendChild(o);
 });
+$("langSel").onchange = () => { setLang($("langSel").value); refreshSheet(); };
 setLang(LANG, false);
+syncViewport();
+setSheet("half", true);
 loadMap();
 </script>
 </body>
