@@ -96,7 +96,53 @@
               box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
   .pin.start { --c: #0f8a5f; } .pin.end { --c: #c62828; } .pin.place { --c: #7c3aed; } .pin.stop { --c: #475569; }
   .pin.stop .lbl { font-weight: 500; }
-  .me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1d5bd8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,91,216,.22); }
+  .me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1d5bd8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,91,216,.22);
+           pointer-events: none; }
+  #map div:has(> .me-dot) { pointer-events: none; }  /* 카카오가 씌우는 틀까지: '여기서 출발'로 정한 정류장 버튼을 가리지 않게 (v2.1.3) */
+  /* 지도 정류장 버튼과 카드 (v2.1.3, tasks/prd-map-stops-v2.1.3.md). 누르는 영역: 마우스 30px, 터치 44px */
+  .stopbtn { display: flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0; border: 0;
+             border-radius: 50%; background: none; cursor: pointer; touch-action: manipulation; }
+  .stopbtn:hover { background: none; }
+  .stopbtn .sb { display: flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%;
+                 background: #1f4e8c; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); }
+  .stopbtn svg { width: 13px; height: 13px; }
+  .stopbtn:hover .sb { background: #163a69; }
+  .stopbtn.sel .sb { width: 30px; height: 30px; border: 3px solid #f28c28; }
+  .stopbtn.sel svg { width: 15px; height: 15px; }
+  @media (pointer: coarse) { .stopbtn { width: 44px; height: 44px; } }
+  /* 말풍선: 크기 0인 기준점(정류장 자리)에서 위로 띄운다. 카카오의 xAnchor·yAnchor는 내용을 넣을 때의 크기로 한 번만 계산하므로 쓰지 않음 */
+  .stopbub { position: relative; width: 0; height: 0; }
+  .stopbub > .stopcard { position: absolute; left: -150px; bottom: 26px; }
+  .stopbub::after { content: ""; position: absolute; left: -8px; bottom: 18px; z-index: 1;
+                    border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
+  .stopcard { display: flex; flex-direction: column; width: 300px; max-height: 360px; background: #fff; border-radius: 10px;
+              box-shadow: 0 2px 14px rgba(23,32,51,.28); color: var(--ink); text-align: left; white-space: normal;
+              font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  .sc-top { flex: none; padding: 8px 6px 6px 12px; border-bottom: 1px solid var(--line); }
+  .sc-head { display: flex; align-items: flex-start; gap: 4px; }
+  .sc-name { flex: 1; min-width: 0; padding-top: 4px; font-weight: 700; font-size: 15px; line-height: 1.3; word-break: keep-all; overflow-wrap: anywhere; }
+  .sc-x { flex: none; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 15px; }
+  .sc-toward { color: #3b4560; margin-top: 1px; }
+  .sc-basis { font-size: 11.5px; color: var(--muted); margin-top: 1px; }
+  .sc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 12px 8px; }
+  .sc-row { display: flex; align-items: baseline; gap: 6px; padding: 2px 0; }
+  .sc-rt { flex: none; min-width: 40px; padding: 0 5px; border-radius: 6px; background: #1f4e8c; color: #fff; font-weight: 700; font-size: 12px; text-align: center; }
+  .sc-dest { flex: 1; min-width: 0; color: #3b4560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sc-times { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .sc-times small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .sc-note { margin: -2px 0 2px 46px; font-size: 11.5px; color: var(--warn); }
+  .sc-grp { margin-top: 4px; font-size: 12px; color: var(--muted); }
+  .sc-grp b { font-weight: 600; color: #3b4560; }
+  .sc-more { margin-top: 4px; padding: 2px 10px; font-size: 12px; }
+  .sc-msg { padding: 4px 0; color: var(--muted); }
+  .sc-acts { flex: none; display: flex; gap: 6px; padding: 8px 12px 10px; border-top: 1px solid var(--line); }
+  .sc-acts button { flex: 1; padding: 6px 8px; border-radius: 8px; }
+  .sc-acts .sc-from { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .sc-acts .sc-from:hover { background: #174bb3; border-color: #174bb3; }
+  .stopsheet { display: none; }
+  .stophint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 5px 12px; border-radius: 999px;
+              background: rgba(23,32,51,.78); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
+  .stophint[hidden] { display: none; }
 
   /* ---------- 모바일: 지도 + 아래에서 끌어올리는 대화 시트 (tasks/prd-mobile-ui-v2.1.2.md) ----------
      시트 높이 --sheet-h, 지도 높이 --map-h는 JS가 정한다. 화면 높이는 보이는 높이(--vvh, 화면 키보드 제외) */
@@ -158,6 +204,12 @@
     .app[data-sheet="full"] .fabs { display: none; }
     .app[data-sheet="full"] .mapstrip { display: block; position: absolute; inset: 0; z-index: 7; width: 100%; border: 0; border-radius: 0;
                                         background: rgba(255,255,255,.01); }
+    /* 정류장 하단 카드: 지도 아래쪽, 시트 바로 위 (지도는 시트의 둥근 모서리 밑까지 14px 더 내려가 있음) */
+    .stopsheet:not([hidden]) { display: block; position: absolute; left: 8px; right: 8px; bottom: 22px; z-index: 8; }
+    .stopsheet .stopcard { width: auto; max-height: calc(var(--map-h, 400px) * 0.45); }
+    .stopcard button { min-height: 44px; }
+    .stopcard .sc-x { width: 44px; height: 44px; }
+    .stophint { top: max(12px, env(safe-area-inset-top)); max-width: calc(100% - 140px); overflow: hidden; text-overflow: ellipsis; }
   }
   @keyframes pulse { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { .side { transition: none !important; } .fab.busy svg { animation: none; } }
@@ -222,6 +274,8 @@
     </div>
     <button class="mapstrip" id="mapStrip" type="button" data-i18n-aria="map_show"></button>
     <div class="pickhint" id="pickHint" data-i18n="pick_hint">지도를 눌러 출발 위치를 고르세요</div>
+    <div class="stophint" id="stopHint" data-i18n="stop_zoom_hint" hidden>더 확대하면 정류장을 누를 수 있어요</div>
+    <div class="stopsheet" id="stopSheet" hidden></div>
     <div class="maperr" id="mapErr"></div>
   </section>
 </div>
@@ -229,6 +283,7 @@
 const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
 const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 도구
 const I18N = {{I18N}};  // 서버가 채움: 화면 글 사전 web/i18n.json (DESIGN_v2.1.1.md 3-6)
+const STOPS_V = "{{STOPS_V}}";  // 서버가 채움: 정류장 목록 판 (DB를 만든 시각, 브라우저 캐시 구분)
 const LANGS = ["ko", "en", "zh", "ja"];
 const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
 const WALK = "#6b7486";
@@ -256,6 +311,7 @@ try { session = localStorage.getItem("busSession"); } catch (e) {}
 if (!session) { session = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem("busSession", session); } catch (e) {} }
 let userLoc = null, pickMode = false, map = null, overlays = [], meOverlay = null, lastItems = null;
 let lastPts = null, userPanned = false;  // 마지막으로 맞춘 점들, 그 뒤 사용자가 지도를 끌었는지
+let stopCard = null, stopBtns = new Map(), stopTapAt = 0;  // 지도 정류장 (v2.1.3): 열린 카드, 떠 있는 버튼, 버튼을 누른 때
 
 /* ---------- 모바일 시트: 접힘(peek) · 반(half) · 전체(full) (tasks/prd-mobile-ui-v2.1.2.md 4-2) ---------- */
 const app = $("app");
@@ -286,6 +342,7 @@ function setMapH(px, refit = true) {
 function setSheet(state, instant = false) {
   if (!isMobile()) return;
   SHEET = state; app.dataset.sheet = state;
+  if (state !== "peek" && stopCard && stopCard.mobile) closeStop();  // 시트를 올리면 정류장 하단 카드를 닫는다 (v2.1.3 US-005)
   const hs = sheetHeights(), h = hs[state], target = viewH() - h + OVERLAP;
   sheetH = h;
   if (instant) app.classList.add("dragging");
@@ -360,6 +417,7 @@ if (window.visualViewport) {
 }
 window.addEventListener("resize", onViewportResize);
 MOBILE.addEventListener("change", () => {
+  closeStop();  // 말풍선 ↔ 하단 카드는 화면 폭에 따라 다르므로 닫는다
   if (isMobile()) setSheet(SHEET, true);
   else if (map) { map.relayout(); if (lastPts) fit(lastPts); }
 });
@@ -384,11 +442,14 @@ function initMap() {
   map = new kakao.maps.Map($("map"), { center: new kakao.maps.LatLng(33.38, 126.55), level: 10 });
   if (!isMobile()) map.addControl(new kakao.maps.ZoomControl(), kakao.maps.ControlPosition.RIGHT);  // 모바일은 두 손가락 확대
   kakao.maps.event.addListener(map, "click", (e) => {
-    if (!pickMode) return;
+    if (Date.now() - stopTapAt < 700) return;  // 정류장 버튼을 누른 그 click (v2.1.3)
+    if (!pickMode) { closeStop(); return; }  // 지도 빈 곳을 누르면 정류장 카드를 닫는다
     setLoc(e.latLng.getLat(), e.latLng.getLng(), "how_map");
     setPick(false);
   });
   kakao.maps.event.addListener(map, "dragstart", () => { userPanned = true; });
+  kakao.maps.event.addListener(map, "idle", refreshStops);  // 정류장 버튼 (v2.1.3)
+  kakao.maps.event.addListener(map, "zoom_changed", () => { if (map.getLevel() > STOP_LEVEL) closeStop(); });
   $("mapErr").style.display = "none";
   if (userLoc) drawMe();
   if (lastItems) draw(lastItems.items, lastItems.idx, lastItems.lang);
@@ -482,21 +543,22 @@ function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 �
 }
 
 /* ---------- 위치 ---------- */
-let locHow = null;  // 위치를 정한 방법 (사전 키: how_map, how_gps)
+let locHow = null, locName = "";  // 위치를 정한 방법 (사전 키: how_map, how_gps, how_stop)과 정류장 이름
 function renderLoc() {
   $("locChip").hidden = !userLoc;
   if (!userLoc) { $("locText").textContent = t("loc_none"); return; }
-  $("locText").innerHTML = `${esc(t("loc_prefix"))} <b>${esc(t(locHow))}</b> (${userLoc[0].toFixed(4)}, ${userLoc[1].toFixed(4)}) · ${esc(t("loc_hint"))}`;
-  $("locChipText").textContent = t("loc_using", { how: t(locHow) });
+  const how = t(locHow, { name: locName });
+  $("locText").innerHTML = `${esc(t("loc_prefix"))} <b>${esc(how)}</b> (${userLoc[0].toFixed(4)}, ${userLoc[1].toFixed(4)}) · ${esc(t("loc_hint"))}`;
+  $("locChipText").textContent = t("loc_using", { how });
 }
-function setLoc(lat, lon, how) {
-  userLoc = [lat, lon]; locHow = how;
+function setLoc(lat, lon, how, name = "") {
+  userLoc = [lat, lon]; locHow = how; locName = name;
   renderLoc(); refreshSheet();
   drawMe();
   if (map) { map.setCenter(LL(userLoc)); if (map.getLevel() > 5) map.setLevel(5); }
 }
 $("locClear").onclick = () => {
-  userLoc = null; locHow = null;
+  userLoc = null; locHow = null; locName = "";
   if (meOverlay) { meOverlay.setMap(null); meOverlay = null; }
   renderLoc(); refreshSheet();
 };
@@ -505,6 +567,7 @@ function setPick(on) {
   pickMode = on; $("btnPick").classList.toggle("on", on); $("fabPick").classList.toggle("on", on);
   $("fabPick").setAttribute("aria-pressed", String(on));
   $("pickHint").style.display = on ? "block" : "none";
+  updateStopHint();  // 같은 자리에 뜨는 확대 안내는 고르는 동안 숨김
   if (on) setSheet("peek"); else if (was) setSheet("half");  // 고르는 동안 지도를 크게
 }
 $("btnPick").onclick = $("fabPick").onclick = () => setPick(!pickMode);
@@ -517,6 +580,198 @@ $("btnGps").onclick = $("fabGps").onclick = () => {
     (e) => { gpsBusy(false); alert(t("geo_fail", { msg: e.message })); },
     { enableHighAccuracy: true, timeout: 10000 });
 };
+
+/* ---------- 지도 정류장 버튼과 카드 (v2.1.3, tasks/prd-map-stops-v2.1.3.md) ----------
+   4단계(축척 100m) 이하로 확대하면 화면 안 정류장마다 버튼. 누르면 PC는 말풍선, 모바일은 지도 아래 카드.
+   카드 자료는 /api/stops/{번호} (시간표 기준, Gemini를 부르지 않음) */
+const STOP_LEVEL = 4, STOP_MAX = 300, STOP_ROWS = 6, HINT_MAX_LEVEL = 6;
+const BUS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="15" rx="2.5" fill="#fff"/><rect x="7" y="6" width="10" height="5" rx="1" fill="#1f4e8c"/><circle cx="8.6" cy="14.6" r="1.3" fill="#1f4e8c"/><circle cx="15.4" cy="14.6" r="1.3" fill="#1f4e8c"/><rect x="6.5" y="17" width="3" height="4" rx="1" fill="#fff"/><rect x="14.5" y="17" width="3" height="4" rx="1" fill="#fff"/></svg>`;
+let stopList = null, stopLoading = false, stopArmed = true, stopHintDone = false;
+function updateStopHint() {
+  const lv = map ? map.getLevel() : 99;
+  $("stopHint").hidden = !(map && lv > STOP_LEVEL && lv <= HINT_MAX_LEVEL && !stopHintDone && !pickMode);
+}
+async function loadStops() {  // 처음 4단계 이하가 될 때 한 번. 실패하면 다음에 4단계 이하로 다시 확대할 때 한 번 더
+  if (stopLoading || !stopArmed) return;
+  stopLoading = true;
+  try {
+    const r = await fetch("/api/stops?v=" + encodeURIComponent(STOPS_V));
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    stopList = (await r.json()).stops;
+  } catch (e) { stopArmed = false; console.warn("정류장 목록을 받지 못함", e); }
+  stopLoading = false;
+  if (stopList) refreshStops();
+}
+function refreshStops() {  // 지도가 멈출 때마다: 화면(+20% 여유) 안 정류장만 버튼, 나간 버튼은 지움
+  if (!map) return;
+  updateStopHint();
+  if (map.getLevel() > STOP_LEVEL) {
+    stopArmed = true; closeStop();
+    stopBtns.forEach((ov) => ov.setMap(null)); stopBtns.clear();
+    return;
+  }
+  if (!stopList) { loadStops(); return; }
+  const b = map.getBounds(), sw = b.getSouthWest(), ne = b.getNorthEast();
+  const dy = (ne.getLat() - sw.getLat()) * 0.2, dx = (ne.getLng() - sw.getLng()) * 0.2;
+  const S = sw.getLat() - dy, N = ne.getLat() + dy, W = sw.getLng() - dx, E = ne.getLng() + dx;
+  let shown = stopList.filter((x) => x[2] >= S && x[2] <= N && x[3] >= W && x[3] <= E);
+  if (shown.length > STOP_MAX) {  // 큰 화면: 가운데에서 가까운 것부터
+    const c = map.getCenter(), cy = c.getLat(), cx = c.getLng(), k = Math.cos(cy * Math.PI / 180);
+    const d2 = (x) => (x[2] - cy) ** 2 + ((x[3] - cx) * k) ** 2;
+    shown = shown.map((x) => [d2(x), x]).sort((a, b2) => a[0] - b2[0]).slice(0, STOP_MAX).map((a) => a[1]);
+  }
+  const keep = new Set(shown.map((x) => x[0]));
+  if (stopCard) { keep.add(stopCard.st[0]); if (!shown.includes(stopCard.st)) shown.push(stopCard.st); }  // 고른 정류장은 늘 남긴다
+  stopBtns.forEach((ov, id) => { if (!keep.has(id)) { ov.setMap(null); stopBtns.delete(id); } });
+  for (const x of shown) if (!stopBtns.has(x[0])) stopBtns.set(x[0], stopButton(x));
+}
+function stopButton(x) {
+  const el = document.createElement("button");
+  el.type = "button"; el.className = "stopbtn"; el.dataset.name = x[1]; el.title = x[1];
+  el.setAttribute("aria-label", t("stop_label", { name: x[1] }));
+  el.innerHTML = `<span class="sb">${BUS_SVG}</span>`;
+  // 지도가 터치를 막아 click이 오지 않는 기기도 있어 pointerup으로 '누름'을 직접 본다 (10px 넘게 움직이면 지도 끌기).
+  // 키보드(Enter·Space)는 click으로. 지도를 끄는 손짓은 버튼 위에서 시작해도 지도로 간다 (clickable 아님)
+  // 지도가 포인터를 붙잡으면 끌기가 끝난 뒤에도 이 버튼에 click이 온다: 끌기였으면 그 click은 버린다
+  let down = null, handled = 0;
+  el.addEventListener("pointerdown", (e) => { stopTapAt = Date.now(); down = { x: e.clientX, y: e.clientY, t: e.timeStamp }; });
+  el.addEventListener("pointerup", (e) => {
+    const d = down; down = null;
+    if (!d) return;
+    handled = Date.now();
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10 || e.timeStamp - d.t > 600) return;  // 지도 끌기
+    stopTapAt = Date.now(); onStopTap(x);
+  });
+  el.addEventListener("click", (e) => { e.stopPropagation(); if (Date.now() - handled < 800) return; stopTapAt = Date.now(); onStopTap(x); });
+  const sel = !!stopCard && stopCard.st[0] === x[0];
+  if (sel) el.classList.add("sel");
+  const ov = new kakao.maps.CustomOverlay({ position: LL([x[2], x[3]]), content: el, xAnchor: 0.5, yAnchor: 0.5, zIndex: sel ? 3 : 1 });
+  ov.setMap(map);
+  return ov;
+}
+function markStop(id, on) {
+  const ov = stopBtns.get(id);
+  if (ov) { ov.getContent().classList.toggle("sel", on); ov.setZIndex(on ? 3 : 1); }
+}
+function onStopTap(x) {
+  if (pickMode) { setLoc(x[2], x[3], "how_stop", x[1]); setPick(false); return; }  // 위치 고르기 중이면 그 정류장을 위치로
+  if (stopCard && stopCard.st[0] === x[0]) return;
+  openStop(x);
+}
+function openStop(x) {
+  closeStop();
+  const c = { st: x, data: null, err: null, more: false, mobile: isMobile(), wrap: null, ov: null };
+  stopCard = c; stopHintDone = true; updateStopHint();
+  userPanned = true;  // 시트 높이가 바뀌어도 경로 전체로 다시 맞추지 않는다 (보던 정류장에서 벗어나지 않게)
+  markStop(x[0], true);
+  if (c.mobile) { $("stopSheet").hidden = false; setSheet("peek"); }
+  else {
+    c.wrap = document.createElement("div"); c.wrap.className = "stopbub";
+    // 말풍선 안에서 굴리거나 누른 것이 지도 확대·끌기가 되지 않게
+    for (const ev of ["wheel", "mousedown", "touchstart", "pointerdown", "dblclick"]) c.wrap.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    c.ov = new kakao.maps.CustomOverlay({ position: LL([x[2], x[3]]), content: c.wrap, xAnchor: 0, yAnchor: 0, zIndex: 8, clickable: true });
+    c.ov.setMap(map);
+  }
+  fetchStop(c);
+}
+function closeStop() {
+  const c = stopCard;
+  if (!c) return;
+  stopCard = null;
+  if (c.ov) c.ov.setMap(null);
+  if (c.mobile) { $("stopSheet").hidden = true; $("stopSheet").textContent = ""; }
+  markStop(c.st[0], false);
+}
+async function fetchStop(c) {
+  c.data = null; c.err = null; renderStopCard(); requestAnimationFrame(keepStopVisible);
+  let url = "/api/stops/" + encodeURIComponent(c.st[0]);
+  if (!PUBLIC && $("nowInput").value) url += "?now=" + encodeURIComponent($("nowInput").value.replace("T", " "));
+  let d = null, err = null;
+  try {
+    const r = await fetch(url);
+    d = await r.json().catch(() => null);
+    if (!r.ok || !d) err = (d && d.code) || "net";
+  } catch (e) { err = "net"; }
+  if (stopCard !== c) return;  // 그사이 닫았거나 다른 정류장을 열었음
+  if (err) c.err = err; else c.data = d;
+  renderStopCard(); requestAnimationFrame(keepStopVisible);
+}
+function dayLabel(day) {  // 오늘이면 요일 무리만, 다른 날(로컬 기준 시각)이면 날짜도
+  const n = new Date(), p2 = (v) => String(v).padStart(2, "0");
+  const today = `${n.getFullYear()}-${p2(n.getMonth() + 1)}-${p2(n.getDate())}`;
+  const k = t(day.day_class === "평일" ? "stop_day_wd" : "stop_day_we");
+  return day.date === today ? k : `${day.date.slice(5).replace("-", "/")} ${k}`;
+}
+function stopRowHTML(r) {
+  const tm = (n) => (n.est ? t("about_time", { t: n.time }) : n.time);
+  const [a, b] = r.next;
+  return `<div class="sc-row"><span class="sc-rt">${esc(r.route)}</span><span class="sc-dest">→ ${esc(r.dest || "")}</span>`
+    + `<span class="sc-times">${esc(tm(a))}${b ? ` <small>· ${esc(tm(b))}</small>` : ""}</span></div>`
+    + (r.notes ? `<div class="sc-note">${r.notes.map(esc).join(" · ")}</div>` : "");
+}
+function stopCardHTML(c) {
+  const x = c.st, d = c.data;
+  let top = `<div class="sc-head"><div class="sc-name">${esc(x[1])}</div>`
+    + `<button type="button" class="sc-x" aria-label="${esc(t("stop_close"))}" title="${esc(t("stop_close"))}">✕</button></div>`;
+  let body;
+  if (c.err) {  // 없는 번호는 다시 해도 같으므로 다시 시도 버튼 없이
+    body = `<div class="sc-msg">${esc(t(c.err === "no_stop" ? "err_no_stop" : "stop_error"))}</div>`
+      + (c.err === "no_stop" ? "" : `<button type="button" class="sc-more sc-retry">${esc(t("stop_retry"))}</button>`);
+  } else if (!d) {
+    body = `<div class="sc-msg">${esc(t("stop_loading"))}</div>`;
+  } else {
+    top += `<div class="sc-toward">${esc(d.toward ? t("stop_toward", { name: d.toward }) : t("stop_terminal"))}</div>`
+      + `<div class="sc-basis">${esc(t("stop_basis", { day: dayLabel(d.day), time: d.after }))}</div>`;
+    const rows = d.routes || [], shown = c.more ? rows : rows.slice(0, STOP_ROWS);
+    body = shown.map(stopRowHTML).join("");
+    if (rows.length > shown.length) body += `<button type="button" class="sc-more">${esc(t("stop_more", { n: rows.length - shown.length }))}</button>`;
+    const groups = [["done", "stop_done"], ["ends_here", "stop_ends_here"], ["not_today", "stop_not_today"], ["no_timetable", "stop_no_tt"]];
+    for (const [k, key] of groups) if ((d[k] || []).length) body += `<div class="sc-grp"><b>${esc(t(key))}</b> ${d[k].map(esc).join(", ")}</div>`;
+    if (!body) body = `<div class="sc-msg">${esc(t("stop_none"))}</div>`;
+  }
+  return `<div class="stopcard" role="dialog" aria-label="${esc(t("stop_label", { name: x[1] }))}">`
+    + `<div class="sc-top">${top}</div><div class="sc-body">${body}</div>`
+    + `<div class="sc-acts"><button type="button" class="sc-from">${esc(t("stop_from"))}</button>`
+    + `<button type="button" class="sc-ask">${esc(t("stop_ask"))}</button></div></div>`;
+}
+function renderStopCard() {
+  const c = stopCard;
+  if (!c) return;
+  const h = c.mobile ? $("stopSheet") : c.wrap;
+  h.innerHTML = stopCardHTML(c);
+  h.querySelector(".sc-x").onclick = () => closeStop();
+  h.querySelector(".sc-from").onclick = () => { closeStop(); setLoc(c.st[2], c.st[3], "how_stop", c.st[1]); };
+  h.querySelector(".sc-ask").onclick = () => askStop(c);
+  const more = h.querySelector(".sc-more:not(.sc-retry)"), retry = h.querySelector(".sc-retry");
+  if (more) more.onclick = () => { c.more = true; renderStopCard(); };
+  if (retry) retry.onclick = () => fetchStop(c);
+}
+function askStop(c) {  // 입력칸에 질문을 채우기만 한다. 보내기(= Gemini)는 사용자가 누를 때만
+  const x = c.st, tw = c.data && c.data.toward;
+  $("q").value = tw ? t("stop_ask_q", { name: x[1], toward: tw }) : t("stop_ask_q2", { name: x[1] });
+  closeStop();
+  if (isMobile()) setSheet("half");
+  if (!TOUCH.matches) $("q").focus();  // 휴대폰은 화면 키보드가 지도를 가리지 않게 초점을 주지 않음 (v2.1.2 US-004)
+}
+function keepStopVisible() {  // 말풍선이 잘리거나, 고른 정류장이 하단 카드에 가리면 지도를 옮긴다
+  const c = stopCard;
+  if (!c || !map) return;
+  const p = map.getProjection().containerPointFromCoords(LL([c.st[2], c.st[3]]));
+  const W = $("map").clientWidth;
+  let dx = 0, dy = 0;
+  if (c.mobile) {
+    const limit = $("stopSheet").offsetTop - 34;  // 카드 위로 버튼 하나만큼 띄움
+    if (p.y > limit) dy = p.y - limit; else if (p.y < 70) dy = p.y - 70;
+  } else {
+    const el = c.wrap.firstElementChild;
+    if (!el) return;
+    const top = p.y - 26 - el.offsetHeight, half = el.offsetWidth / 2;
+    if (top < 8) dy = top - 8;
+    if (p.x - half < 8) dx = p.x - half - 8; else if (p.x + half > W - 8) dx = p.x + half - (W - 8);
+  }
+  if (dx || dy) map.panBy(dx, dy);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && stopCard) closeStop(); });
 
 /* ---------- 대화 ---------- */
 function fmtAnswer(t) {
@@ -683,6 +938,7 @@ $("q").addEventListener("focus", () => { if (isMobile() && TOUCH.matches) setShe
 async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
   $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
+  closeStop();  // 정류장 버튼은 그대로, 열린 카드만 닫는다
   setPeekRoute(null); setSheet("half");
 }
 $("btnReset").onclick = $("btnReset2").onclick = resetChat;
@@ -705,6 +961,8 @@ function setLang(lang, save = true) {
   $("langSel").value = LANG;
   if (meOverlay) meOverlay.getContent().title = t("me_title");
   renderLoc(); renderExamples(); renderNotes();
+  stopBtns.forEach((ov) => { const el = ov.getContent(); el.setAttribute("aria-label", t("stop_label", { name: el.dataset.name })); });
+  if (stopCard) renderStopCard();  // 받아 둔 카드 자료로 새 언어 글을 다시 그린다 (API를 다시 부르지 않음)
 }
 LANGS.forEach((l) => {
   const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l; b.lang = l; b.textContent = I18N[l].lang_name;

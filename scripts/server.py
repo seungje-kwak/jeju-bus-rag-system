@@ -3,6 +3,8 @@
 - GET  /              화면 (web/index.html, 공개용)
 - GET  /api/health    살아 있는지
 - GET  /api/config    저장 안내에 쓰는 값
+- GET  /api/stops     지도 정류장 버튼용 목록 (v2.1.3, 한 번 받아 브라우저 캐시)
+- GET  /api/stops/{번호}  정류장 카드: 방면·노선·노선별 다음 출발 (v2.1.3, Gemini·저장 없음)
 - POST /api/chat      {session, message, history, lat?, lon?}
 - POST /api/feedback  {id, rating, comment}
 - POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
@@ -28,6 +30,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -42,8 +45,9 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,6 +69,7 @@ def env(name: str, default: str = "") -> str:
 
 DAILY_CAP = int(env("BUS_DAILY_CAP", "150"))   # 하루 전체 질문 수 (비용 상한)
 PER_MIN, PER_DAY = 6, 40                       # 한 사람
+STOP_PER_MIN = 60                              # 한 사람이 1분에 여는 정류장 카드 수 (질문 수와 따로, v2.1.3)
 MAX_PARALLEL = 8                               # 동시에 처리하는 질문 수
 MAX_BODY = 40_000
 MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
@@ -76,6 +81,7 @@ SLOTS = threading.BoundedSemaphore(MAX_PARALLEL)
 LIMIT_LOCK = threading.Lock()
 HITS: dict[str, list[float]] = {}
 TOTAL: list[float] = []
+STOP_HITS: dict[str, list[float]] = {}
 
 
 @asynccontextmanager
@@ -90,16 +96,21 @@ async def lifespan(_app: FastAPI):
     STATE["db"] = busdb.BusDB()
     STATE["db"]._day(STATE["db"].day_info())  # 오늘 탐색망을 미리
     STATE["store"] = Store()
+    stops = STATE["db"].stop_list()  # 지도 정류장 버튼용 (v2.1.3): 한 번 만들어 두고 그대로 준다
+    STATE["stops"] = json.dumps(stops, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    STATE["db"]._stop_maps()
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     STATE["html"] = (html.replace("{{KAKAO_JS_KEY}}", env("KAKAO_JAVASCRIPT_KEY")).replace("{{PUBLIC}}", "true")
                      .replace("{{REALTIME}}", "false")  # 지금 시스템에는 실시간 도구가 없음
-                     .replace("{{I18N}}", LG.i18n_js()))  # 화면 글 4개 언어 (DESIGN_v2.1.1.md 3-6)
+                     .replace("{{I18N}}", LG.i18n_js())  # 화면 글 4개 언어 (DESIGN_v2.1.1.md 3-6)
+                     .replace("{{STOPS_V}}", stops["v"]))  # 정류장 목록 캐시 구분 (DB를 다시 만들면 바뀜)
     print(f"준비 완료 {time.perf_counter() - t0:.1f}초 · 저장 {'Supabase' if STATE['store'].remote else '파일'} · "
           f"시간표 기준 · 하루 {DAILY_CAP}개", flush=True)
     yield
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+app.add_middleware(GZipMiddleware, minimum_size=1000)  # 정류장 목록 237KB → 약 66KB (v2.1.3)
 
 
 @app.middleware("http")
@@ -116,7 +127,8 @@ async def guard(request: Request, call_next):
     res.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     res.headers["X-Frame-Options"] = "DENY"
     res.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()"
-    res.headers["Cache-Control"] = "no-store"
+    if "cache-control" not in res.headers:  # 정류장 목록만 스스로 캐시를 정한다 (v2.1.3)
+        res.headers["Cache-Control"] = "no-store"
     return res
 
 
@@ -135,6 +147,7 @@ ERRORS = {
     "too_fast": "질문이 너무 빠릅니다. 잠시 뒤에 다시 보내 주세요.",
     "busy": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요.",
     "failed": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요.",
+    "no_stop": "정류장을 찾지 못했습니다",
 }
 
 
@@ -178,6 +191,43 @@ def health():
 @app.get("/api/config")
 def config():
     return {"gemini_paid": env("GEMINI_PAID", "0") == "1", "contact": env("CONTACT")}
+
+
+@app.get("/api/stops")
+def stops():
+    """지도 정류장 버튼용 목록 (tasks/prd-map-stops-v2.1.3.md 4-2). 화면은 ?v=<DB를 만든 시각>을 붙여 부르므로 오래 캐시해도 된다."""
+    return Response(STATE["stops"], media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+def check_stop_limit(client: str) -> bool:
+    """정류장 카드를 1분에 STOP_PER_MIN번까지 (질문 수 HITS·TOTAL과 따로 센다)."""
+    now = time.time()
+    key = hashlib.sha256((SALT + client).encode()).hexdigest()[:16]
+    with LIMIT_LOCK:
+        for k in [k for k, v in STOP_HITS.items() if v[-1] <= now - 60]:
+            del STOP_HITS[k]
+        xs = [t for t in STOP_HITS.get(key, []) if t > now - 60]
+        if len(xs) >= STOP_PER_MIN:
+            return False
+        STOP_HITS[key] = xs + [now]
+    return True
+
+
+@app.get("/api/stops/{station_id}")
+def stop_card(station_id: str, request: Request):
+    """정류장 카드 (4-3절): 방면·노선·노선별 다음 출발, 시간표 기준. Gemini를 부르지 않고 저장하지 않는다.
+    공개 서버는 기준 시각을 받지 않고 서버 시각을 쓴다."""
+    if not re.fullmatch(r"\d{9}", station_id):
+        return fail("bad_request", 400)
+    if not check_stop_limit(client_ip(request)):
+        return fail("too_fast", 429)
+    db = request_db()
+    try:
+        card = db.stop_card(station_id, after=f"{db.now:%H:%M}", date=db.now.date().isoformat())
+    finally:
+        db.con.close()
+    return card if card else fail("no_stop", 404)
 
 
 @app.post("/api/reset")

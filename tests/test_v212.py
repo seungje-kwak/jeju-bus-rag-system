@@ -23,7 +23,7 @@ MOBILE_CSS = PAGE[PAGE.index("@media (max-width: 820px)"):]
 
 
 def test_version():
-    assert A.VERSION == "v2.1.2"
+    assert A.VERSION.startswith("v2.1")  # 정확한 값은 마지막 버전의 시험(test_v213)이 본다
 
 
 def test_new_keys_in_every_language():

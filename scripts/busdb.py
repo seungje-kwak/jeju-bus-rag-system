@@ -2,6 +2,7 @@
 
 search_place · find_stations · nearby_stations · station_departures · route_info · route_times · plan_trip
 + v2.1: bus_fare(노선 요금) · bus_info(공식 이용 안내 검색), plan_trip 선택지마다 요금(fare)
++ v2.1.3: stop_list · stop_card (지도 정류장 버튼과 카드, 에이전트 도구 아님 — 화면이 바로 부름)
 
 확인용:
   python -I -X utf8 scripts/busdb.py find_stations name=제대병원
@@ -9,6 +10,7 @@ search_place · find_stations · nearby_stations · station_departures · route_
   python -I -X utf8 scripts/busdb.py plan_trip origin=33.4691,126.5474 destination=제주국제공항 depart_at=14:00
   python -I -X utf8 scripts/busdb.py bus_fare route=101 board=제주국제공항 alight=성산일출봉입구
   python -I -X utf8 scripts/busdb.py bus_info query="환승 할인 시간"
+  python -I -X utf8 scripts/busdb.py stop_card station_id=405000331 after=14:00
   (--now "2026-12-01 14:00" 으로 기준 시각 고정)
 """
 
@@ -18,6 +20,7 @@ import json
 import re
 import sqlite3
 import sys
+import threading
 from collections import defaultdict
 from datetime import date as Date, datetime, timedelta
 from pathlib import Path
@@ -36,6 +39,7 @@ DB = ROOT / "data" / "bus.db"
 WEEKDAY_KO = "월화수목금토일"
 ACCESS_RADIUS = 700
 TRANSFER_COST = 5  # 경로 정렬에서 환승 1회 = 5분
+_STOP_LOCK = threading.Lock()  # 정류장 카드용 미리 계산 (_stop_maps)을 한 번만
 HERE_WORDS = {"현재 위치", "현재위치", "내 위치", "내위치", "여기", "지금 위치", "current", "here"}
 
 
@@ -88,6 +92,7 @@ class BusDB:
         self.season_ranges = sorted({r for on, off in self.season.values() for r in (on, off) if r})
         self.info = businfo.InfoIndex()  # v2.1: 공식 이용 안내 (data/info/docs.json)
         self._dist_cache: dict[str, list] = {}
+        self._stop_cache: dict = {}  # v2.1.3 정류장 카드 (_stop_maps). 사본(copy.copy)들이 같은 dict를 함께 쓴다
 
     def runs_in_season(self, trip_id: str, md: str) -> bool:
         on, off = self.season.get(trip_id, (None, None))
@@ -311,6 +316,97 @@ class BusDB:
         nm = lambda sid: self.stations.get(sid, {}).get("name", sid)  # noqa: E731
         seg = [r for r in rows if r[0] == trip_id]
         return nm(after[0][2]), nm(rows[-1][2]), nm(seg[-1][2])
+
+    # ---------- v2.1.3: 지도에서 정류장 (tasks/prd-map-stops-v2.1.3.md) ----------
+    def _stop_maps(self) -> dict:
+        """정류장 카드에 쓰는 미리 계산한 값 (처음 한 번, DB 사본들이 함께 씀).
+        toward: 정류장 → 방면(다음 정류장 이름, 4-3절 FR-16), last: 회차 → 마지막 (구간, 순번)."""
+        m = self._stop_cache
+        if "toward" in m:
+            return m
+        with _STOP_LOCK:
+            if "toward" in m:
+                return m
+            nxt: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+            prev = None
+            for rid, _ord, sid in self.con.execute("SELECT route_id, ord, station_id FROM route_stops ORDER BY route_id, ord"):
+                if prev and prev[0] == rid and prev[1] != sid and sid in self.stations:
+                    nxt[prev[1]][self.stations[sid]["name"]] += 1
+                prev = (rid, sid)
+            toward = {sid: min(c.items(), key=lambda kv: (-kv[1], kv[0]))[0] for sid, c in nxt.items()}
+            last: dict[str, tuple[str, int]] = {}
+            for tid, mx in self.con.execute("SELECT trip_id, MAX(ord) FROM stop_times GROUP BY trip_id"):
+                base = tid.split("#")[0]
+                if base not in last or (tid, mx) > last[base]:
+                    last[base] = (tid, mx)
+            m.update(last=last, toward=toward)
+        return m
+
+    def stop_list(self) -> dict:
+        """지도 버튼용: 노선이 지나는 사용 중 정류장 [번호, 이름, 위도, 경도]. v는 DB를 만든 시각 (브라우저 캐시 구분)."""
+        built = self.con.execute("SELECT value FROM meta WHERE key='built_at'").fetchone()
+        return {"v": built[0] if built else "", "stops": [
+            [sid, st["name"], round(st["lat"], 6), round(st["lon"], 6)]
+            for sid, st in sorted(self.stations.items()) if self.station_routes.get(sid)]}
+
+    def stop_card(self, station_id: str, after: str | None = None, date: str | None = None, per_route: int = 2) -> dict | None:
+        """정류장 하나(그 번호만, 길 건너 같은 이름 정류장은 섞지 않음)의 방면·노선·노선별 다음 출발. 없는 번호면 None.
+
+        노선은 다섯 무리로 나뉘고 겹치지 않는다:
+          routes        다음 출발이 있는 노선 (노선마다 per_route개까지)
+          done          오늘 이 정류장에서 출발하지만 기준 시각 뒤로 더 없음
+          ends_here     오늘 이 정류장에 도착만 함 (이곳이 회차의 종점)
+          not_today     이 정류장 시각이 시간표에 있지만 오늘(요일·계절) 운행하는 회차가 없음
+          no_timetable  지나가지만 이 정류장 시각이 시간표에 없음
+        """
+        st = self.stations.get(station_id)
+        if not st or not self.station_routes.get(station_id):
+            return None
+        maps = self._stop_maps()
+        di = self.day_info(date)
+        t = parse_hhmm(after)
+        if t is None:
+            t = self.now.hour * 60 + self.now.minute if di["date"] == self.now.date().isoformat() else 0
+        valid = self._day(di)["valid"]
+        seen, today, departs = set(), set(), set()
+        picked: dict[str, list] = {}
+        rows = self.con.execute("SELECT trip_id, route_id, ord, minute, est FROM stop_times WHERE station_id = ? ORDER BY minute",
+                                (station_id,)).fetchall()
+        for trip_id, rid, ord_, minute, est in rows:
+            num = self.route_meta.get(rid, {}).get("num") or rid
+            seen.add(num)
+            base = trip_id.split("#")[0]
+            v = valid.get(base)
+            if not v:
+                continue
+            today.add(num)
+            if (trip_id, ord_) >= maps["last"].get(base, ("", -1)):  # 종점 도착만 하는 회차는 출발로 치지 않음
+                continue
+            departs.add(num)
+            if minute < t or len(picked.get(num, [])) >= per_route:
+                continue
+            picked.setdefault(num, []).append((trip_id, ord_, minute, est, v["notes"]))
+        out = []
+        for num, xs in picked.items():
+            trip_id, ord_, *_ = xs[0]
+            _nxt, last, turn = self._trip_after(trip_id, ord_)
+            dest = turn if turn and turn != st["name"] else last  # 왕복 회차는 이 구간의 끝(돌아 나오는 곳)으로
+            row = {"route": num, "dest": dest, "next": [{"time": hhmm(m), "est": bool(e)} for _t, _o, m, e, _n in xs]}
+            notes = sorted({n for *_x, n in xs if n})
+            if notes:
+                row["notes"] = notes
+            out.append((xs[0][2], _route_key(num), row))
+        out.sort(key=lambda x: (x[0], x[1]))
+        everyone = set(self.station_routes[station_id]) | seen
+        by_num = lambda s: sorted(s, key=_route_key)  # noqa: E731
+        return {"station_id": station_id, "name": st["name"], "lat": st["lat"], "lon": st["lon"],
+                "toward": maps["toward"].get(station_id), "day": di, "after": hhmm(t),
+                "routes": [x[2] for x in out],
+                "done": by_num(departs - set(picked)),
+                "ends_here": by_num(today - departs),
+                "not_today": by_num(seen - today),
+                "no_timetable": by_num(everyone - seen),
+                "realtime": False}
 
     def route_info(self, route: str, date: str | None = None) -> dict:
         di = self.day_info(date)
