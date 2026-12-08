@@ -1,5 +1,5 @@
 {
-  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서 더함.",
+  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서, when_now~ans_lang_note는 v2.2.2 시각 정하기·도착 기준·언어 다시 그리기(tasks/prd-questions-time-lang-v2.2.2.md 4-14)에서 더함.",
   "ko": {
     "lang_name": "한국어",
     "title": "제주 버스 길찾기",
@@ -133,7 +133,22 @@
     "osm_credit": "© OpenStreetMap 기여자",
     "err_out_of_area": "제주 밖의 위치입니다",
     "err_no_address": "주소 검색을 쓸 수 없습니다",
-    "tap_too_fast": "너무 자주 눌렀습니다. 잠시 뒤에 다시 해 주세요."
+    "tap_too_fast": "너무 자주 눌렀습니다. 잠시 뒤에 다시 해 주세요.",
+    "when_now": "지금 출발", "when_depart": "출발 시각", "when_arrive": "도착 시각", "when_done": "완료", "when_to_now": "지금으로",
+    "when_label": "출발·도착 시각 정하기", "when_date": "날짜", "when_time": "시각",
+    "when_chip_now": "지금 출발", "when_chip_depart": "{day} {time} 출발", "when_chip_arrive": "{day} {time} 도착",
+    "day_today": "오늘", "day_tomorrow": "내일({wd})", "day_md": "{m}/{d}({wd})",
+    "when_past": "지난 시각입니다",
+    "when_reset": "정한 시각이 지나서 '지금 출발'로 바꿨습니다",
+    "err_past_time": "이미 지난 시각입니다. 시각을 다시 정해 주세요.",
+    "route_sum_arrive": "{by}까지 도착하려면 늦어도 {leave}에 출발 ({n}개)",
+    "route_none_arrive": "{by}까지 닿는 경로가 없습니다.", "route_late": "가장 이른 도착은 {arrive}({n}분 늦음)입니다",
+    "route_none_depart": "{time} 이후 탈 수 있는 버스 경로를 찾지 못했습니다",
+    "route_walk_leave": "{by}까지 가려면 {leave}에 출발", "card_slack": "여유 {n}분", "card_late": "{n}분 늦음",
+    "route_last_today": "{day}은 더 없습니다 (마지막 {time} 출발).", "route_next_day": "{day} 첫 경로:",
+    "route_none_all": "그날과 다음 날 모두 탈 수 있는 버스 경로가 없습니다 (환승 2번까지 찾음)",
+    "meta_route_when": "{when} 기준 · {sec}초",
+    "ans_lang_note": "답 글은 질문한 언어 그대로입니다. 경로 카드는 화면 언어를 따릅니다"
   },
   "en": {
     "lang_name": "English",
@@ -268,7 +283,22 @@
     "osm_credit": "© OpenStreetMap contributors",
     "err_out_of_area": "That location is outside Jeju",
     "err_no_address": "Address lookup is unavailable",
-    "tap_too_fast": "Too many requests. Please try again in a moment."
+    "tap_too_fast": "Too many requests. Please try again in a moment.",
+    "when_now": "Leave now", "when_depart": "Depart at", "when_arrive": "Arrive by", "when_done": "Done", "when_to_now": "Reset to now",
+    "when_label": "Set departure or arrival time", "when_date": "Date", "when_time": "Time",
+    "when_chip_now": "Leave now", "when_chip_depart": "Leave {day} {time}", "when_chip_arrive": "Arrive by {day} {time}",
+    "day_today": "today", "day_tomorrow": "tomorrow ({wd})", "day_md": "{wd} {m}/{d}",
+    "when_past": "That time has passed",
+    "when_reset": "The time you set has passed, so it was changed to 'Leave now'",
+    "err_past_time": "That time has already passed. Please set the time again.",
+    "route_sum_arrive": "To arrive by {by}, leave by {leave} at the latest ({n} routes)",
+    "route_none_arrive": "No route arrives by {by}.", "route_late": "The earliest arrival is {arrive} ({n} min late)",
+    "route_none_depart": "No bus route found after {time}",
+    "route_walk_leave": "leave at {leave} to arrive by {by}", "card_slack": "{n} min to spare", "card_late": "{n} min late",
+    "route_last_today": "No more routes {day} (last one leaves {time}).", "route_next_day": "First routes {day}:",
+    "route_none_all": "No bus route that day or the next (searched up to 2 transfers)",
+    "meta_route_when": "{when} · {sec}s",
+    "ans_lang_note": "The answer text stays in the language you asked in. Route cards follow the screen language."
   },
   "zh": {
     "lang_name": "中文",
@@ -403,7 +433,22 @@
     "osm_credit": "© OpenStreetMap 贡献者",
     "err_out_of_area": "该位置不在济州",
     "err_no_address": "无法使用地址查询",
-    "tap_too_fast": "操作太频繁。请稍后再试。"
+    "tap_too_fast": "操作太频繁。请稍后再试。",
+    "when_now": "现在出发", "when_depart": "出发时间", "when_arrive": "到达时间", "when_done": "完成", "when_to_now": "改为现在",
+    "when_label": "设置出发或到达时间", "when_date": "日期", "when_time": "时间",
+    "when_chip_now": "现在出发", "when_chip_depart": "{day} {time} 出发", "when_chip_arrive": "{day} {time} 前到达",
+    "day_today": "今天", "day_tomorrow": "明天({wd})", "day_md": "{m}月{d}日({wd})",
+    "when_past": "该时间已过",
+    "when_reset": "设置的时间已过，已改为“现在出发”",
+    "err_past_time": "该时间已经过去。请重新设置时间。",
+    "route_sum_arrive": "要在{by}前到达，最晚{leave}出发（{n}条）",
+    "route_none_arrive": "没有能在{by}前到达的路线。", "route_late": "最早到达时间为{arrive}（晚{n}分钟）",
+    "route_none_depart": "未找到{time}以后可乘坐的公交路线",
+    "route_walk_leave": "要在{by}前到达，请于{leave}出发", "card_slack": "富余{n}分钟", "card_late": "晚{n}分钟",
+    "route_last_today": "{day}已没有路线（最后一班{time}出发）。", "route_next_day": "{day}的首批路线：",
+    "route_none_all": "当天和次日都没有可乘坐的公交路线（最多换乘2次）",
+    "meta_route_when": "按{when} · {sec}秒",
+    "ans_lang_note": "回答正文保持提问时的语言，路线卡片跟随界面语言。"
   },
   "ja": {
     "lang_name": "日本語",
@@ -538,6 +583,21 @@
     "osm_credit": "© OpenStreetMap 寄稿者",
     "err_out_of_area": "済州の外の場所です",
     "err_no_address": "住所検索を利用できません",
-    "tap_too_fast": "操作が速すぎます。少し待ってからもう一度お試しください。"
+    "tap_too_fast": "操作が速すぎます。少し待ってからもう一度お試しください。",
+    "when_now": "今すぐ出発", "when_depart": "出発時刻", "when_arrive": "到着時刻", "when_done": "完了", "when_to_now": "今に戻す",
+    "when_label": "出発・到着時刻を設定", "when_date": "日付", "when_time": "時刻",
+    "when_chip_now": "今すぐ出発", "when_chip_depart": "{day} {time} 出発", "when_chip_arrive": "{day} {time}までに到着",
+    "day_today": "今日", "day_tomorrow": "明日({wd})", "day_md": "{m}/{d}({wd})",
+    "when_past": "過ぎた時刻です",
+    "when_reset": "設定した時刻が過ぎたため「今すぐ出発」に変更しました",
+    "err_past_time": "その時刻はすでに過ぎています。時刻を設定し直してください。",
+    "route_sum_arrive": "{by}までに着くには遅くとも{leave}に出発（{n}件）",
+    "route_none_arrive": "{by}までに着く経路はありません。", "route_late": "最も早い到着は{arrive}（{n}分遅れ）です",
+    "route_none_depart": "{time}以降に乗れるバス経路が見つかりませんでした",
+    "route_walk_leave": "{by}までに着くには{leave}に出発", "card_slack": "余裕{n}分", "card_late": "{n}分遅れ",
+    "route_last_today": "{day}はもうありません（最終{time}出発）。", "route_next_day": "{day}の最初の経路：",
+    "route_none_all": "その日も翌日も乗れるバス経路がありません（乗り換え2回まで検索）",
+    "meta_route_when": "{when}基準 · {sec}秒",
+    "ans_lang_note": "回答文は質問した言語のままです。経路カードは画面の言語に合わせます。"
   }
 }

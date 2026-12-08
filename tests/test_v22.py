@@ -99,7 +99,7 @@ def no_coords(r):
 
 # ---------- 걷기 도로망 ----------
 def test_version():
-    assert A.VERSION == "v2.2"
+    assert A.VERSION.startswith("v2.2")  # v2.2.2부터는 tests/test_v222.py가 정확한 값을 본다
 
 
 def test_walk_db(net):
@@ -186,7 +186,7 @@ def test_address_api(api):
     (e1, e2) = events(api)
     assert e1["event"] == "address" and e1["data"] == {"region": "제주시 이도이동", "found": True, "error": None}
     assert e1["person"] == hashlib.sha256((S.SURVEY_SALT + "abc").encode()).hexdigest()[:10] and e2["person"] == "-"
-    assert e1["version"] == "v2.2"
+    assert e1["version"] == A.VERSION
     assert all(no_coords(x) and "광양9길" not in json.dumps(x, ensure_ascii=False) for x in events(api))
     assert api.calls["ask"] == 0 and not S.HITS and not S.TOTAL, "Gemini·질문 수와 무관"
 

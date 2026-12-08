@@ -1,4 +1,4 @@
-"""카카오 로컬 API: 키워드로 장소 검색 (DESIGN_v2.md 3-3), 좌표 → 주소 (v2.2 reverse).
+"""카카오 로컬 API: 키워드로 장소 검색 (DESIGN_v2.md 3-3), 좌표 → 주소 (v2.2 reverse), 주소 → 위치 (v2.2.2 address).
 
 GET https://dapi.kakao.com/v2/local/search/keyword.json  (헤더 Authorization: KakaoAK {REST API 키})
 - 제주 본섬 범위(rect)로 제한, 결과는 질문 처리에만 쓰고 저장하지 않는다.
@@ -54,6 +54,28 @@ def search(query: str, size: int = 5, near: tuple[float, float] | None = None, b
             "distance_m": int(d["distance"]) if d.get("distance") else None,
             "source": "kakao",
         })
+    return out
+
+
+ADDRESS_URL = "https://dapi.kakao.com/v2/local/search/address.json"
+
+
+def address(query: str, size: int = 3) -> list[dict]:
+    """주소 글 → 위치 (카카오 주소 검색, v2.2.2 tasks/prd-questions-time-lang-v2.2.2.md 4-2절).
+    [{name: 도로명(없으면 지번) 주소, address, building, lat, lon, source}] — 제주 밖 결과는 뺀다."""
+    r = requests.get(ADDRESS_URL, params={"query": query, "size": max(1, min(size, 30))},
+                     headers={"Authorization": f"KakaoAK {_key()}"}, timeout=10)
+    if r.status_code == 429:
+        raise RuntimeError("카카오 API 쿼터 초과(429)")
+    r.raise_for_status()
+    out = []
+    for d in r.json().get("documents", []):
+        ra = d.get("road_address") or {}
+        addr = ra.get("address_name") or d.get("address_name", "")
+        if not addr.startswith("제주"):
+            continue
+        out.append({"name": _short(addr) or addr, "address": addr, "building": (ra.get("building_name") or "").strip() or None,
+                    "category": "주소", "lat": float(d["y"]), "lon": float(d["x"]), "distance_m": None, "source": "kakao_address"})
     return out
 
 

@@ -175,11 +175,32 @@
   .sugitem small { display: block; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sugmsg { padding: 8px 12px; color: var(--muted); font-size: 12.5px; }
   .epchip { display: none; }
+  /* 출발·도착 시각 칩과 칸 (v2.2.2, tasks/prd-questions-time-lang-v2.2.2.md 4-11, 6-1): 칩 아래에 펼침 (겹쳐 뜨는 창 아님) */
+  .whenrow { grid-column: 1 / -1; display: flex; min-width: 0; }
+  .whenchip { max-width: 100%; border-radius: 8px; background: #f1f3f7; padding: 4px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .whenchip.set { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .whenchip .car { color: var(--muted); }
+  .whenbox { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: #fff;
+             border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(23,32,51,.18); }
+  .whenbox[hidden] { display: none; }
+  .whenmodes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .whenmodes button { flex: 1 1 auto; border-radius: 999px; }
+  .whenpick { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; font-size: 13px; color: var(--muted); }
+  .whenpick label { display: flex; align-items: center; gap: 6px; }
+  .whenpick select, .whenpick input { font: inherit; font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; }
+  .whenpick :disabled { opacity: .45; }
+  .whenpast { font-size: 12.5px; color: #c62828; }
+  .whenpast[hidden] { display: none; }
+  .whenacts { display: flex; justify-content: flex-end; gap: 6px; }
   /* 길찾기 결과 (질문 없이, Gemini 없음) */
   .msg.route { border-left: 3px solid var(--accent); }
   .rt-head { font-weight: 600; font-size: 13.5px; }
   .rt-sum { margin-top: 2px; }
   .rt-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .rt-note { margin-bottom: 4px; font-size: 12.5px; color: var(--warn); }
+  .opts-head { font-size: 12.5px; font-weight: 600; color: #3b4560; }
+  .ansnote { margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .msg.note { padding: 2px 4px; background: none; font-size: 12.5px; color: var(--warn); }
   /* 지도 꾹 누르기 (v2.2): 글자 고르기·기기 메뉴가 뜨지 않게. 누른 곳 핀 */
   #map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .lppin { width: 28px; height: 36px; pointer-events: none; }
@@ -242,6 +263,7 @@
     .epswap { width: 44px; }
     .epsug { left: 12px; right: 12px; max-height: 50vh; }
     .sugitem { min-height: 44px; }
+    .whenpick select, .whenpick input { font-size: 16px; min-height: 44px; }
     .app[data-sheet="peek"] .epchip:not([hidden]) { display: block; height: 32px; margin: 4px 12px 0; padding: 0 10px; min-height: 32px;
       border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: var(--ink); text-align: left;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -295,6 +317,20 @@
       <span class="eptag to" data-i18n="ep_to">도착</span>
       <div class="epfield"><input id="epTo" class="epin" autocomplete="off" enterkeyhint="search" maxlength="50" data-i18n-ph="ep_to_ph" placeholder="도착지 검색 (장소·정류장)"><button class="epx" type="button" data-i18n-aria="ep_clear" data-i18n-title="ep_clear" hidden>✕</button></div>
       <button id="epGo" class="epgo" type="button" disabled>길찾기</button>
+      <div class="whenrow"><button id="whenChip" class="whenchip" type="button" aria-expanded="false" aria-controls="whenBox"><span id="whenTxt">🕒 지금 출발</span><span class="car" aria-hidden="true"> ▾</span></button></div>
+      <div class="whenbox" id="whenBox" role="group" data-i18n-aria="when_label" aria-label="출발·도착 시각 정하기" hidden>
+        <div class="whenmodes" role="radiogroup" data-i18n-aria="when_label" aria-label="출발·도착 시각 정하기">
+          <button type="button" role="radio" aria-checked="true" data-mode="now" data-i18n="when_now">지금 출발</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="depart" data-i18n="when_depart">출발 시각</button>
+          <button type="button" role="radio" aria-checked="false" data-mode="arrive" data-i18n="when_arrive">도착 시각</button>
+        </div>
+        <div class="whenpick">
+          <label><span data-i18n="when_date">날짜</span><select id="whenDate"></select></label>
+          <label><span data-i18n="when_time">시각</span><input id="whenTime" type="time" step="300"></label>
+        </div>
+        <div class="whenpast" id="whenPast" role="alert" data-i18n="when_past" hidden>지난 시각입니다</div>
+        <div class="whenacts"><button type="button" id="whenNow" data-i18n="when_to_now">지금으로</button><button type="button" id="whenDone" class="epgo" data-i18n="when_done">완료</button></div>
+      </div>
       <div class="ephint" id="epHint"></div>
       <div class="epsug" id="epSug" role="listbox" hidden></div>
     </div>
@@ -525,7 +561,7 @@ function initMap() {
   kakao.maps.event.addListener(map, "zoom_changed", () => { if (map.getLevel() > STOP_LEVEL) closeStop(); });
   $("mapErr").style.display = "none";
   drawEps();
-  if (lastItems) draw(lastItems.items, lastItems.idx, lastItems.lang);
+  if (lastItems) draw(lastItems.items, lastItems.idx, LANG);
 }
 const LL = (p) => new kakao.maps.LatLng(p[0], p[1]);
 function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
@@ -555,21 +591,32 @@ function fit(points) {
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
   map.setBounds(b, 60, isMobile() ? 64 : 40, 40, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
 }
-function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 언어로
+/* 카드로 보일 경로 (v2.2.2): 찾은 경로 → 늦게 닿는 경로 하나(도착 기준) → 다음 날 첫 경로(경로 없음). 지도와 카드가 같은 것을 쓴다 */
+function tripView(items) {
+  const rs = (items || []).filter((x) => x.tool === "plan_trip" && x.result && x.result._geo).map((x) => x.result);
+  for (const r of rs) if ((r.options || []).length) return { r, opts: r.options, kind: "main" };
+  for (const r of rs) if (r.late_option) return { r, opts: [r.late_option], kind: "late" };
+  for (const r of rs) {
+    const nd = r.no_route && r.no_route.next_day;
+    if (nd && (nd.options || []).length) return { r, opts: nd.options, kind: "next", day: nd.day };
+  }
+  return null;
+}
+function draw(items, idx = 0, L = LANG, keepView = false) {  // 이름표는 화면 언어로. keepView: 언어만 바꿀 때 지도 위치·확대를 그대로 (v2.2.2 FR-64)
   lastItems = { items, idx, lang: L };
   if (!map) return;
   clearMap();
   const pts = [];
-  const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length && x.result._geo);
-  const walkOnly = !trip && items.find((x) => x.tool === "plan_trip" && x.result && x.result._geo && x.result._geo.walk_path);
+  const v = tripView(items);
+  const walkOnly = !v && items.find((x) => x.tool === "plan_trip" && x.result && x.result._geo && x.result._geo.walk_path);
   if (walkOnly) {  // 가까워서 걷기만: 출발·도착과 걷는 길 (v2.2)
     const g = walkOnly.result._geo, O = g.origin, D = g.destination;
     pin(O, esc(t("start_tag", null, L)) + " · " + esc(O[2]), "start");
     pin(D, esc(t("end_tag", null, L)) + " · " + esc(D[2]), "end");
     line(g.walk_path, WALK, true);
     pts.push(O, D); drawnOD = [O, D];
-  } else if (trip) {
-    const r = trip.result, O = r._geo.origin, D = r._geo.destination, opt = r.options[Math.min(idx, r.options.length - 1)];
+  } else if (v) {
+    const r = v.r, O = r._geo.origin, D = r._geo.destination, opt = v.opts[Math.min(idx, v.opts.length - 1)];
     const buses = (opt._geo || []).filter((l) => l.kind === "bus");
     // 출발지 바로 옆에서 타거나 목적지 바로 옆에서 내리면 표시를 하나로 합친다 (글씨 겹침 방지)
     const joinStart = buses.length && near(O, buses[0].board), joinEnd = buses.length && near(D, buses[buses.length - 1].alight);
@@ -613,7 +660,7 @@ function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 �
     }
   }
   if (ep.from) pts.push([ep.from.lat, ep.from.lon]);
-  fit(pts);
+  if (!keepView) fit(pts);
   drawEps();
 }
 
@@ -622,7 +669,7 @@ function draw(items, idx = 0, L = LANG) {  // 이름표는 그 답(질문)의 �
 const ep = { from: null, to: null }, SIDES = ["from", "to"];
 let epOv = { from: null, to: null }, drawnOD = null, routeBusy = false, lastRouteKey = null;
 const epIn = (side) => $(side === "from" ? "epFrom" : "epTo");
-function epPlain(e) { return !e ? "" : e.how === "gps" ? t("ep_gps") : (e.label || t("addr_picked")); }
+function epPlain(e, L) { return !e ? "" : e.how === "gps" ? t("ep_gps", null, L) : (e.label || t("addr_picked", null, L)); }
 function epName(e) { return !e ? "" : (e.how === "stop" ? "🚏 " : "") + epPlain(e); }
 function renderEp() {
   for (const side of SIDES) {
@@ -638,8 +685,9 @@ function renderEp() {
   h.hidden = !h.textContent;
   const chip = $("epChip");
   chip.hidden = !(ep.from || ep.to);
-  chip.textContent = ep.from && ep.to ? t("ep_summary", { from: epPlain(ep.from), to: epPlain(ep.to) })
+  chip.textContent = ep.from && ep.to ? t("ep_summary", { from: epPlain(ep.from), to: epPlain(ep.to) }) + (when.mode === "now" ? "" : " · " + whenText(when))
     : ep.from ? `${t("ep_from")}: ${epPlain(ep.from)}` : ep.to ? `${t("ep_to")}: ${epPlain(ep.to)}` : "";
+  renderWhen();
 }
 function drawEps() {  // 칸에 정한 출발(초록)·도착(빨강) 핀. 그린 경로의 출발·도착 표시와 겹치면 숨긴다
   for (const side of SIDES) if (epOv[side]) { epOv[side].setMap(null); epOv[side] = null; }
@@ -654,7 +702,10 @@ function drawEps() {  // 칸에 정한 출발(초록)·도착(빨강) 핀. 그�
     epOv[side].setMap(map);
   }
 }
-function epKey() { return JSON.stringify(SIDES.map((x) => ep[x] && [ep[x].lat.toFixed(6), ep[x].lon.toFixed(6), (ep[x].stations || []).join(",")])); }
+function epKey() {  // 같은 끝점이라도 정한 시각이 바뀌면 다시 찾는다 (v2.2.2 FR-53)
+  return JSON.stringify([...SIDES.map((x) => ep[x] && [ep[x].lat.toFixed(6), ep[x].lon.toFixed(6), (ep[x].stations || []).join(",")]),
+                         when.mode === "now" ? "now" : [when.mode, when.date, when.time]]);
+}
 function setEp(side, e, move = true) {
   ep[side] = e;
   if (pickMode) setPick(false);
@@ -752,6 +803,98 @@ $("btnGps").onclick = $("fabGps").onclick = () => {
     (e) => { gpsBusy(false); alert(t("geo_fail", { msg: e.message })); },
     { enableHighAccuracy: true, timeout: 10000 });
 };
+
+/* ---------- 출발·도착 시각 (v2.2.2 US-012, tasks/prd-questions-time-lang-v2.2.2.md 4-11) ----------
+   when = {mode: now|depart|arrive, date: YYYY-MM-DD, time: HH:MM}, 서울 날짜·시각. 저장하지 않는다 (새로 열면 지금 출발).
+   길찾기와 질문 둘 다 보낸다. 서버도 같은 검사를 한다 (webapi.when_of: 오늘 ~ 7일 뒤, 10분 넘게 지난 시각은 past_time) */
+const WHEN_DAYS = 7, WHEN_PAST_MIN = 10, LOCALE = { ko: "ko-KR", en: "en-US", zh: "zh-CN", ja: "ja-JP" };
+let when = { mode: "now" }, whenDraft = null;  // whenDraft: 칸을 연 동안 고치는 값 (닫거나 Esc면 버림)
+const pad2 = (v) => String(v).padStart(2, "0");
+const hhmm = (m) => `${pad2(Math.floor(m / 60))}:${pad2(m % 60)}`;
+const toMin = (s) => +s.slice(0, 2) * 60 + +s.slice(3, 5);
+function addDays(date, n) { const d = new Date(date + "T00:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+function seoulNow() {  // {date, min}. 로컬 개발용 '기준 시각'이 있으면 그 값 (서버도 그 값을 지금으로 씀, FR-44)
+  const v = !PUBLIC && $("nowInput").value;
+  if (v) return { date: v.slice(0, 10), min: toMin(v.slice(11, 16)) };
+  const p = {};
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+  return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
+}
+function whenDay(date, L = LANG) {  // 오늘 / 내일(수) / 12/11(금) (FR-50: 요일은 Intl, 모양은 사전 틀)
+  const n = Math.round((Date.parse(date) - Date.parse(seoulNow().date)) / 864e5), dt = new Date(date + "T00:00:00Z");
+  const wd = new Intl.DateTimeFormat(LOCALE[L] || "ko-KR", { weekday: "short", timeZone: "UTC" }).format(dt);
+  if (n === 0) return t("day_today", null, L);
+  if (n === 1) return t("day_tomorrow", { wd }, L);
+  return t("day_md", { m: dt.getUTCMonth() + 1, d: dt.getUTCDate(), wd }, L);
+}
+function whenText(w, L = LANG) {  // 칩·접힘 줄·결과 기준 줄에 쓰는 글: "내일(수) 09:00 도착"
+  if (!w || w.mode === "now") return t("when_chip_now", null, L);
+  return t(w.mode === "arrive" ? "when_chip_arrive" : "when_chip_depart", { day: whenDay(w.date, L), time: w.time }, L);
+}
+function whenPast(w) {  // 서버와 같은 기준: 10분 넘게 지난 시각
+  if (!w || w.mode === "now" || !w.time) return false;
+  const n = seoulNow();
+  return w.date < n.date || (w.date === n.date && toMin(w.time) < n.min - WHEN_PAST_MIN);
+}
+function whenForSend() {  // 보낼 when (지금이면 null). 정한 시각이 이미 지났으면 지금 출발로 되돌린다 (FR-54)
+  if (when.mode === "now") return { w: null, reset: false };
+  if (whenPast(when)) { when = { mode: "now" }; renderEp(); return { w: null, reset: true }; }
+  return { w: { ...when }, reset: false };
+}
+function renderWhen() {  // 칩 글, 그리고 칸이 열려 있으면 칸 상태 (시각 입력칸 값은 건드리지 않음: 치는 중일 수 있음)
+  $("whenTxt").textContent = "🕒 " + whenText(when);
+  $("whenChip").classList.toggle("set", when.mode !== "now");
+  $("whenChip").setAttribute("aria-expanded", String(!!whenDraft));
+  $("whenChip").title = t("when_label");
+  if (!whenDraft) return;
+  const w = whenDraft, sel = $("whenDate"), today = seoulNow().date;
+  sel.innerHTML = Array.from({ length: WHEN_DAYS + 1 }, (_, i) => addDays(today, i))
+    .map((d) => `<option value="${d}">${esc(whenDay(d))}</option>`).join("");
+  sel.value = w.date;
+  if (sel.value !== w.date) { w.date = today; sel.value = today; }  // 칸을 연 채로 날짜가 바뀐 경우
+  $("whenBox").querySelectorAll("[data-mode]").forEach((b) => {
+    const on = b.dataset.mode === w.mode;
+    b.classList.toggle("on", on); b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1;
+  });
+  const off = w.mode === "now", past = whenPast(w);
+  sel.disabled = $("whenTime").disabled = off;
+  $("whenPast").hidden = !past;
+  $("whenDone").disabled = past || (!off && !/^\d\d:\d\d$/.test(w.time || ""));
+}
+function openWhen() {  // 처음 출발/도착 시각을 고르면: 오늘, 지금을 5분 단위로 올린 시각
+  const n = seoulNow();
+  whenDraft = when.mode === "now" ? { mode: "now", date: n.date, time: hhmm(Math.min(Math.ceil(n.min / 5) * 5, 23 * 60 + 55)) } : { ...when };
+  $("whenTime").value = whenDraft.time;
+  $("whenBox").hidden = false;
+  renderWhen(); refreshSheet();
+}
+function closeWhen() { whenDraft = null; $("whenBox").hidden = true; renderWhen(); refreshSheet(); }
+function applyWhen(w) {  // [완료]·[지금으로]: 정하고 닫고, 출발·도착이 다 있으면 바로 다시 찾는다
+  when = w.mode === "now" ? { mode: "now" } : { mode: w.mode, date: w.date, time: w.time };
+  closeWhen(); renderEp();
+  if (ep.from && ep.to && epKey() !== lastRouteKey) findRoute();
+}
+$("whenChip").onclick = () => (whenDraft ? closeWhen() : openWhen());
+$("whenBox").querySelectorAll("[data-mode]").forEach((b) => { b.onclick = () => { whenDraft.mode = b.dataset.mode; renderWhen(); }; });
+$("whenBox").querySelector(".whenmodes").addEventListener("keydown", (e) => {  // 라디오 그룹: 화살표로 고르기
+  const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+  if (!step || !whenDraft) return;
+  e.preventDefault();
+  const bs = [...$("whenBox").querySelectorAll("[data-mode]")], i = bs.findIndex((b) => b.dataset.mode === whenDraft.mode);
+  const b = bs[(i + step + bs.length) % bs.length];
+  b.click(); b.focus();
+});
+$("whenDate").onchange = () => { whenDraft.date = $("whenDate").value; renderWhen(); };
+$("whenTime").addEventListener("input", () => { whenDraft.time = $("whenTime").value; renderWhen(); });
+$("whenDone").onclick = () => { if (whenDraft && !whenPast(whenDraft)) applyWhen(whenDraft); };
+$("whenNow").onclick = () => applyWhen({ mode: "now" });
+document.addEventListener("pointerdown", (e) => {  // 칸 밖을 누르면 바꾼 것을 버리고 닫는다 (FR-52)
+  if (whenDraft && !e.target.closest("#whenBox, #whenChip")) closeWhen();
+}, true);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && whenDraft && e.target.closest && e.target.closest("#whenBox, #whenChip")) { closeWhen(); $("whenChip").focus(); }
+});
 
 /* ---------- 지도 정류장 버튼과 카드 (v2.1.3, tasks/prd-map-stops-v2.1.3.md) ----------
    4단계(축척 100m) 이하로 확대하면 화면 안 정류장마다 버튼. 누르면 PC는 말풍선, 모바일은 지도 아래 카드.
@@ -1064,16 +1207,19 @@ function renderAddrCard() {
   h.querySelector(".sc-to").onclick = () => pick("to");
 }
 
-/* ---------- 길찾기 (v2.2 US-010·011): Gemini 없이 시간표로 바로 경로 카드 ---------- */
+/* ---------- 길찾기 (v2.2 US-010·011): Gemini 없이 시간표로 바로 경로 카드 ----------
+   v2.2.2: 정한 시각(when)을 보내고, 결과는 기록(MSGS)으로 남겨 언어를 바꾸면 그 기록으로 다시 그린다 */
 const epBody = (e) => ({ lat: e.lat, lon: e.lon, label: epPlain(e).slice(0, 60), how: e.how, stations: e.stations || [] });
 async function findRoute() {
   if (!ep.from || !ep.to || routeBusy) return;
+  const ws = whenForSend();
   lastRouteKey = epKey();
   routeBusy = true; renderEp();
-  const ctx = { from: epPlain(ep.from), to: epPlain(ep.to), L: LANG };
+  const rec = { kind: "route", ctx: { from: { ...ep.from }, to: { ...ep.to } }, busy: true, d: null, err: null, items: [], reset: ws.reset, sel: 0, open: 0 };
   const body = { origin: epBody(ep.from), destination: epBody(ep.to), lang: LANG };
+  if (ws.w) body.when = ws.w;
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
-  const el = addMsg("bot route", `<div class="rt-head">${esc(t("route_head", ctx, ctx.L))}</div><div class="typing">${esc(t("route_busy", null, ctx.L))}</div>`);
+  const el = addRec("bot route", rec);
   if (isMobile() && SHEET === "peek") setSheet("half");
   let d = null, err = null;
   try {
@@ -1082,28 +1228,52 @@ async function findRoute() {
     if (!r.ok || !d || !d.result) err = (d && d.code) || "net";
   } catch (e) { err = "net"; }
   routeBusy = false; renderEp();
-  renderRoute(el, d, err, ctx);
+  Object.assign(rec, { busy: false, d, err, items: err ? [] : [{ tool: "plan_trip", result: d.result }] });
+  if (!MSGS.has(el)) return;  // 그사이 대화를 지웠음
+  renderRoute(el, rec);  // 응답이 온 때의 화면 언어로 (FR: 요청 중에 언어를 바꾼 경우)
+  if (err) return;
+  const v = tripView(rec.items);
+  setPeekRoute(v ? v.opts[0] : null, LANG);
+  draw(rec.items, 0, LANG);
+  if (isMobile() && SHEET === "peek") setSheet("half");
+  refreshSheet();
+  $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);
 }
-function renderRoute(el, d, err, ctx) {
-  const L = ctx.L;
-  el.innerHTML = `<div class="rt-head">${esc(t("route_head", ctx, L))}</div>`;
-  if (err) {
-    const why = err === "too_fast" ? "tap_too_fast" : err === "out_of_area" ? "err_out_of_area" : "route_fail";
+/* 결과 요약 줄들 (v2.2.2 6-2, 6-3): 도착 기준이면 "늦어도 몇 시 출발", 경로가 없으면 이유·그날 마지막·다음 날 */
+function routeLines(r, w, L) {
+  const opts = r.options || [], out = [];
+  if (opts.length && r.mode === "arrive") out.push(t("route_sum_arrive", { by: r.arrive_by, leave: opts.map((o) => o.leave_at).sort().pop(), n: opts.length }, L));
+  else if (opts.length) out.push(t("route_sum", { leave: opts[0].leave_at, arrive: opts[0].arrive_at, n: opts.length }, L));
+  else if (r.walk_min) {
+    out.push(t("route_walk", { t: t(r.walk_basis === "straight" ? "walk_about" : "walk_min_t", { min: r.walk_min }, L), m: r.walk_m }, L)
+      + (r.mode === "arrive" && r.leave_at ? " · " + t("route_walk_leave", { by: r.arrive_by, leave: r.leave_at }, L) : ""));
+  } else if (r.mode === "arrive") {
+    out.push(t("route_none_arrive", { by: r.arrive_by }, L)
+      + (r.late_option ? " " + t("route_late", { arrive: r.late_option.arrive_at, n: r.late_option.late_min }, L) : ""));
+  } else out.push(w && w.mode !== "now" ? t("route_none_depart", { time: r.depart_at }, L) : t("route_none", null, L));
+  const nr = r.no_route;
+  if (nr && nr.last_today) out.push(t("route_last_today", { day: whenDay(r.day.date, L), time: nr.last_today }, L));
+  if (nr && nr.reason === "none") out.push(t("route_none_all", null, L));
+  return out;
+}
+function renderRoute(el, rec, L = LANG) {
+  const ctx = { from: epPlain(rec.ctx.from, L), to: epPlain(rec.ctx.to, L) };
+  el.innerHTML = (rec.reset ? `<div class="rt-note">${esc(t("when_reset", null, L))}</div>` : "")
+    + `<div class="rt-head">${esc(t("route_head", ctx, L))}</div>`;
+  if (rec.busy) { el.insertAdjacentHTML("beforeend", `<div class="typing">${esc(t("route_busy", null, L))}</div>`); return; }
+  if (rec.err) {
+    const err = rec.err, why = { too_fast: "tap_too_fast", out_of_area: "err_out_of_area", past_time: "err_past_time" }[err] || "route_fail";
     el.insertAdjacentHTML("beforeend", `<div class="rt-sum">${esc(t(why, null, L))}</div>`);
-    if (err !== "out_of_area") {
+    if (err !== "out_of_area" && err !== "past_time") {
       const b = document.createElement("button"); b.type = "button"; b.className = "sc-more"; b.textContent = t("stop_retry", null, L);
-      b.onclick = () => { el.remove(); lastRouteKey = null; findRoute(); };
+      b.onclick = () => { MSGS.delete(el); el.remove(); lastRouteKey = null; findRoute(); };
       el.appendChild(b);
     }
     return;
   }
-  const r = d.result, opts = r.options || [], items = [{ tool: "plan_trip", result: r }];
-  let sum;
-  if (opts.length) sum = t("route_sum", { leave: opts[0].leave_at, arrive: opts[0].arrive_at, n: opts.length }, L);
-  else if (r.walk_min) sum = t("route_walk", { t: t(r.walk_basis === "straight" ? "walk_about" : "walk_min_t", { min: r.walk_min }, L), m: r.walk_m }, L);
-  else sum = t("route_none", null, L) + (L === "ko" && r.note ? ` (${r.note})` : "");
-  el.insertAdjacentHTML("beforeend", `<div class="rt-sum">${esc(sum)}</div>`);
-  const first = optCards(items, el, L);
+  const d = rec.d, w = d.when || { mode: "now" };
+  el.insertAdjacentHTML("beforeend", routeLines(d.result, w, L).map((s) => `<div class="rt-sum">${esc(s)}</div>`).join(""));
+  optCards(rec, el, L);
   const acts = document.createElement("div"); acts.className = "rt-acts";
   const ask = document.createElement("button"); ask.type = "button"; ask.textContent = t("route_ask", null, L);
   ask.onclick = () => {  // 입력칸을 채우기만 (보내기 = Gemini는 사용자가 누를 때만)
@@ -1112,13 +1282,9 @@ function renderRoute(el, d, err, ctx) {
     if (!TOUCH.matches) $("q").focus();
   };
   acts.appendChild(ask); el.appendChild(acts);
-  const m = document.createElement("div"); m.className = "meta"; m.textContent = t("meta_route", { now: d.now, sec: d.sec }, L);
+  const m = document.createElement("div"); m.className = "meta";
+  m.textContent = w.mode === "now" ? t("meta_route", { now: d.now, sec: d.sec }, L) : t("meta_route_when", { when: whenText(w, L), sec: d.sec }, L);
   el.appendChild(m);
-  setPeekRoute(first, L);
-  draw(items, 0, L);
-  if (isMobile() && SHEET === "peek") setSheet("half");
-  refreshSheet();
-  $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);
 }
 
 /* ---------- 대화 ---------- */
@@ -1133,6 +1299,17 @@ function fmtAnswer(t) {
 function addMsg(cls, html) {
   const el = document.createElement("div"); el.className = "msg " + cls; el.innerHTML = html;
   $("msgs").appendChild(el); $("msgs").scrollTop = $("msgs").scrollHeight; return el;
+}
+/* 메시지 기록 (v2.2.2 FR-61, 62): 메시지 요소 → 그 메시지를 그린 자료. 언어를 바꾸면 이 기록으로 다시 그린다 (API를 다시 부르지 않음).
+   answer: Gemini 답 (답 글은 그대로, 카드·기준 줄·평가 칸만) · route: 길찾기 블록 · error: 코드가 있는 오류 · note: 사전 글 한 줄 */
+const MSGS = new Map();
+const RENDER = { answer: (el, rec, L) => renderAnswerExtras(el, rec, L), route: (el, rec, L) => renderRoute(el, rec, L),
+                 error: (el, rec, L) => renderError(el, rec, L), note: (el, rec, L) => { el.textContent = t(rec.key, null, L); } };
+function addRec(cls, rec, html = "") { const el = addMsg(cls, html); MSGS.set(el, rec); RENDER[rec.kind](el, rec, LANG); return el; }
+function renderError(el, rec, L = LANG) {
+  if (rec.conn !== undefined) { el.textContent = t("conn_fail", { msg: rec.conn }, L); return; }
+  // 코드가 있으면 그 언어 사전 글로, 모르는 코드면 서버의 한국어 문장 그대로
+  el.textContent = t("err_prefix", null, L) + (rec.code && (I18N[L] || I18N.ko)["err_" + rec.code] ? t("err_" + rec.code, { n: rec.n }, L) : (rec.text || ""));
 }
 /* 경로 카드: 한국어는 도구가 준 한국어 문장 그대로, 다른 언어는 구조화된 값(_legs, _card_won, _transfers)을 사전 틀에 채운다.
    번역하지 않으므로 시각·정류장·요금 숫자는 어느 언어에서나 같다 (DESIGN_v2.1.1.md 3-4, 3-5) */
@@ -1170,7 +1347,8 @@ function cardSummary(o, L) {
     .map((g, k) => `<span class="rt"><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(t("card_route", { route: g.route }, L))}</span>`);
   const f = o.fare || {}, won = f._card_won;
   const fare = won && "일반" in won ? money(won["일반"], L) : (f.card && f.card["일반"]) || "";
-  return { head, sum: routes.join(" → ") + (fare ? " · " + esc(fare) : "") };
+  const extra = o.slack_min != null ? t("card_slack", { n: o.slack_min }, L) : o.late_min != null ? t("card_late", { n: o.late_min }, L) : "";
+  return { head, sum: routes.join(" → ") + (fare ? " · " + esc(fare) : "") + (extra ? " · " + esc(extra) : "") };
 }
 function setPeekRoute(o, L) {  // 시트가 접혔을 때 지도에 그린 경로의 요약
   const el = $("peekRoute");
@@ -1180,24 +1358,27 @@ function setPeekRoute(o, L) {  // 시트가 접혔을 때 지도에 그린 경�
   el.hidden = false;
 }
 let cardSeq = 0;
-function optCards(items, holder, L = LANG) {
-  const trip = items.find((x) => x.tool === "plan_trip" && x.result && (x.result.options || []).length);
-  if (!trip) return null;
+function optCards(rec, holder, L = LANG) {  // rec.items의 경로 카드. 고른 카드(sel)·펼친 카드(open)는 기록에 남겨 다시 그릴 때 그대로 (FR-63)
+  const v = tripView(rec.items);
+  if (!v) return null;
   const wrap = document.createElement("div"); wrap.className = "opts";
-  trip.result.options.forEach((o, i) => {
-    const id = "opt" + (++cardSeq), s = cardSummary(o, L), open = i === 0;
-    const card = document.createElement("div"); card.className = "opt" + (open ? " sel open" : "");
+  if (v.kind === "next") wrap.insertAdjacentHTML("beforeend", `<div class="opts-head">${esc(t("route_next_day", { day: whenDay(v.day.date, L) }, L))}</div>`);
+  const sel = Math.min(rec.sel || 0, v.opts.length - 1);
+  v.opts.forEach((o, i) => {
+    const id = "opt" + (++cardSeq), s = cardSummary(o, L), open = rec.open === i;
+    const card = document.createElement("div"); card.className = "opt" + (i === sel ? " sel" : "") + (open ? " open" : "");
     card.innerHTML = `<button type="button" class="opt-head" aria-expanded="${open}" aria-controls="${id}"><div class="t">${s.head}</div><div class="sum">${s.sum}</div></button>
       <div class="opt-body" id="${id}"><ol>${stepsFor(o, L).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${fareLine(o.fare, L)}
       <button type="button" class="mapshow">${esc(t("map_show", null, L))}</button></div>`;
     const head = card.querySelector(".opt-head");
     head.onclick = () => {
       if (card.classList.contains("open")) {  // 펼친 카드를 다시 누르면 접기만 (선택은 그대로)
-        card.classList.remove("open"); head.setAttribute("aria-expanded", "false"); return;
+        card.classList.remove("open"); head.setAttribute("aria-expanded", "false"); rec.open = -1; return;
       }
       wrap.querySelectorAll(".opt").forEach((x) => { x.classList.remove("sel", "open"); x.querySelector(".opt-head").setAttribute("aria-expanded", "false"); });
       card.classList.add("sel", "open"); head.setAttribute("aria-expanded", "true");
-      draw(items, i, L); setPeekRoute(o, L);
+      rec.sel = rec.open = i;
+      draw(rec.items, i, LANG); setPeekRoute(o, LANG);
     };
     card.querySelector(".mapshow").onclick = () => {  // 모바일: 시트를 내리고 이 경로가 다 보이게
       if (!card.classList.contains("sel")) head.onclick();
@@ -1206,7 +1387,7 @@ function optCards(items, holder, L = LANG) {
     wrap.appendChild(card);
   });
   holder.appendChild(wrap);
-  return trip.result.options[0];
+  return v.opts[sel];
 }
 /* 공개용 모드: 저장 안내, 답 평가 */
 let geminiPaid = false, contact = "";  // 무료 등급은 Google이 입력을 제품 개선에 쓸 수 있음 → 확인되지 않으면 그렇게 알림
@@ -1225,19 +1406,45 @@ $("saveShort").onclick = () => {  // 한 줄 안내를 누르면 자세한 안�
   $("saveDetails").open = open;
   refreshSheet();
 };
-function rateBox(id, holder, L = LANG) {
+function rateBox(rec, holder) {  // 상태: ask(질문·버튼) / input(틀린 점 입력) / thanks / fail
   const w = document.createElement("div"); w.className = "rate";
-  w.innerHTML = `<span>${esc(t("rate_q", null, L))}</span><button type="button" data-r="good">${esc(t("rate_good", null, L))}</button><button type="button" data-r="bad">${esc(t("rate_bad", null, L))}</button>`;
-  const send = async (rating, comment) => {
-    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, rating, comment }) }).catch(() => null);
-    w.textContent = r && r.ok ? t("rate_thanks", null, L) : t("rate_fail", null, L);
-  };
-  w.querySelector('[data-r="good"]').onclick = () => send("good", "");
-  w.querySelector('[data-r="bad"]').onclick = () => {
-    w.innerHTML = `<input maxlength="300" placeholder="${esc(t("rate_input", null, L))}" aria-label="${esc(t("rate_input_label", null, L))}"><button type="button">${esc(t("send", null, L))}</button>`;
-    w.querySelector("button").onclick = () => send("bad", w.querySelector("input").value);
-  };
+  rec.rateEl = w; paintRate(rec);
   holder.appendChild(w);
+}
+function paintRate(rec, L = LANG) {
+  const w = rec.rateEl;
+  if (!w) return;
+  const send = async (rating, comment) => {
+    w.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    const r = await fetch("/api/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: rec.answerId, rating, comment }) }).catch(() => null);
+    rec.rate = r && r.ok ? "thanks" : "fail";
+    paintRate(rec);  // 그사이 언어를 바꿨으면 rec.rateEl은 새로 그린 칸
+  };
+  if (rec.rate === "thanks" || rec.rate === "fail") { w.textContent = t(rec.rate === "thanks" ? "rate_thanks" : "rate_fail", null, L); return; }
+  if (rec.rate === "input") {
+    w.innerHTML = `<input maxlength="300" placeholder="${esc(t("rate_input", null, L))}" aria-label="${esc(t("rate_input_label", null, L))}"><button type="button">${esc(t("send", null, L))}</button>`;
+    const inp = w.querySelector("input");
+    inp.value = rec.comment || "";  // 이미 쓴 글은 그대로
+    inp.oninput = () => { rec.comment = inp.value; };
+    w.querySelector("button").onclick = () => send("bad", inp.value);
+    return;
+  }
+  w.innerHTML = `<span>${esc(t("rate_q", null, L))}</span><button type="button" data-r="good">${esc(t("rate_good", null, L))}</button><button type="button" data-r="bad">${esc(t("rate_bad", null, L))}</button>`;
+  w.querySelector('[data-r="good"]').onclick = () => send("good", "");
+  w.querySelector('[data-r="bad"]').onclick = () => { rec.rate = "input"; paintRate(rec); };
+}
+/* 답 아래 (답 글 노드는 건드리지 않음): 답 글 언어 안내, 도구 칩, 경로 카드, 기준 줄, 평가 칸 (FR-62, 66) */
+function renderAnswerExtras(el, rec, L = LANG) {
+  const ax = el.querySelector(".ax");
+  ax.textContent = "";
+  if (rec.L0 !== L && rec.hasText) ax.insertAdjacentHTML("beforeend", `<div class="ansnote">${esc(t("ans_lang_note", null, L))}</div>`);
+  if (rec.tools.length) ax.insertAdjacentHTML("beforeend", `<div class="tools">${rec.tools.map((x) => `<span class="tool">${esc(x)}</span>`).join("")}</div>`);
+  optCards(rec, ax, L);
+  const m = document.createElement("div"); m.className = "meta";
+  const u = rec.usage || {};
+  m.textContent = t("meta", { now: rec.now, sec: rec.sec }, L) + (PUBLIC || u.cost_usd == null ? "" : ` · LLM ${u.llm_calls}회 · 약 $${u.cost_usd.toFixed(4)}`);
+  ax.appendChild(m);
+  if (rec.answerId) rateBox(rec, ax);
 }
 let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최근 대화를 함께 보냄
 async function ask(text) {
@@ -1245,48 +1452,43 @@ async function ask(text) {
   if (PUBLIC && !$("consentBox").classList.contains("short")) { $("consentBox").classList.add("short"); $("saveDetails").open = false; }
   if (isMobile()) { if (TOUCH.matches) $("q").blur(); setSheet("half"); }  // 화면 키보드를 닫고 답 볼 자리를 만든다
   addMsg("me", esc(text));
+  const ws = whenForSend();  // 화면에서 정한 시각도 함께 (v2.2.2 US-013). 이미 지났으면 지금으로 되돌리고 한 줄 안내
+  if (ws.reset) addRec("bot note", { kind: "note", key: "when_reset" });
   const wait = addMsg("bot typing", esc(t("typing")));
+  wait.dataset.i18n = "typing";  // 기다리는 동안 언어를 바꿔도 글이 따라 바뀜
   $("send").disabled = true;
   const body = { session, message: text, lang_hint: LANG };
   if (ep.from) { body.lat = ep.from.lat; body.lon = ep.from.lon; }  // 출발 칸 = 질문의 '여기·내 위치' (v2.2 US-012)
+  if (ws.w) body.when = ws.w;
   if (PUBLIC) body.history = turns.slice(-4);
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
   try {
     const r = await fetch("/api/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json();
     wait.remove();
-    if (d.error) {  // 코드가 있으면 지금 화면 언어로, 모르는 코드면 서버의 한국어 문장 그대로
-      addMsg("bot", esc(t("err_prefix")) + esc(d.code && I18N[LANG]["err_" + d.code] ? t("err_" + d.code, { n: d.n }) : d.error)); return;
-    }
-    // 답의 언어 = 질문 언어 (서버가 판정). 화면 글도 마지막 질문의 언어로 바꾼다
+    if (d.error) { addRec("bot", { kind: "error", code: d.code, n: d.n, text: d.error }); return; }
+    // 답의 언어 = 질문 언어 (서버가 판정). 화면 글도 마지막 질문의 언어로 바꾼다 → 앞의 카드도 모두 그 언어로 다시 그려짐 (FR-67)
     const L = LANGS.includes(d.lang) ? d.lang : LANG;
     if (L !== LANG) setLang(L);
-    const el = addMsg("bot", fmtAnswer(d.answer || t("no_answer", null, L)));
+    const rec = { kind: "answer", L0: L, hasText: !!d.answer, items: d.map || [], sel: 0, open: 0, now: d.now, sec: d.sec, usage: d.usage,
+                  tools: (d.tools || []).map((x) => x.tool), answerId: PUBLIC && d.answer_id ? d.answer_id : null,
+                  rate: PUBLIC && d.answer_id ? "ask" : null, comment: "" };
+    const el = addRec("bot", rec, `<div class="ans" lang="${L}">${fmtAnswer(d.answer || t("no_answer", null, L))}</div><div class="ax"></div>`);
     if (PUBLIC && d.answer) turns.push({ q: text.slice(0, 500), a: d.answer.slice(0, 4000) });
-    if (d.tools && d.tools.length) {
-      const t = document.createElement("div"); t.className = "tools";
-      t.innerHTML = d.tools.map((x) => `<span class="tool">${esc(x.tool)}</span>`).join("");
-      el.appendChild(t);
-    }
-    const first = optCards(d.map || [], el, L);
-    if ((d.map || []).length) setPeekRoute(first, L);  // 지도를 새로 그리는 답이면 접힘 줄도 그 답으로 (경로가 없으면 숨김)
-    const m = document.createElement("div"); m.className = "meta";
-    m.textContent = t("meta", { now: d.now, sec: d.sec }, L) + (PUBLIC ? "" : ` · LLM ${d.usage.llm_calls}회 · 약 $${d.usage.cost_usd.toFixed(4)}`);
-    el.appendChild(m);
-    if (PUBLIC && d.answer_id) rateBox(d.answer_id, el, L);
+    if (rec.items.length) { const v = tripView(rec.items); setPeekRoute(v ? v.opts[0] : null, LANG); }  // 지도를 새로 그리는 답이면 접힘 줄도 그 답으로
     if (isMobile() && SHEET === "peek") setSheet("half");
     refreshSheet();
-    if ((d.map || []).length) draw(d.map, 0, L);
+    if (rec.items.length) draw(rec.items, 0, LANG);
     $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);  // 답의 첫 줄부터 보이게 (맨 아래 평가 칸이 아니라)
   } catch (e) {
-    wait.remove(); addMsg("bot", esc(t("conn_fail", { msg: e.message })));
+    wait.remove(); addRec("bot", { kind: "error", conn: e.message });
   } finally { $("send").disabled = false; if (!TOUCH.matches) $("q").focus(); }
 }
 $("form").onsubmit = (e) => { e.preventDefault(); const t = $("q").value.trim(); if (!t) return; $("q").value = ""; ask(t); };
 $("q").addEventListener("focus", () => { if (isMobile() && TOUCH.matches) setSheet("full"); });  // 쓰는 동안 대화를 크게
 async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
-  $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
+  $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); MSGS.clear(); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
   closeCards();  // 정류장 버튼과 출발·도착 칸은 그대로, 열린 카드만 닫는다
   lastRouteKey = null; drawEps();
   setPeekRoute(null); setSheet("half");
@@ -1296,7 +1498,8 @@ function renderExamples() {
   $("examples").textContent = "";
   t("examples").forEach((q) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = q; c.onclick = () => ask(q); $("examples").appendChild(c); });
 }
-/* 화면 글을 그 언어로. 이미 나온 답과 카드는 그때 언어 그대로 둔다 */
+/* 화면 글을 그 언어로. 이미 나온 답의 카드·길찾기 블록·기준 줄·평가 칸·오류 글도 새 언어로 다시 그린다 (v2.2.2 US-015, 016).
+   Gemini가 쓴 답 글과 내 질문은 그대로. API를 다시 부르지 않는다 */
 function setLang(lang, save = true) {
   LANG = LANGS.includes(lang) ? lang : "en";
   if (save) try { localStorage.setItem("busLang", LANG); } catch (e) {}
@@ -1313,6 +1516,13 @@ function setLang(lang, save = true) {
   stopBtns.forEach((ov) => { const el = ov.getContent(); el.setAttribute("aria-label", t("stop_label", { name: el.dataset.name })); });
   if (stopCard) renderStopCard();  // 받아 둔 카드 자료로 새 언어 글을 다시 그린다 (API를 다시 부르지 않음)
   if (addrCard) renderAddrCard();
+  const box = $("msgs"), top = box.scrollTop;
+  MSGS.forEach((rec, el) => RENDER[rec.kind](el, rec, LANG));
+  box.scrollTop = top;  // 대화창 스크롤 위치 그대로
+  if (lastItems) {
+    draw(lastItems.items, lastItems.idx, LANG, true);  // 지도 이름표만 새 언어로, 위치·확대는 그대로
+    if (!$("peekRoute").hidden) { const v = tripView(lastItems.items); setPeekRoute(v ? v.opts[Math.min(lastItems.idx, v.opts.length - 1)] : null, LANG); }
+  }
 }
 LANGS.forEach((l) => {
   const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l; b.lang = l; b.textContent = I18N[l].lang_name;

@@ -28,8 +28,10 @@ SEEN = []
 REAL_ASK = A.Agent.ask
 
 
-def fake_ask(self, q, lang_hint=None):
-    SEEN.append({"q": q, "history": [(h.role, h.parts[0].text) for h in self.history], "location": self.location, "hint": lang_hint})
+def fake_ask(self, q, lang_hint=None, when=None):  # v2.2.2: 화면에서 정한 시각(when)도 받는다
+    SEEN.append({"q": q, "history": [(h.role, h.parts[0].text) for h in self.history], "location": self.location, "hint": lang_hint,
+                 "when": when})
+    self.when = when
     self._context()  # 실제처럼 기준 시각·위치를 DB 사본에 적음
     if q == "느린 질문":
         time.sleep(0.5)

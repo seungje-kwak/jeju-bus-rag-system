@@ -3,7 +3,8 @@
 공개 서버(server.py, FastAPI)와 로컬 서버(web.py, 표준 라이브러리)가 함께 쓴다. 서버는 받기·횟수 제한·저장만.
 - address(lat, lon)        좌표 → 주소 (카카오, 메모리 캐시)
 - places(db, q, lat, lon)  이름 → 정류장 묶음 + 카카오 장소
-- route(db, body)          출발·도착 끝점 → plan_trip 결과 (Gemini 없음)
+- route(db, body)          출발·도착 끝점 (+ v2.2.2 when: 출발/도착 시각) → plan_trip 결과 (Gemini 없음)
+- when_of(x, now)          화면에서 정한 시각 검사 (v2.2.2 tasks/prd-questions-time-lang-v2.2.2.md 4-10절)
 - *_event(...)             events 표에 남길 값 (좌표·주소·검색어 없이)
 모두 Gemini를 부르지 않는다. 좌표·검색어는 찍지 않는다.
 """
@@ -14,6 +15,7 @@ import re
 import threading
 import time
 from collections import OrderedDict
+from datetime import datetime, timedelta
 
 import kakao
 
@@ -21,6 +23,8 @@ JEJU = (32.9, 34.0, 125.9, 127.2)        # in_jeju와 같은 범위 (위도 최�
 ADDR_CACHE_MAX = 2000
 LABEL_MAX = 60
 HOWS = {"gps", "map", "stop", "search"}  # 화면에서 끝점을 정한 방법
+WHEN_DAYS = 7        # v2.2.2: 오늘부터 7일 뒤까지
+WHEN_PAST_MIN = 10   # 이보다 더 지난 시각이면 past_time
 _ADDR: OrderedDict = OrderedDict()
 _ADDR_LOCK = threading.Lock()
 
@@ -28,7 +32,7 @@ _ADDR_LOCK = threading.Lock()
 class BadRequest(Exception):
     def __init__(self, code: str):
         super().__init__(code)
-        self.code = code  # bad_request | out_of_area
+        self.code = code  # bad_request | out_of_area | past_time
 
 
 def point(lat, lon) -> tuple[float, float]:
@@ -102,6 +106,39 @@ def places(db, q, lat=None, lon=None) -> dict:
     return out
 
 
+# ---------- v2.2.2 시각 ----------
+def when_of(x, now: datetime) -> dict | None:
+    """화면에서 정한 시각 {mode, date, time} 검사 → {mode, date, time, day} 또는 None(지금 출발).
+    날짜는 오늘 ~ 7일 뒤, 시각은 00:00 ~ 23:59, 10분 넘게 지난 시각은 past_time."""
+    if x is None:
+        return None
+    if not isinstance(x, dict):
+        raise BadRequest("bad_request")
+    mode = x.get("mode")
+    if mode in (None, "now"):
+        return None
+    if mode not in ("depart", "arrive"):
+        raise BadRequest("bad_request")
+    date, tm = str(x.get("date") or ""), str(x.get("time") or "")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) or not re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", tm):
+        raise BadRequest("bad_request")
+    try:
+        d = datetime.strptime(date, "%Y-%m-%d").date()
+    except ValueError:
+        raise BadRequest("bad_request") from None
+    day = (d - now.date()).days
+    if day > WHEN_DAYS:
+        raise BadRequest("bad_request")
+    if datetime.combine(d, datetime.strptime(tm, "%H:%M").time()) < now - timedelta(minutes=WHEN_PAST_MIN):
+        raise BadRequest("past_time")
+    return {"mode": mode, "date": date, "time": tm, "day": day}
+
+
+def when_event(w: dict | None) -> dict:
+    """사용 기록용: 날짜는 '며칠 뒤'로만."""
+    return {"mode": "now"} if not w else {"mode": w["mode"], "day": w["day"], "time": w["time"]}
+
+
 # ---------- 길찾기 ----------
 def endpoint(x) -> dict:
     """화면의 끝점 {lat, lon, label?, how?, stations?} 검사 → plan_trip에 넘길 dict (+ how)."""
@@ -117,24 +154,34 @@ def endpoint(x) -> dict:
 
 
 def route(db, body: dict) -> tuple[dict, dict, dict]:
-    """→ (응답, 출발 끝점, 도착 끝점). db는 요청마다 쓰는 사본 (기준 시각 db.now)."""
+    """→ (응답, 출발 끝점, 도착 끝점). db는 요청마다 쓰는 사본 (기준 시각 db.now).
+    v2.2.2: body.when이 있으면 그 날짜의 출발 시각(depart) 또는 도착 시각(arrive) 기준. 응답의 when은 쓴 기준."""
     if not isinstance(body, dict):
         raise BadRequest("bad_request")
     o, d = endpoint(body.get("origin")), endpoint(body.get("destination"))
+    w = when_of(body.get("when"), db.now)
     t0 = time.perf_counter()
-    res = db.plan_trip({**o, "label": o["label"] or "출발"}, {**d, "label": d["label"] or "도착"},
-                       depart_at=f"{db.now:%H:%M}", date=db.now.date().isoformat())
+    oo, dd = {**o, "label": o["label"] or "출발"}, {**d, "label": d["label"] or "도착"}
+    if w is None:
+        res = db.plan_trip(oo, dd, depart_at=f"{db.now:%H:%M}", date=db.now.date().isoformat())
+    elif w["mode"] == "depart":
+        res = db.plan_trip(oo, dd, depart_at=w["time"], date=w["date"])
+    else:
+        res = db.plan_trip(oo, dd, arrive_by=w["time"], date=w["date"])
     sec = round(time.perf_counter() - t0, 2)
-    return {"result": res, "now": f"{db.now:%Y-%m-%d %H:%M}", "sec": sec}, o, d
+    return {"result": res, "now": f"{db.now:%Y-%m-%d %H:%M}", "sec": sec,
+            "when": {k: v for k, v in w.items() if k != "day"} if w else {"mode": "now"}}, o, d
 
 
-def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = "", error: str | None = None) -> dict:
+def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = "", error: str | None = None,
+                when: dict | None = None) -> dict:
     """길찾기 기록: 끝점을 정한 방법, 정류장·검색한 장소 이름(지도·내 위치로 정한 곳은 이름도 없이), 찾은 경로 요약."""
     def ep(e):
         if not e:
             return None
         return {"how": e["how"], "name": e["label"] if e["how"] in ("stop", "search") else None, "stations": len(e["stations"])}
-    ev = {"from": ep(o), "to": ep(d), "lang": lang if lang in ("ko", "en", "zh", "ja") else None, "error": error}
+    ev = {"from": ep(o), "to": ep(d), "lang": lang if lang in ("ko", "en", "zh", "ja") else None, "error": error,
+          "when": when_event(when)}
     if out:
         r = out["result"]
         opts = r.get("options") or []
@@ -142,7 +189,13 @@ def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = ""
                   walk_basis=r.get("walk_basis"), sec=out["sec"])
         if opts:
             b = opts[0]
-            ev["best"] = {"wait_min": b["wait_min"], "total_min": b["total_min"], "transfers": b["transfers"], "routes": b["routes"]}
+            ev["best"] = {"wait_min": b.get("wait_min"), "total_min": b["total_min"], "transfers": b["transfers"], "routes": b["routes"]}
+            if "slack_min" in b:
+                ev["best"]["slack_min"] = b["slack_min"]
+        if r.get("no_route"):
+            ev["no_route"] = r["no_route"]["reason"]
+        if r.get("late_option"):
+            ev["late_min"] = r["late_option"]["late_min"]
     return ev
 
 

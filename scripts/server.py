@@ -5,10 +5,13 @@
 - GET  /api/config    저장 안내에 쓰는 값
 - GET  /api/stops     지도 정류장 버튼용 목록 (v2.1.3, 한 번 받아 브라우저 캐시)
 - GET  /api/stops/{번호}  정류장 카드: 방면·노선·노선별 다음 출발 (v2.1.3, Gemini·저장 없음)
-- POST /api/chat      {session, message, history, lat?, lon?}
+- POST /api/chat      {session, message, history, lat?, lon?, when?}
 - v2.2 (tasks/prd-origin-dest-walk-v2.2.md): POST /api/address {lat, lon}, POST /api/places {q, lat?, lon?},
   POST /api/route {origin, destination, lang?} — Gemini 없음, 질문 수에 안 셈, 좌표·검색어가 URL에 남지 않게 POST.
   길찾기·정류장 카드·주소 카드 사용은 events 표에 (좌표·주소·검색어 없이, 응답을 보낸 뒤)
+- v2.2.2 (tasks/prd-questions-time-lang-v2.2.2.md): /api/route와 /api/chat에 화면에서 정한 시각
+  when {mode: now|depart|arrive, date: YYYY-MM-DD, time: HH:MM}. 날짜는 오늘 ~ 7일 뒤, 10분 넘게 지난 시각은 400 past_time,
+  형식 오류는 400 bad_request (질문 수에 세지 않고 저장하지 않음). 기록에는 {mode, day(며칠 뒤), time}만
 - POST /api/feedback  {id, rating, comment}
 - POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
 
@@ -159,6 +162,7 @@ ERRORS = {
     "no_stop": "정류장을 찾지 못했습니다",
     "out_of_area": "제주 밖의 위치입니다",
     "no_address": "주소 검색을 쓸 수 없습니다",
+    "past_time": "이미 지난 시각입니다. 시각을 다시 정해 주세요.",
 }
 
 
@@ -174,6 +178,13 @@ class Turn(BaseModel):
     a: str = Field(max_length=4000)
 
 
+class WhenIn(BaseModel):
+    """화면에서 정한 시각 (v2.2.2 4-10절). 검사는 webapi.when_of."""
+    mode: str = Field(default="now", max_length=8)
+    date: str = Field(default="", max_length=10)
+    time: str = Field(default="", max_length=5)
+
+
 class Chat(BaseModel):
     session: str = Field(default="", max_length=64)
     message: str = Field(min_length=1, max_length=500)
@@ -181,6 +192,7 @@ class Chat(BaseModel):
     history: list[Turn] = Field(default_factory=list, max_length=4)
     lat: float | None = None
     lon: float | None = None
+    when: WhenIn | None = None
 
 
 class PointIn(BaseModel):
@@ -206,6 +218,7 @@ class RouteIn(BaseModel):
     origin: EndpointIn
     destination: EndpointIn
     lang: str = Field(default="", max_length=8)
+    when: WhenIn | None = None
 
 
 class Feedback(BaseModel):
@@ -319,22 +332,25 @@ def places(body: PlacesIn, request: Request):
 @app.post("/api/route")
 def route(body: RouteIn, request: Request, background: BackgroundTasks):
     """출발·도착 끝점 → 경로 (v2.2 4-9절). Gemini 없음, 질문 수·하루 한도에 안 셈. 공개 서버는 서버 시각."""
-    try:
-        o, d = WA.endpoint(body.origin.model_dump()), WA.endpoint(body.destination.model_dump())
-    except WA.BadRequest as e:
-        return fail(e.code, 400)
-    if not check_rate(RATE_HITS["route"], client_ip(request), RATE_PER_MIN["route"]):
-        return fail("too_fast", 429)
+    when = body.when.model_dump() if body.when else None
     db = request_db()
     try:
-        out, o, d = WA.route(db, {"origin": body.origin.model_dump(), "destination": body.destination.model_dump()})
-    except Exception as e:  # noqa: BLE001
-        print(f"길찾기 오류 {type(e).__name__}", flush=True)
-        background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, None, body.lang, "failed"))
-        return fail("failed", 500)
+        try:
+            o, d = WA.endpoint(body.origin.model_dump()), WA.endpoint(body.destination.model_dump())
+            w = WA.when_of(when, db.now)  # v2.2.2: 출발/도착 시각
+        except WA.BadRequest as e:
+            return fail(e.code, 400)
+        if not check_rate(RATE_HITS["route"], client_ip(request), RATE_PER_MIN["route"]):
+            return fail("too_fast", 429)
+        try:
+            out, o, d = WA.route(db, {"origin": body.origin.model_dump(), "destination": body.destination.model_dump(), "when": when})
+        except Exception as e:  # noqa: BLE001
+            print(f"길찾기 오류 {type(e).__name__}", flush=True)
+            background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, None, body.lang, "failed", w))
+            return fail("failed", 500)
     finally:
         db.con.close()
-    background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, out, body.lang))
+    background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, out, body.lang, when=w))
     return out
 
 
@@ -407,8 +423,8 @@ class WebAgent(A.Agent):
         if self.fallback and time.monotonic() < WebAgent.primary_down_until:
             self.model = self.fallback
 
-    def ask(self, question: str, lang_hint: str | None = None) -> dict:
-        rec = super().ask(question, lang_hint)
+    def ask(self, question: str, lang_hint: str | None = None, when: dict | None = None) -> dict:
+        rec = super().ask(question, lang_hint, when)
         if self.model != self.primary and isinstance(rec.get("usage"), dict):
             rec["usage"]["fallback_from"] = self.primary
         return rec
@@ -464,6 +480,10 @@ def chat(body: Chat, request: Request):
     msg = body.message.strip()
     if not msg:
         return fail("empty", 400)
+    try:  # v2.2.2: 화면에서 정한 시각 (틀리면 질문 수에 세기 전에 돌려보냄)
+        when = WA.when_of(body.when.model_dump() if body.when else None, datetime.now())
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
     limited = check_limit(client_ip(request))
     if limited:
         return fail(limited, 429)
@@ -476,7 +496,7 @@ def chat(body: Chat, request: Request):
     try:
         db = request_db()
         ag = make_agent(db, in_jeju(body.lat, body.lon), body.history)
-        rec = ag.ask(msg, body.lang_hint)
+        rec = ag.ask(msg, body.lang_hint, when)
     except Exception as e:  # noqa: BLE001 — 자세한 내용은 서버 기록에만 (질문 글은 찍지 않음)
         print(f"오류 {type(e).__name__}", flush=True)
         return fail("failed", 500)

@@ -55,6 +55,10 @@
 !/tests/test_v212.py
 !/tests/test_v213.py
 !/tests/test_v22.py
+!/tests/test_v222.py
+!/tests/fixtures/
+/tests/fixtures/*
+!/tests/fixtures/record_kakao_v222.py
 
 # 비밀 값 — 위 목록과 상관없이 절대 올리지 않음
 .env
