@@ -396,4 +396,4 @@ def test_prompt_rules():
     assert "요금, 택시" not in A.SYSTEM  # v2의 '요금은 자료에 없다' 규칙은 없어짐
     rule7 = next(line for line in A.SYSTEM.splitlines() if line.startswith("7. "))
     assert "출발지를 아예 말하지 않았을 때" in rule7 and "앞의 출발지를 그대로" in rule7 and "어디서 출발하는지 되묻는다" in rule7
-    assert A.VERSION.startswith("v2.1")  # 정확한 값은 마지막 버전의 시험(test_v212)이 본다
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v22)이 본다

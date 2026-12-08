@@ -33,11 +33,27 @@ import businfo  # noqa: E402
 import fares as F  # noqa: E402
 import kakao  # noqa: E402
 import planner as P  # noqa: E402
+import walknet as W  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 DB = ROOT / "data" / "bus.db"
 WEEKDAY_KO = "월화수목금토일"
 ACCESS_RADIUS = 700
+# v2.2 보행망 (tasks/prd-origin-dest-walk-v2.2.md 4-3): 출발·도착 쪽 걷기 도로 거리 단계 (예전 직선 700/1200/2000m × 1.3),
+# 이보다 가까우면 버스 대신 걷기 (예전 직선 600m × 1.3)
+WALK_ACCESS = (900, 1600, 2600)
+WALK_SHORT = 800
+_WALK_NET: dict = {}  # 보행망은 한 번만 읽어 모든 BusDB가 함께 쓴다
+
+
+def walk_net():
+    if "net" not in _WALK_NET:
+        try:
+            _WALK_NET["net"] = W.WalkNet.load()
+        except Exception as e:  # noqa: BLE001 — 깨진 파일: 보행망 없이(직선 방식) 계속
+            print(f"보행망을 읽지 못함 ({type(e).__name__}): 직선 거리로 계산", flush=True)
+            _WALK_NET["net"] = None
+    return _WALK_NET["net"]
 TRANSFER_COST = 5  # 경로 정렬에서 환승 1회 = 5분
 _STOP_LOCK = threading.Lock()  # 정류장 카드용 미리 계산 (_stop_maps)을 한 번만
 HERE_WORDS = {"현재 위치", "현재위치", "내 위치", "내위치", "여기", "지금 위치", "current", "here"}
@@ -93,6 +109,7 @@ class BusDB:
         self.info = businfo.InfoIndex()  # v2.1: 공식 이용 안내 (data/info/docs.json)
         self._dist_cache: dict[str, list] = {}
         self._stop_cache: dict = {}  # v2.1.3 정류장 카드 (_stop_maps). 사본(copy.copy)들이 같은 dict를 함께 쓴다
+        self.walk = walk_net()  # v2.2 보행망. 없으면 None (걷기는 직선 × 1.3)
 
     def runs_in_season(self, trip_id: str, md: str) -> bool:
         on, off = self.season.get(trip_id, (None, None))
@@ -139,7 +156,8 @@ class BusDB:
         st_rows = [r for r in self.con.execute(
             "SELECT trip_id, route_id, ord, station_id, minute, est FROM stop_times ORDER BY trip_id, ord")
             if r[0].split("#")[0] in valid]
-        net = P.Network(self.stations, st_rows, valid)
+        foot = (self.walk.transfers, set(self.walk.stop_snap)) if self.walk else None
+        net = P.Network(self.stations, st_rows, valid, foot=foot)
         self._day_cache[key] = {"valid": valid, "net": net}
         return self._day_cache[key]
 
@@ -240,6 +258,7 @@ class BusDB:
              "routes_with_timetable": [x for x in g["routes"] if x in self.timetabled]} for g in groups]}
 
     def nearby_stations(self, lat: float, lon: float, radius_m: int = 500, limit: int = 8) -> dict:
+        """반경(직선) 안 정류장을 걷는 거리순으로. 보행망이 있으면 거리·걷는 분은 도로 기준 (v2.2)."""
         lat, lon = float(lat), float(lon)
         rows = []
         for sid, st in self.stations.items():
@@ -248,16 +267,32 @@ class BusDB:
             d = P.haversine(lat, lon, st["lat"], st["lon"])
             if d <= radius_m:
                 rows.append((d, sid))
+        road = {}
+        if self.walk and rows:
+            sn = self.walk.snap(lat, lon)
+            if sn is not None:
+                tree = self.walk.search(sn, radius_m * 2.5)
+                for _, sid in rows:
+                    s2 = self.walk.stop_point(sid, self.stations[sid]["lat"], self.stations[sid]["lon"])
+                    r = self.walk.dist_to(tree, s2) if s2 else None
+                    if r is not None:
+                        road[sid] = r[0]
+        rows = [(road.get(sid, d * P.DETOUR), d, sid) for d, sid in rows]  # 걷는 거리(도로, 없으면 직선 × 1.3)순
         rows.sort()
         out, seen = [], set()
-        for d, sid in rows:
+        for wm, d, sid in rows:
             st = self.stations[sid]
             key = (st["name"], st["dir"])
             if key in seen:
                 continue
             seen.add(key)
-            out.append({"name": st["name"], "station_id": sid, "meters": round(d), "walk_min": P.walk_min(d),
-                        "routes": sorted(self.station_routes[sid], key=_route_key)[:15]})
+            if sid in road:
+                item = {"name": st["name"], "station_id": sid, "meters": round(road[sid]), "walk_min": P.walk_min_road(road[sid])}
+            else:
+                item = {"name": st["name"], "station_id": sid, "meters": round(d), "walk_min": P.walk_min(d)}
+            item["walk_basis"] = "road" if sid in road else "straight"
+            item["routes"] = sorted(self.station_routes[sid], key=_route_key)[:15]
+            out.append(item)
             if len(out) >= limit:
                 break
         return {"center": [lat, lon], "radius_m": radius_m, "stations": out,
@@ -557,7 +592,11 @@ class BusDB:
     def _endpoint(self, text) -> dict:
         """'현재 위치' / '33.47,126.54' / 정류장 이름 / 장소 이름 → {lat, lon, label, how, stations?}"""
         if isinstance(text, dict) and "lat" in text:
-            return {"lat": float(text["lat"]), "lon": float(text["lon"]), "label": text.get("label", "지정 좌표"), "how": "좌표"}
+            ep = {"lat": float(text["lat"]), "lon": float(text["lon"]), "label": text.get("label") or "지정 좌표", "how": "좌표"}
+            sts = [str(x) for x in text.get("stations") or [] if str(x) in self.stations]
+            if sts:  # 화면에서 정류장으로 정한 끝점 (v2.2 /api/route): 그 정류장은 걷기 0분
+                ep.update(stations=sts, how="정류장")
+            return ep
         s = str(text or "").strip()
         if s in HERE_WORDS or s.replace(" ", "") in {w.replace(" ", "") for w in HERE_WORDS}:
             if not self.location:
@@ -595,17 +634,65 @@ class BusDB:
         return {"error": f"'{s}' 위치를 찾지 못함 ({err})"}
 
     def _access(self, ep: dict) -> dict[str, tuple[int, int]]:
-        acc = {}
-        for radius in (ACCESS_RADIUS, 1200, 2000):
-            for sid, st in self.stations.items():
-                d = P.haversine(ep["lat"], ep["lon"], st["lat"], st["lon"])
-                if d <= radius:
-                    acc[sid] = (P.walk_min(d), round(d))
-            for sid in ep.get("stations", []):
-                acc[sid] = (0, 0)
-            if acc:
-                break
+        """끝점 → {정류장: (걷는 분, m)}. 보행망이 있고 끝점이 길에서 300m 안이면 도로 거리 (v2.2 4-3절),
+        아니면 직선 × 1.3. 끝점의 stations(정류장으로 정한 곳)는 0분. ep에 _wtree(보행 탐색 결과)와 _straight를 남긴다."""
+        acc: dict[str, tuple[int, int]] = {}
+        sn = self.walk.snap(ep["lat"], ep["lon"]) if self.walk else None
+        ep["_straight"] = set()
+        if sn is not None:
+            tree = self.walk.search(sn, WALK_ACCESS[-1])
+            ep["_wtree"] = tree
+            road = {}
+            for sid, s2 in self.walk.stop_snap.items():
+                st = self.stations.get(sid)
+                if st is None:
+                    continue
+                r = self.walk.dist_to(tree, s2._replace(plat=st["lat"], plon=st["lon"]))
+                if r is not None:
+                    road[sid] = r[0]
+            # 길에 붙이지 못한 정류장(추자도 등)은 직선으로
+            loose = {sid: P.haversine(ep["lat"], ep["lon"], st["lat"], st["lon"]) for sid, st in self.stations.items()
+                     if sid not in self.walk.stop_snap}
+            for lim in WALK_ACCESS:
+                acc = {sid: (P.walk_min_road(m), round(m)) for sid, m in road.items() if m <= lim}
+                for sid, d in loose.items():
+                    if d * P.DETOUR <= lim:
+                        acc[sid] = (P.walk_min(d), round(d))
+                        ep["_straight"].add(sid)
+                if acc:
+                    break
+            ep["walk_basis"] = "road"
+        else:
+            for radius in (ACCESS_RADIUS, 1200, 2000):
+                for sid, st in self.stations.items():
+                    d = P.haversine(ep["lat"], ep["lon"], st["lat"], st["lon"])
+                    if d <= radius:
+                        acc[sid] = (P.walk_min(d), round(d))
+                if acc:
+                    break
+            ep["walk_basis"] = "straight"
+            ep["_straight"] = set(acc)
+        for sid in ep.get("stations", []):
+            acc[sid] = (0, 0)
         return acc
+
+    def _walk_path(self, ep: dict, sid: str) -> list:
+        """끝점 → 정류장 걷는 길 좌표 줄 (보행망, 없으면 [])."""
+        tree, st = ep.get("_wtree"), self.stations.get(sid)
+        if not (self.walk and tree and st) or sid in ep.get("_straight", ()):
+            return []
+        s2 = self.walk.stop_point(sid, st["lat"], st["lon"])
+        return self.walk.path(tree, s2) if s2 else []
+
+    def _walk_between(self, a: str, b: str) -> list:
+        """정류장 a → b 걷는 길 좌표 줄 (환승 걷기, 보행망, 없으면 [])."""
+        if not self.walk or a not in self.stations or b not in self.stations:
+            return []
+        sa = self.walk.stop_point(a, self.stations[a]["lat"], self.stations[a]["lon"])
+        sb = self.walk.stop_point(b, self.stations[b]["lat"], self.stations[b]["lon"])
+        if not sa or not sb:
+            return []
+        return self.walk.path(self.walk.search(sa, W.TRANSFER_M + 100), sb)
 
     def plan_trip(self, origin, destination, depart_at: str | None = None, date: str | None = None) -> dict:
         di = self.day_info(date)
@@ -620,9 +707,24 @@ class BusDB:
         straight = P.haversine(o["lat"], o["lon"], d["lat"], d["lon"])
         res = {"origin": _ep_out(o), "destination": _ep_out(d), "depart_at": hhmm(t0), "day": di,
                "straight_km": round(straight / 1000, 1), "options": []}
-        if straight < 600:
+        # 걷는 편이 나은지: 보행망이 있으면 출발 → 도착 도로 거리 WALK_SHORT 이하, 없으면 직선 600m 미만 (v2.2 FR-21)
+        road = None
+        if o.get("_wtree") and self.walk:
+            sd = self.walk.snap(d["lat"], d["lon"])
+            r = self.walk.dist_to(o["_wtree"], sd) if sd else None
+            if r is not None:
+                road = r[0]
+        if (road is not None and road <= WALK_SHORT) or (road is None and straight < 600):
             res["note"] = "출발지와 목적지가 가까워 걷는 편이 나음"
-            res["walk_min"] = P.walk_min(straight)
+            if road is not None:
+                res["walk_min"], res["walk_m"], res["walk_basis"] = P.walk_min_road(road), round(road), "road"
+                path = self.walk.path(o["_wtree"], sd)
+            else:
+                res["walk_min"], res["walk_m"], res["walk_basis"] = P.walk_min(straight), round(straight), "straight"
+                path = []
+            res["_geo"] = {"origin": [o["lat"], o["lon"], o.get("label", "출발")],
+                           "destination": [d["lat"], d["lon"], d.get("label", "도착")],
+                           "walk_path": path or [[o["lat"], o["lon"]], [d["lat"], d["lon"]]]}
             return res
         seen, start = set(), t0
         for _ in range(4):  # 가장 빠른 경로 + 다음 출발 경로들
@@ -633,7 +735,7 @@ class BusDB:
                 key = tuple((l["trip"].trip_id if l["type"] == "bus" else l["type"]) for l in j["legs"])
                 if key not in seen:
                     seen.add(key)
-                    res["options"].append(self._format_journey(j, t0))
+                    res["options"].append(self._format_journey(j, t0, o, d))
             first_bus = next((l for l in found[0]["legs"] if l["type"] == "bus"), None)
             if not first_bus or len(res["options"]) >= 3:
                 break
@@ -656,30 +758,56 @@ class BusDB:
             res["fare_basis"] += f". {F.CASH_NOTE}"
         res["_geo"] = {"origin": [o["lat"], o["lon"], o.get("label", "출발")],
                        "destination": [d["lat"], d["lon"], d.get("label", "도착")]}
+        # 걷기 계산 기준: 모두 도로 / 일부 직선(길에서 먼 끝점·정류장) / 보행망 없음 (v2.2 FR-23)
+        legs = [g for x in res["options"] for g in x["_legs"] if g["kind"].startswith("walk")]
+        if not self.walk:
+            res["walk_basis"] = "straight"
+        else:
+            res["walk_basis"] = "mixed" if any(g.get("est") for g in legs) else "road"
         if not res["options"]:
             res["note"] = "이 시각 이후 탈 수 있는 경로를 찾지 못함 (막차 이후, 시간표 없는 노선, 또는 2회 환승으로도 닿지 않음)"
         return res
 
-    def _format_journey(self, j: dict, t0: int) -> dict:
+    def _format_journey(self, j: dict, t0: int, o: dict | None = None, d: dict | None = None) -> dict:
         nm = lambda sid: self.stations.get(sid, {}).get("name", sid)  # noqa: E731
+        o, d = o or {}, d or {}
         lg = j["legs"]
+        # 걷기 단계마다 직선 어림인지 (v2.2): 출발 쪽은 o, 도착 쪽은 d의 _straight, 환승은 planner의 basis
+        last_bus = next((l for l in reversed(lg) if l["type"] == "bus"), None)
+        egress_stop = last_bus["alight_stop"] if last_bus else None
+        st_o, st_d = o.get("_straight", set()), d.get("_straight", set())
+        for l in lg:
+            if l["type"] == "walk_access":
+                l["est"] = l["to"] in st_o
+            elif l["type"] == "walk_transfer":
+                l["est"] = l.get("basis") == "straight"
+        egress_path = []
         if len(lg) >= 2 and lg[-2]["type"] == "walk_transfer" and lg[-1]["type"] == "walk_egress":
             # 내린 뒤 옆 정류장까지 걷고 다시 목적지로 걷는 것은 '걷기' 하나로
             w, e = lg[-2], lg[-1]
+            e_est = w["to"] in st_d
+            egress_path = self._walk_between(w["from"], w["to"])
+            tail = self._walk_path(d, w["to"])[::-1] if d else []
+            egress_path = egress_path + tail[1:] if egress_path and tail else []
             j = {**j, "legs": lg[:-2] + [{"type": "walk_egress", "minutes": w["minutes"] + e["minutes"],
-                                           "meters": w["meters"] + e["meters"]}]}
+                                           "meters": w["meters"] + e["meters"], "est": w.get("est") or e_est}]}
+        elif lg and lg[-1]["type"] == "walk_egress":
+            lg[-1]["est"] = egress_stop in st_d
+            egress_path = self._walk_path(d, egress_stop)[::-1] if d and egress_stop else []
         legs, buses = [], [l for l in j["legs"] if l["type"] == "bus"]
         card = []  # 화면이 언어마다 그리는 구조화된 단계 (DESIGN_v2.1.1.md 3-4). 한국어 steps는 LLM용으로 그대로
         leave = buses[0]["board_time"] - (j["legs"][0]["minutes"] if j["legs"][0]["type"] == "walk_access" else 0)
         for l in j["legs"]:
+            about = "약 " if l.get("est") else ""  # 직선으로 어림한 걷기 (v2.2 FR-24)
             if l["type"] == "walk_access":
                 if l["minutes"]:
-                    legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → {nm(l['to'])} 정류장")
-                    card.append({"kind": "walk_access", "min": l["minutes"], "m": l["meters"], "to": nm(l["to"])})
+                    legs.append(f"걷기 {about}{l['minutes']}분({l['meters']}m) → {nm(l['to'])} 정류장")
+                    card.append({"kind": "walk_access", "min": l["minutes"], "m": l["meters"], "to": nm(l["to"]),
+                                 "est": bool(l.get("est"))})
             elif l["type"] == "walk_transfer":
-                legs.append(f"환승 걷기 {l['minutes']}분({l['meters']}m): {nm(l['from'])} → {nm(l['to'])}")
+                legs.append(f"환승 걷기 {about}{l['minutes']}분({l['meters']}m): {nm(l['from'])} → {nm(l['to'])}")
                 card.append({"kind": "walk_transfer", "min": l["minutes"], "m": l["meters"],
-                             "from": nm(l["from"]), "to": nm(l["to"])})
+                             "from": nm(l["from"]), "to": nm(l["to"]), "est": bool(l.get("est"))})
             elif l["type"] == "bus":
                 tr = l["trip"]
                 card.append({"kind": "bus", "route": tr.route_num, "board": nm(l["board_stop"]),
@@ -692,8 +820,8 @@ class BusDB:
                             f" → {nm(l['alight_stop'])} {hhmm(l['alight_time'])}{'(추정)' if l['alight_est'] else ''} 하차"
                             f", {l['n_stops']}개 정류장{(' · ' + tr.notes) if tr.notes else ''}")
             elif l["type"] == "walk_egress" and l["minutes"]:
-                legs.append(f"걷기 {l['minutes']}분({l['meters']}m) → 목적지")
-                card.append({"kind": "walk_egress", "min": l["minutes"], "m": l["meters"]})
+                legs.append(f"걷기 {about}{l['minutes']}분({l['meters']}m) → 목적지")
+                card.append({"kind": "walk_egress", "min": l["minutes"], "m": l["meters"], "est": bool(l.get("est"))})
         # 지도용 좌표 (LLM에는 보내지 않음: '_'로 시작하는 키는 agent가 뺀다)
         pt = lambda sid: [self.stations[sid]["lat"], self.stations[sid]["lon"]] if sid in self.stations else None  # noqa: E731
         geo = []
@@ -703,12 +831,13 @@ class BusDB:
                             "path": [p for p in (pt(s) for s in l["stops_seq"]) if p],
                             "board": [*pt(l["board_stop"]), nm(l["board_stop"]), hhmm(l["board_time"])],
                             "alight": [*pt(l["alight_stop"]), nm(l["alight_stop"]), hhmm(l["alight_time"])]})
-            elif l["type"] == "walk_transfer":
-                geo.append({"kind": "walk", "path": [pt(l["from"]), pt(l["to"])]})
+            elif l["type"] == "walk_transfer":  # v2.2: 길을 따라 그린 좌표 줄 (보행망이 없으면 두 정류장 직선)
+                geo.append({"kind": "walk", "path": self._walk_between(l["from"], l["to"]) or [pt(l["from"]), pt(l["to"])]})
             elif l["type"] == "walk_access":
-                geo.append({"kind": "walk", "from": "origin", "path": [pt(l["to"])]})
+                path = self._walk_path(o, l["to"]) if l["minutes"] else []
+                geo.append({"kind": "walk", "from": "origin", "path": path or [pt(l["to"])]})
             elif l["type"] == "walk_egress":
-                geo.append({"kind": "walk", "to": "destination", "path": []})
+                geo.append({"kind": "walk", "to": "destination", "path": egress_path})
         return {"leave_at": hhmm(leave), "arrive_at": hhmm(j["arrive"]), "total_min": j["arrive"] - leave,
                 "wait_min": leave - t0, "transfers": len(buses) - 1, "routes": [b["trip"].route_num for b in buses],
                 "steps": legs, "fare": self._journey_fare(buses), "_arrive": j["arrive"], "_geo": geo, "_legs": card}

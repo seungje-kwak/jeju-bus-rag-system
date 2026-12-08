@@ -29,12 +29,24 @@ create table if not exists public.daily_usage (
   n   integer not null default 0
 );
 
+-- v2.2 (tasks/prd-origin-dest-walk-v2.2.md 4-13): 질문 없이 쓴 화면 기능 기록. 좌표·주소·검색어·IP는 넣지 않는다
+create table if not exists public.events (
+  id         bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  person     text not null check (char_length(person) <= 16),      -- qa.person과 같은 방법 (한 사람의 질문과 이어 보기)
+  kind       text not null check (kind in ('route', 'stop', 'address')),
+  data       jsonb not null default '{}'::jsonb,
+  version    text,                                                  -- agent.VERSION
+  revision   text                                                   -- Cloud Run 리비전
+);
+
 alter table public.qa          enable row level security;
 alter table public.feedback    enable row level security;
 alter table public.daily_usage enable row level security;
+alter table public.events      enable row level security;
 
-revoke all on public.qa, public.feedback, public.daily_usage from anon, authenticated;
-grant select, insert, update, delete on public.qa, public.feedback, public.daily_usage to service_role;
+revoke all on public.qa, public.feedback, public.daily_usage, public.events from anon, authenticated;
+grant select, insert, update, delete on public.qa, public.feedback, public.daily_usage, public.events to service_role;
 
 -- 오늘 질문 수를 하나 늘린다. 한도를 넘으면 false (서버가 꺼졌다 켜져도 하루 한도가 유지되게)
 create or replace function public.take_quota(p_cap integer)

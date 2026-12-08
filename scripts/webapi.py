@@ -1,0 +1,150 @@
+"""v2.2 화면 기능 API의 계산 (tasks/prd-origin-dest-walk-v2.2.md 4-5·4-8·4-9·4-13절).
+
+공개 서버(server.py, FastAPI)와 로컬 서버(web.py, 표준 라이브러리)가 함께 쓴다. 서버는 받기·횟수 제한·저장만.
+- address(lat, lon)        좌표 → 주소 (카카오, 메모리 캐시)
+- places(db, q, lat, lon)  이름 → 정류장 묶음 + 카카오 장소
+- route(db, body)          출발·도착 끝점 → plan_trip 결과 (Gemini 없음)
+- *_event(...)             events 표에 남길 값 (좌표·주소·검색어 없이)
+모두 Gemini를 부르지 않는다. 좌표·검색어는 찍지 않는다.
+"""
+
+from __future__ import annotations
+
+import re
+import threading
+import time
+from collections import OrderedDict
+
+import kakao
+
+JEJU = (32.9, 34.0, 125.9, 127.2)        # in_jeju와 같은 범위 (위도 최소·최대, 경도 최소·최대)
+ADDR_CACHE_MAX = 2000
+LABEL_MAX = 60
+HOWS = {"gps", "map", "stop", "search"}  # 화면에서 끝점을 정한 방법
+_ADDR: OrderedDict = OrderedDict()
+_ADDR_LOCK = threading.Lock()
+
+
+class BadRequest(Exception):
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code  # bad_request | out_of_area
+
+
+def point(lat, lon) -> tuple[float, float]:
+    """숫자 좌표 검사. 형식이 틀리면 bad_request, 제주 밖이면 out_of_area."""
+    if isinstance(lat, bool) or isinstance(lon, bool):
+        raise BadRequest("bad_request")
+    try:
+        la, lo = float(lat), float(lon)
+    except (TypeError, ValueError):
+        raise BadRequest("bad_request") from None
+    if la != la or lo != lo:  # NaN
+        raise BadRequest("bad_request")
+    if not (JEJU[0] < la < JEJU[1] and JEJU[2] < lo < JEJU[3]):
+        raise BadRequest("out_of_area")
+    return round(la, 6), round(lo, 6)
+
+
+def _clean(s, n: int) -> str:
+    return re.sub(r"[\x00-\x1f\x7f]", "", str(s or "")).strip()[:n]
+
+
+# ---------- 주소 ----------
+def address(lat, lon) -> dict:
+    """{lat, lon, road, jibun, building, region}. 카카오 키가 없거나 오류면 RuntimeError."""
+    la, lo = point(lat, lon)
+    key = (round(la, 4), round(lo, 4))  # 약 11m
+    with _ADDR_LOCK:
+        hit = _ADDR.get(key)
+        if hit is not None:
+            _ADDR.move_to_end(key)
+    if hit is None:
+        if not kakao.available():
+            raise RuntimeError("카카오 키 없음")
+        hit = kakao.reverse(la, lo)
+        with _ADDR_LOCK:
+            _ADDR[key] = hit
+            while len(_ADDR) > ADDR_CACHE_MAX:
+                _ADDR.popitem(last=False)
+    return {"lat": la, "lon": lo, **hit}
+
+
+def address_event(res: dict | None, error: str | None = None) -> dict:
+    """시·동 이름과 주소가 있었는지만 (좌표·도로명·지번·건물 없이)."""
+    if not res:
+        return {"region": None, "found": False, "error": error}
+    return {"region": res.get("region"), "found": bool(res.get("road") or res.get("jibun")), "error": error}
+
+
+# ---------- 장소·정류장 이름 검색 ----------
+def places(db, q, lat=None, lon=None) -> dict:
+    q = _clean(q, 50)
+    if not q:
+        raise BadRequest("bad_request")
+    near = None
+    if lat is not None and lon is not None:
+        try:
+            near = point(lat, lon)
+        except BadRequest:
+            near = None  # 지도 가운데가 제주 밖이어도 검색은 제주 범위로
+    stops = [{"name": g["name"], "station_ids": g["station_ids"][:20], "lat": round(g["lat"], 6), "lon": round(g["lon"], 6),
+              "routes": g["routes"][:6], "score": g["score"]} for g in db._station_groups(q, 0.6, 3)]
+    out = {"q": q, "stops": stops, "places": [], "kakao_ok": True}
+    if kakao.available():
+        try:
+            out["places"] = [{"name": p["name"], "address": p["address"], "category": p["category"],
+                              "lat": round(p["lat"], 6), "lon": round(p["lon"], 6)} for p in kakao.search(q, size=5, near=near, by_distance=False)]
+        except Exception:  # noqa: BLE001 — 검색어는 찍지 않음
+            out["kakao_ok"] = False
+    else:
+        out["kakao_ok"] = False
+    return out
+
+
+# ---------- 길찾기 ----------
+def endpoint(x) -> dict:
+    """화면의 끝점 {lat, lon, label?, how?, stations?} 검사 → plan_trip에 넘길 dict (+ how)."""
+    if not isinstance(x, dict):
+        raise BadRequest("bad_request")
+    la, lo = point(x.get("lat"), x.get("lon"))
+    sts = x.get("stations") or []
+    if not isinstance(sts, list) or len(sts) > 20 or any(not re.fullmatch(r"\d{9}", str(s)) for s in sts):
+        raise BadRequest("bad_request")
+    how = str(x.get("how") or "")
+    return {"lat": la, "lon": lo, "label": _clean(x.get("label"), LABEL_MAX) or None, "how": how if how in HOWS else "map",
+            "stations": [str(s) for s in sts]}
+
+
+def route(db, body: dict) -> tuple[dict, dict, dict]:
+    """→ (응답, 출발 끝점, 도착 끝점). db는 요청마다 쓰는 사본 (기준 시각 db.now)."""
+    if not isinstance(body, dict):
+        raise BadRequest("bad_request")
+    o, d = endpoint(body.get("origin")), endpoint(body.get("destination"))
+    t0 = time.perf_counter()
+    res = db.plan_trip({**o, "label": o["label"] or "출발"}, {**d, "label": d["label"] or "도착"},
+                       depart_at=f"{db.now:%H:%M}", date=db.now.date().isoformat())
+    sec = round(time.perf_counter() - t0, 2)
+    return {"result": res, "now": f"{db.now:%Y-%m-%d %H:%M}", "sec": sec}, o, d
+
+
+def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = "", error: str | None = None) -> dict:
+    """길찾기 기록: 끝점을 정한 방법, 정류장·검색한 장소 이름(지도·내 위치로 정한 곳은 이름도 없이), 찾은 경로 요약."""
+    def ep(e):
+        if not e:
+            return None
+        return {"how": e["how"], "name": e["label"] if e["how"] in ("stop", "search") else None, "stations": len(e["stations"])}
+    ev = {"from": ep(o), "to": ep(d), "lang": lang if lang in ("ko", "en", "zh", "ja") else None, "error": error}
+    if out:
+        r = out["result"]
+        opts = r.get("options") or []
+        ev.update(straight_km=r.get("straight_km"), n_options=len(opts), walk_only=bool(r.get("walk_min") and not opts),
+                  walk_basis=r.get("walk_basis"), sec=out["sec"])
+        if opts:
+            b = opts[0]
+            ev["best"] = {"wait_min": b["wait_min"], "total_min": b["total_min"], "transfers": b["transfers"], "routes": b["routes"]}
+    return ev
+
+
+def stop_event(card: dict) -> dict:
+    return {"station_id": card.get("station_id"), "n_routes": len(card.get("routes") or [])}

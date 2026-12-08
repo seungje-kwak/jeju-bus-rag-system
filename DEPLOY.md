@@ -56,6 +56,12 @@ gcloud run deploy jeju-bus --source . --project jeju-bus-rag-system --region asi
 - 문의처를 보이려면 `CONTACT=이메일`을 더합니다.
 - GitHub에 올릴 때마다 자동 배포하려면 Cloud Run 화면의 "저장소 연결"에서 Dockerfile 빌드를 고릅니다.
 
+### v2.2를 처음 올릴 때 (한 번만)
+
+- **배포 전에** Supabase SQL Editor에서 `supabase/schema.sql`의 `events` 표 부분(`create table if not exists public.events` ~ `grant … on public.events`)을 실행합니다. 표가 없으면 사용 기록 저장만 실패하고(서버 기록에 `사용 기록 저장 실패: HTTP 404`), 화면은 그대로 동작합니다.
+- 카카오 REST 키의 '좌표 → 주소 변환'은 장소 검색과 같은 키로 됩니다 (따로 켤 것 없음).
+- 걷기 도로망(`data/walk.db`, 약 9MB)이 이미지에 들어가 메모리가 약 20MB 늘어납니다 (로컬 측정, tasks/prd-origin-dest-walk-v2.2.md 10절). 512Mi에서 메모리 부족이 나면 `--memory 1Gi`로.
+
 ## 6. 카카오
 
 Kakao Developers → 앱 → 플랫폼 → Web → 사이트 도메인에 Cloud Run 주소(`https://jeju-bus-….run.app`)를 추가합니다.
@@ -68,6 +74,8 @@ Kakao Developers → 앱 → 플랫폼 → Web → 사이트 도메인에 Cloud 
 - [ ] "지금 제주시청에서 제주대 가는 버스 몇 분 남았어?" → 실시간은 "자료에 없습니다"라고 말하고 시간표로 답함 (지금 시스템에는 실시간 도구가 없음)
 - [ ] 화면에 저장 안내가 보이고 동의 체크박스는 없음 (2026-12-04부터 동의 확인 없이 모두 저장)
 - [ ] 질문 → Supabase `qa`에 한 줄 (전화번호·이메일은 가려짐), 👍 → `feedback`에 한 줄
+- [ ] (v2.2) 출발·도착을 정하면 경로 카드가 바로 뜸 (질문 횟수에 세지 않음), 지도를 꾹 누르면 주소 카드, 지도 오른쪽 아래 © OpenStreetMap 표시
+- [ ] (v2.2) 길찾기·정류장 카드·주소 카드 → Supabase `events`에 한 줄씩 (좌표·주소·검색어 없음)
 - [ ] 저장 안내문을 지도교수·학교 기준에 맞게 확인 (연구윤리 심의가 필요한지 포함)
 
 ## 내 컴퓨터에서 시험

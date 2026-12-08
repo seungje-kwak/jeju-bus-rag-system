@@ -43,7 +43,7 @@ def card_routes(c):
 
 
 def test_version():
-    assert A.VERSION == "v2.1.3"
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v22)이 본다
 
 
 # ---------- BusDB ----------
@@ -176,7 +176,10 @@ def test_stop_card_api(client, monkeypatch):  # noqa: F811
     d = r.json()
     assert d["name"] == "제주도청 신제주로터리" and d["toward"] and set(GROUPS) <= set(d)
     assert re.fullmatch(r"\d{2}:\d{2}", d["after"])
-    assert not called and not rows(client), "Gemini도 저장도 없어야 함"
+    assert not called, "Gemini를 부르지 않음"
+    # v2.2부터 사용 기록(events) 한 줄: 정류장 번호와 노선 수만 (질문 기록 qa는 없음)
+    (ev,) = rows(client)
+    assert ev["kind"] == "event" and ev["event"] == "stop" and ev["data"] == {"station_id": BUSY, "n_routes": len(d["routes"])}
     assert not S.HITS and not S.TOTAL, "질문 수에 세지 않음"
 
 
@@ -221,4 +224,5 @@ def test_page_rules():
     # '이 정류장 묻기'는 입력칸에 채우기만 한다 (보내기 = Gemini는 사용자가)
     ask = PAGE[PAGE.index("function askStop"):PAGE.index("function keepStopVisible")]
     assert '$("q").value =' in ask and "ask(" not in ask.replace("function askStop(", "") and "requestSubmit" not in ask
-    assert "how_stop" in PAGE and "t(locHow, { name: locName })" in PAGE
+    # v2.2: [여기서 출발]·[여기로 도착]은 출발·도착 칸을 채운다 (예전 위치 칩 대신)
+    assert 'setEp("from", stopEp(c.st))' in PAGE and 'setEp("to", stopEp(c.st))' in PAGE

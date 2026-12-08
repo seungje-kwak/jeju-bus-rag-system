@@ -16,6 +16,8 @@ scripts/*
 !scripts/server.py
 !scripts/storage.py
 !scripts/ttparse.py
+!scripts/walknet.py
+!scripts/webapi.py
 !web/
 web/*
 !web/index.html
@@ -23,6 +25,7 @@ web/*
 !data/
 data/*
 !data/bus.db
+!data/walk.db
 !data/info/
 data/info/*
 !data/info/docs.json

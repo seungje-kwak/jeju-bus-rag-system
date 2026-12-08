@@ -6,6 +6,9 @@
 - GET  /api/stops     지도 정류장 버튼용 목록 (v2.1.3, 한 번 받아 브라우저 캐시)
 - GET  /api/stops/{번호}  정류장 카드: 방면·노선·노선별 다음 출발 (v2.1.3, Gemini·저장 없음)
 - POST /api/chat      {session, message, history, lat?, lon?}
+- v2.2 (tasks/prd-origin-dest-walk-v2.2.md): POST /api/address {lat, lon}, POST /api/places {q, lat?, lon?},
+  POST /api/route {origin, destination, lang?} — Gemini 없음, 질문 수에 안 셈, 좌표·검색어가 URL에 남지 않게 POST.
+  길찾기·정류장 카드·주소 카드 사용은 events 표에 (좌표·주소·검색어 없이, 응답을 보낸 뒤)
 - POST /api/feedback  {id, rating, comment}
 - POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
 
@@ -46,7 +49,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import BackgroundTasks, FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -58,6 +61,7 @@ import build_db as B  # noqa: E402
 import busdb  # noqa: E402
 import kakao  # noqa: E402
 import lang as LG  # noqa: E402
+import webapi as WA  # noqa: E402
 from storage import Store  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -72,6 +76,7 @@ def env(name: str, default: str = "") -> str:
 DAILY_CAP = int(env("BUS_DAILY_CAP", "150"))   # 하루 전체 질문 수 (비용 상한)
 PER_MIN, PER_DAY = 6, 40                       # 한 사람
 STOP_PER_MIN = 60                              # 한 사람이 1분에 여는 정류장 카드 수 (질문 수와 따로, v2.1.3)
+RATE_PER_MIN = {"address": 30, "places": 30, "route": 20}  # v2.2 화면 기능 (질문 수와 따로, 종류별로)
 MAX_PARALLEL = 8                               # 동시에 처리하는 질문 수
 MAX_BODY = 40_000
 MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
@@ -85,6 +90,7 @@ LIMIT_LOCK = threading.Lock()
 HITS: dict[str, list[float]] = {}
 TOTAL: list[float] = []
 STOP_HITS: dict[str, list[float]] = {}
+RATE_HITS: dict[str, dict[str, list[float]]] = {k: {} for k in RATE_PER_MIN}
 
 
 @asynccontextmanager
@@ -151,6 +157,8 @@ ERRORS = {
     "busy": "지금 질문이 많습니다. 잠시 뒤에 다시 보내 주세요.",
     "failed": "답을 만들지 못했습니다. 잠시 뒤에 다시 시도해 주세요.",
     "no_stop": "정류장을 찾지 못했습니다",
+    "out_of_area": "제주 밖의 위치입니다",
+    "no_address": "주소 검색을 쓸 수 없습니다",
 }
 
 
@@ -173,6 +181,31 @@ class Chat(BaseModel):
     history: list[Turn] = Field(default_factory=list, max_length=4)
     lat: float | None = None
     lon: float | None = None
+
+
+class PointIn(BaseModel):
+    lat: float
+    lon: float
+
+
+class PlacesIn(BaseModel):
+    q: str = Field(min_length=1, max_length=50)
+    lat: float | None = None
+    lon: float | None = None
+
+
+class EndpointIn(BaseModel):
+    lat: float
+    lon: float
+    label: str = Field(default="", max_length=200)
+    how: str = Field(default="", max_length=10)
+    stations: list[str] = Field(default_factory=list, max_length=20)
+
+
+class RouteIn(BaseModel):
+    origin: EndpointIn
+    destination: EndpointIn
+    lang: str = Field(default="", max_length=8)
 
 
 class Feedback(BaseModel):
@@ -203,24 +236,41 @@ def stops():
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
-def check_stop_limit(client: str) -> bool:
-    """정류장 카드를 1분에 STOP_PER_MIN번까지 (질문 수 HITS·TOTAL과 따로 센다)."""
+def check_rate(hits: dict[str, list[float]], client: str, per_min: int) -> bool:
+    """1분에 per_min번까지 (질문 수 HITS·TOTAL과 따로, 종류마다 hits를 따로 센다)."""
     now = time.time()
     key = hashlib.sha256((SALT + client).encode()).hexdigest()[:16]
     with LIMIT_LOCK:
-        for k in [k for k, v in STOP_HITS.items() if v[-1] <= now - 60]:
-            del STOP_HITS[k]
-        xs = [t for t in STOP_HITS.get(key, []) if t > now - 60]
-        if len(xs) >= STOP_PER_MIN:
+        for k in [k for k, v in hits.items() if v[-1] <= now - 60]:
+            del hits[k]
+        xs = [t for t in hits.get(key, []) if t > now - 60]
+        if len(xs) >= per_min:
             return False
-        STOP_HITS[key] = xs + [now]
+        hits[key] = xs + [now]
     return True
 
 
+def check_stop_limit(client: str) -> bool:
+    """정류장 카드를 1분에 STOP_PER_MIN번까지 (v2.1.3)."""
+    return check_rate(STOP_HITS, client, STOP_PER_MIN)
+
+
+def person_of(request: Request) -> str:
+    """화면이 머리글 X-Bus-Session에 넣은 대화 번호 → 질문 저장(person)과 같은 방법의 임의 번호. 없으면 '-'."""
+    sid = (request.headers.get("x-bus-session") or "")[:64]
+    return hashlib.sha256((SURVEY_SALT + sid).encode()).hexdigest()[:10] if sid else "-"
+
+
+def save_event(person: str, kind: str, data: dict) -> None:
+    """events 한 줄 (응답을 보낸 뒤 BackgroundTasks로). 좌표·주소·검색어·IP는 data에 없다 (webapi.*_event)."""
+    STATE["store"].save_event({"person": person, "kind": kind, "data": data, "version": A.VERSION,
+                               "revision": env("K_REVISION") or None})
+
+
 @app.get("/api/stops/{station_id}")
-def stop_card(station_id: str, request: Request):
-    """정류장 카드 (4-3절): 방면·노선·노선별 다음 출발, 시간표 기준. Gemini를 부르지 않고 저장하지 않는다.
-    공개 서버는 기준 시각을 받지 않고 서버 시각을 쓴다."""
+def stop_card(station_id: str, request: Request, background: BackgroundTasks):
+    """정류장 카드 (4-3절): 방면·노선·노선별 다음 출발, 시간표 기준. Gemini를 부르지 않는다.
+    v2.2부터 사용 기록(events)에 정류장 번호와 노선 수만 남긴다. 공개 서버는 기준 시각을 받지 않고 서버 시각을 쓴다."""
     if not re.fullmatch(r"\d{9}", station_id):
         return fail("bad_request", 400)
     if not check_stop_limit(client_ip(request)):
@@ -230,7 +280,62 @@ def stop_card(station_id: str, request: Request):
         card = db.stop_card(station_id, after=f"{db.now:%H:%M}", date=db.now.date().isoformat())
     finally:
         db.con.close()
-    return card if card else fail("no_stop", 404)
+    if not card:
+        return fail("no_stop", 404)
+    background.add_task(save_event, person_of(request), "stop", WA.stop_event(card))  # v2.2: 열어 본 정류장
+    return card
+
+
+@app.post("/api/address")
+def address(body: PointIn, request: Request, background: BackgroundTasks):
+    """좌표 → 주소 (v2.2 4-5절, 카카오). 시·동 이름만 저장."""
+    try:
+        WA.point(body.lat, body.lon)
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+    if not check_rate(RATE_HITS["address"], client_ip(request), RATE_PER_MIN["address"]):
+        return fail("too_fast", 429)
+    try:
+        res = WA.address(body.lat, body.lon)
+    except Exception as e:  # noqa: BLE001 — 좌표는 찍지 않음
+        print(f"주소 오류 {type(e).__name__}", flush=True)
+        background.add_task(save_event, person_of(request), "address", WA.address_event(None, "no_address"))
+        return fail("no_address", 503)
+    background.add_task(save_event, person_of(request), "address", WA.address_event(res))
+    return res
+
+
+@app.post("/api/places")
+def places(body: PlacesIn, request: Request):
+    """이름 → 정류장 묶음 + 카카오 장소 (v2.2 4-8절). 입력 중 글자마다 불리므로 저장하지 않는다."""
+    if not check_rate(RATE_HITS["places"], client_ip(request), RATE_PER_MIN["places"]):
+        return fail("too_fast", 429)
+    try:
+        return WA.places(STATE["db"], body.q, body.lat, body.lon)
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+
+
+@app.post("/api/route")
+def route(body: RouteIn, request: Request, background: BackgroundTasks):
+    """출발·도착 끝점 → 경로 (v2.2 4-9절). Gemini 없음, 질문 수·하루 한도에 안 셈. 공개 서버는 서버 시각."""
+    try:
+        o, d = WA.endpoint(body.origin.model_dump()), WA.endpoint(body.destination.model_dump())
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+    if not check_rate(RATE_HITS["route"], client_ip(request), RATE_PER_MIN["route"]):
+        return fail("too_fast", 429)
+    db = request_db()
+    try:
+        out, o, d = WA.route(db, {"origin": body.origin.model_dump(), "destination": body.destination.model_dump()})
+    except Exception as e:  # noqa: BLE001
+        print(f"길찾기 오류 {type(e).__name__}", flush=True)
+        background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, None, body.lang, "failed"))
+        return fail("failed", 500)
+    finally:
+        db.con.close()
+    background.add_task(save_event, person_of(request), "route", WA.route_event(o, d, out, body.lang))
+    return out
 
 
 @app.post("/api/reset")

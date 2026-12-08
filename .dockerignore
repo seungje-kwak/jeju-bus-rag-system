@@ -13,7 +13,10 @@
 !scripts/server.py
 !scripts/storage.py
 !scripts/ttparse.py
+!scripts/walknet.py
+!scripts/webapi.py
 !web/index.html
 !web/i18n.json
 !data/bus.db
+!data/walk.db
 !data/info/docs.json

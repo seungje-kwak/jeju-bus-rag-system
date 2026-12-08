@@ -5,6 +5,8 @@ plan() = 출발 접근(걷기) → 라운드 k마다 버스 1번 더 타기 → 
 
 - 왕복 회차(302 등)는 DB에서 구간 2개(trip_id, trip_id#1)로 나뉘어 있으므로 여기서 하나로 잇는다(갈아타지 않음).
 - 걷는 시간 = 직선거리 × 1.3 ÷ 75m/분 (시속 4.5km), 환승 여유 최소 5분, 환승 걷기 300m 이내.
+  v2.2: 보행망(walknet, data/walk.db)이 있으면 환승 걷기는 도로 거리 400m 이하 정류장 쌍, 걷는 분 = 도로 거리 ÷ 75m
+  (1.3을 곱하지 않음). 길에 붙이지 못한 정류장만 예전 방식. 걷기 단계마다 basis = "road" | "straight".
   (환승 여유: 앞 버스에서 내려 갈아탈 정류장에 닿은 뒤(걷기 포함) 다음 버스 출발까지 최소 시간)
 """
 
@@ -31,7 +33,13 @@ def haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 
 
 def walk_min(meters: float) -> int:
+    """직선거리로 걷는 분 (돌아가는 몫 1.3을 곱함)."""
     return max(1, math.ceil(meters * DETOUR / WALK_M_PER_MIN))
+
+
+def walk_min_road(meters: float) -> int:
+    """도로 거리로 걷는 분 (v2.2, 이미 길을 따라 잰 거리이므로 1.3을 곱하지 않음)."""
+    return max(1, math.ceil(meters / WALK_M_PER_MIN))
 
 
 @dataclass
@@ -52,8 +60,9 @@ class Pattern:
 
 
 class Network:
-    def __init__(self, stations: dict[str, dict], rows, trip_meta: dict[str, dict]):
-        """rows: (trip_id, route_id, ord, station_id, minute, est) — trip_id, 구간, ord 순서로 정렬된 것."""
+    def __init__(self, stations: dict[str, dict], rows, trip_meta: dict[str, dict], foot=None):
+        """rows: (trip_id, route_id, ord, station_id, minute, est) — trip_id, 구간, ord 순서로 정렬된 것.
+        foot: (정류장 → [(옆 정류장, 도로 m)], 길에 붙인 정류장 집합) — 보행망의 환승 걷기 (v2.2). None이면 직선 방식."""
         self.stations = stations
         seqs: dict[str, list] = defaultdict(list)
         for trip_id, route_id, _ord, sid, minute, est in rows:
@@ -82,18 +91,26 @@ class Network:
         for pi, p in enumerate(self.patterns):
             for i, s in enumerate(p.stops):
                 self.stop_patterns[s].append((pi, i))
-        self.foot = self._footpaths()
+        self.foot = self._footpaths(foot)
         self.n_trips = sum(len(p.trips) for p in self.patterns)
 
-    def _footpaths(self) -> dict[str, list[tuple[str, int, int]]]:
+    def _footpaths(self, road=None) -> dict[str, list[tuple[str, int, int, str]]]:
+        """정류장 → [(걸어갈 정류장, 걷는 분, m, 'road' | 'straight')]."""
         cell = 0.004  # 약 400m 격자
         grid: dict[tuple, list[str]] = defaultdict(list)
         used = [s for s in self.stop_patterns if s in self.stations]
         for s in used:
             st = self.stations[s]
             grid[(int(st["lat"] / cell), int(st["lon"] / cell))].append(s)
-        foot: dict[str, list[tuple[str, int, int]]] = defaultdict(list)
+        foot: dict[str, list[tuple[str, int, int, str]]] = defaultdict(list)
+        pairs, snapped = road if road else ({}, set())
+        in_use = set(used)
         for s in used:
+            if s in snapped:  # 보행망: 도로 거리 400m 이하 쌍 (build_walk.py가 미리 잼)
+                for s2, m in pairs.get(s, []):
+                    if s2 in in_use:
+                        foot[s].append((s2, walk_min_road(m), int(m), "road"))
+                continue
             a = self.stations[s]
             gx, gy = int(a["lat"] / cell), int(a["lon"] / cell)
             for dx in (-1, 0, 1):
@@ -104,7 +121,7 @@ class Network:
                         b = self.stations[s2]
                         d = haversine(a["lat"], a["lon"], b["lat"], b["lon"])
                         if d <= FOOT_RADIUS:
-                            foot[s].append((s2, walk_min(d), round(d)))
+                            foot[s].append((s2, walk_min(d), round(d), "straight"))
         return foot
 
     @staticmethod
@@ -156,12 +173,12 @@ class Network:
                             if cand is not None and (trip is None or cand.times[i] < trip.times[i]):
                                 trip, board = cand, i
             for s in list(marked):
-                for s2, w, m in self.foot.get(s, []):
+                for s2, w, m, basis in self.foot.get(s, []):
                     t = tau[k][s] + w
                     if t < tau[k][s2] and t < best[s2]:
                         tau[k][s2] = t
                         best[s2] = t
-                        parent[k][s2] = ("walk", s, w, m)
+                        parent[k][s2] = ("walk", s, w, m, basis)
                         marked.add(s2)
             # 이번 라운드 도착
             cand = None
@@ -186,7 +203,7 @@ class Network:
                 legs.append({"type": "walk_access", "to": s, "minutes": pr[1], "meters": pr[2]})
                 break
             if pr[0] == "walk":
-                legs.append({"type": "walk_transfer", "from": pr[1], "to": s, "minutes": pr[2], "meters": pr[3]})
+                legs.append({"type": "walk_transfer", "from": pr[1], "to": s, "minutes": pr[2], "meters": pr[3], "basis": pr[4]})
                 s = pr[1]
                 continue
             _, pi, trip, b, a = pr

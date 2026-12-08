@@ -10,11 +10,13 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # server.py가 쓰는 것만 (build_db·ttparse는 이름 비교 함수 때문에 필요)
 COPY scripts/agent.py scripts/build_db.py scripts/busdb.py scripts/businfo.py scripts/fares.py scripts/kakao.py scripts/lang.py scripts/planner.py \
-     scripts/server.py scripts/storage.py scripts/ttparse.py scripts/
+     scripts/server.py scripts/storage.py scripts/ttparse.py scripts/walknet.py scripts/webapi.py scripts/
 COPY web/index.html web/i18n.json web/
 COPY data/bus.db data/
 # v2.1: 공식 이용 안내 (scripts/collect_info.py가 만듦)
 COPY data/info/docs.json data/info/
+# v2.2: 걷기 도로망 (OpenStreetMap, ODbL — scripts/build_walk.py가 만듦). 없으면 서버는 직선 거리로 계산
+COPY data/walk.db data/
 
 RUN useradd --create-home --uid 10001 app
 USER app

@@ -4,8 +4,9 @@
 Gemini가 질문을 읽고 도구를 고르면, 시간표 DB(`data/bus.db`)가 경로와 시각을 계산합니다. 노선·시각은 도구 결과에서만 답하고, 지어내지 않습니다.
 
 - 시간표 기준 경로 찾기 (걷기·탑승·환승·도착 시각), 정류장 다음 차, 노선 첫차·막차
+- 출발·도착 칸으로 바로 길찾기 (Gemini를 쓰지 않음), 지도를 꾹 누르면 주소, 걷는 거리는 실제 길(OpenStreetMap) 기준
 - 카카오 장소 검색과 지도
-- 연구용 저장: 모든 질문과 답을 저장 (화면에 안내, 이름·IP·좌표 없이, 전화번호·이메일은 가림, Supabase)
+- 연구용 저장: 모든 질문과 답, 화면 사용 기록(길찾기·정류장·주소 카드)을 저장 (화면에 안내, 이름·IP·좌표·주소·검색어 없이, 전화번호·이메일은 가림, Supabase)
 - 실시간 도착 정보는 없습니다 (시간표 기준)
 
 ## 구조
@@ -16,11 +17,14 @@ Gemini가 질문을 읽고 도구를 고르면, 시간표 DB(`data/bus.db`)가 �
 | `scripts/agent.py` | Gemini 함수 호출 에이전트 |
 | `scripts/busdb.py` · `planner.py` | 도구: 정류장 찾기, 다음 차, 노선 정보, 경로 탐색 |
 | `scripts/build_db.py` · `ttparse.py` | 정류장 이름 비교 (DB를 만들 때 쓴 코드) |
-| `scripts/kakao.py` · `storage.py` | 카카오 장소 검색, Supabase 저장 |
+| `scripts/kakao.py` · `storage.py` | 카카오 장소 검색·주소, Supabase 저장 |
+| `scripts/webapi.py` | 화면 기능 API (주소, 이름 검색, 바로 길찾기) 계산 |
+| `scripts/walknet.py` · `build_walk.py` | 걷기 도로망 읽기·최단 거리, 도로망 만들기 |
 | `web/index.html` | 채팅 + 카카오 지도 화면 |
 | `data/bus.db` | 정류소·노선·시간표 SQLite (2026-12-01 기준) |
+| `data/walk.db` | 걷기 도로망 SQLite (OpenStreetMap, ODbL — 아래 '자료') |
 | `supabase/schema.sql` | 저장 표 |
-| `tests/test_server.py` | 서버 시험 (Gemini·카카오·Supabase를 부르지 않음) |
+| `tests/` | 시험 (Gemini·카카오·Supabase를 부르지 않음) |
 
 ## 내 컴퓨터에서 실행
 
@@ -46,3 +50,4 @@ Cloud Run(서울) + Supabase. 순서는 [DEPLOY.md](DEPLOY.md).
 
 - 정류소·노선·경유 정류소: 제주 버스정보 공공 오픈API (busopen.jeju.go.kr)
 - 시간표: 제주버스정보시스템 노선별 시간표 엑셀 199개 묶음
+- 걷기 도로망 `data/walk.db`: © OpenStreetMap 기여자. [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/)로 쓸 수 있으며, 이 파일도 같은 ODbL을 따릅니다. 제주 범위의 길(`highway`)을 Overpass API로 받아 `scripts/build_walk.py`로 만들었습니다 (받은 날짜·조건은 파일 안 `meta` 표). 시간표 DB(`data/bus.db`)와는 따로 둔 별개 자료입니다.

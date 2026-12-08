@@ -25,6 +25,9 @@
 !/scripts/server.py
 !/scripts/storage.py
 !/scripts/ttparse.py
+!/scripts/walknet.py
+!/scripts/webapi.py
+!/scripts/build_walk.py
 
 !/web/
 /web/*
@@ -34,6 +37,7 @@
 !/data/
 /data/*
 !/data/bus.db
+!/data/walk.db
 !/data/info/
 /data/info/*
 !/data/info/docs.json
@@ -50,6 +54,7 @@
 !/tests/test_v211.py
 !/tests/test_v212.py
 !/tests/test_v213.py
+!/tests/test_v22.py
 
 # 비밀 값 — 위 목록과 상관없이 절대 올리지 않음
 .env

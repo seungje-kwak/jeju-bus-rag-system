@@ -1,4 +1,5 @@
 """공개 서비스의 저장: Supabase(Postgres)의 REST API로 질문·답·의견과 하루 사용량을 남긴다 (DESIGN_v2.md 10-10).
+v2.2부터 질문 없이 쓴 길찾기·정류장 카드·주소 카드 사용도 events 표에 (좌표·주소 없이).
 
 - 표와 권한은 supabase/schema.sql. 서버만 쓰는 비밀 키(SUPABASE_SECRET_KEY)로 접근하고, 브라우저는 Supabase에 직접 붙지 않는다.
 - SUPABASE_URL이 없으면(내 컴퓨터에서 개발할 때) data/logs/survey.jsonl 파일에 남긴다.
@@ -59,6 +60,26 @@ class Store:
             return False
         if r.status_code >= 300:
             print(f"저장 실패: HTTP {r.status_code}", flush=True)  # 본문에는 질문이 들어 있을 수 있어 찍지 않음
+        return r.status_code < 300
+
+    def save_event(self, row: dict) -> bool:
+        """웹 사용 기록 한 줄 (v2.2 events 표: 길찾기·정류장 카드·주소 카드, tasks/prd-origin-dest-walk-v2.2.md 4-13).
+        좌표·주소·검색어·IP는 부르는 쪽이 넣지 않는다. 실패해도 False만 돌려준다 (응답은 이미 나감)."""
+        if not self.remote:
+            try:
+                self._append({"kind": "event", "created_at": datetime.now().isoformat(timespec="seconds"), "event": row["kind"],
+                              **{k: v for k, v in row.items() if k != "kind"}})
+            except OSError as e:
+                print(f"사용 기록 저장 실패: {type(e).__name__}", flush=True)
+                return False
+            return True
+        try:
+            r = self._post("events", row)
+        except requests.RequestException as e:
+            print(f"사용 기록 저장 실패: {type(e).__name__}", flush=True)
+            return False
+        if r.status_code >= 300:
+            print(f"사용 기록 저장 실패: HTTP {r.status_code}", flush=True)
         return r.status_code < 300
 
     def save_feedback(self, qa_id: str, rating: str, comment: str) -> str:

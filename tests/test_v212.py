@@ -23,7 +23,7 @@ MOBILE_CSS = PAGE[PAGE.index("@media (max-width: 820px)"):]
 
 
 def test_version():
-    assert A.VERSION.startswith("v2.1")  # 정확한 값은 마지막 버전의 시험(test_v213)이 본다
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v22)이 본다
 
 
 def test_new_keys_in_every_language():
@@ -37,7 +37,8 @@ def test_new_keys_in_every_language():
 def test_aria_keys_exist():
     """data-i18n-aria는 test_v211의 키 검사 정규식에 없으므로 여기서 본다."""
     used = set(re.findall(r'data-i18n-aria="(\w+)"', PAGE))
-    assert {"sheet_handle", "lang_label", "loc_clear", "map_show", "reset", "gps_title", "pick_title"} <= used
+    # v2.2: 위치 칩의 지우기(loc_clear) → 출발·도착 칸의 지우기(ep_clear)
+    assert {"sheet_handle", "lang_label", "ep_clear", "map_show", "reset", "gps_title", "pick_title"} <= used
     assert not used - set(I18N["ko"])
 
 
