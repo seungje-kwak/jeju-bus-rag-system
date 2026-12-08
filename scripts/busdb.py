@@ -591,8 +591,11 @@ class BusDB:
             if not ids or (ids[0], ids[-1]) in ends:
                 continue
             ends.add((ids[0], ids[-1]))
+            path = [[self.stations[s]["lat"], self.stations[s]["lon"]] for s in ids if s in self.stations]
+            # v2.2.3: 선 고르기 칩에 "어디서 → 어디로"를 쓰도록 첫 정류장 이름(from)과 정류장 수(n)
+            first = next((s for s in ids if s in self.stations), None)
             out.append({"route": self.route_meta[rid]["num"], "to": self.route_meta[rid]["sub"],
-                        "path": [[self.stations[s]["lat"], self.stations[s]["lon"]] for s in ids if s in self.stations]})
+                        "from": self.stations[first]["name"] if first else "", "n": len(path), "path": path})
             if len(out) >= max_lines:
                 break
         return out

@@ -3,6 +3,7 @@
 v2.1: 요금·환승 할인·이용 안내(bus_fare, bus_info, plan_trip의 fare)와 다국어 답(질문한 언어, 한국어 원문 병기).
 v2.2.2: 도착 시각 기준(plan_trip arrive_by), 화면에서 정한 시각(when), 좌표를 LLM에 주지 않고 답에서도 가림,
         실제 질문에서 틀린 유형의 규칙 21~27 (tasks/prd-questions-time-lang-v2.2.2.md 4-7절).
+v2.2.3: 화면만 고침 (지도 이름표·노선 선·휴대폰 키보드). 에이전트 규칙은 그대로, 버전 표시만.
 
 질문 → Gemini가 도구를 골라 부름 → busdb가 DB로 계산 → 결과를 보고 다시 도구 또는 답.
 대화를 이어 갈 수 있음(되묻기에 답하기). 실행 기록은 data/logs/agent_runs.jsonl.
@@ -37,7 +38,7 @@ LOG = ROOT / "data" / "logs" / "agent_runs.jsonl"
 PRICE = {"input": 0.25, "output": 1.50}  # 달러 / 100만 토큰 (v1 DESIGN.md 2-2)
 MAX_ROUNDS = 6
 RESULT_CHARS = 6000
-VERSION = "v2.2.2"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
+VERSION = "v2.2.3"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
 # 도구 없이 말하면 지어낸 것으로 보는 사실: 시각, 노선 번호, 요금 (v2.1: 영어·중국어·일본어 표기와 요금 추가)
 FACT_RE = re.compile(r"\d{1,2}:\d{2}|\d{2,4}(?:-\d{1,2})?번|\d[\d,]*\s*(?:원|won\b|KRW)|₩\s*\d"
                      r"|\b(?:bus|route|line|no\.)\s*#?\d{2,4}\b|\d{2,4}(?:-\d{1,2})?\s*(?:路|番|號|号)", re.I)

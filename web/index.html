@@ -88,12 +88,46 @@
   /* 모바일에서만 쓰는 것: 데스크톱에서는 숨김 */
   .handle, .sheethead, .peekroute, .locchip, .fabs, .mapstrip { display: none; }
   /* 지도 위 표시 */
-  .pin { display: flex; flex-direction: column; align-items: center; transform: translateY(-2px); pointer-events: none; }
-  .pin .lbl { background: #fff; border: 2px solid var(--c, var(--ink)); color: var(--ink); border-radius: 8px; padding: 2px 7px;
+  /* 핀 (v2.2.3, tasks/prd-map-overlap-keyboard-v2.2.3.md 4-2): 크기 0인 기준점이 지점이고, 점은 그 한가운데,
+     이름표는 at-n(위)·at-e(오른쪽)·at-w(왼쪽)·at-s(아래)·at-ne·at-nw·at-se·at-sw(대각선) 중 placeLabels()가 고른 자리.
+     short면 첫 줄만, mini면 점만 */
+  .pin { position: relative; width: 0; height: 0; pointer-events: none; }
+  .pin .lbl { position: absolute; background: #fff; border: 2px solid var(--c, var(--ink)); color: var(--ink); border-radius: 8px; padding: 2px 7px;
               font: 600 12px/1.35 -apple-system, "Malgun Gothic", sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
   .pin .lbl small { font-weight: 400; color: var(--muted); }
-  .pin .dot { width: 12px; height: 12px; margin-top: 3px; border-radius: 50%; background: var(--c, var(--ink)); border: 2px solid #fff;
-              box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  .pin.at-n .lbl { left: 0; bottom: 10px; transform: translateX(-50%); }
+  .pin.at-s .lbl { left: 0; top: 10px; transform: translateX(-50%); }
+  .pin.at-e .lbl { left: 10px; top: 0; transform: translateY(-50%); }
+  .pin.at-w .lbl { right: 10px; top: 0; transform: translateY(-50%); }
+  .pin.at-ne .lbl { left: 4px; bottom: 10px; } .pin.at-nw .lbl { right: 4px; bottom: 10px; }
+  .pin.at-se .lbl { left: 4px; top: 10px; } .pin.at-sw .lbl { right: 4px; top: 10px; }
+  .pin.mini .lbl { display: none; }
+  .pin .dot { position: absolute; left: 0; top: 0; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%;
+              background: var(--c, var(--ink)); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
+  /* 환승: 점 왼쪽 반은 앞 버스 색, 오른쪽 반은 다음 버스 색. 둘째 줄(정류장)은 길면 말줄임 */
+  .pin.xfer .dot { width: 14px; height: 14px; background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%); }
+  .pin.xfer .lbl small { display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
+  .pin.short .lbl br, .pin.short .lbl small { display: none; }  /* 자리가 모자라면 첫 줄만 (환승 규칙보다 뒤에) */
+  /* 노선 선의 방향 꺾쇠, 선 고르기 칩·지도 범례 (v2.2.3 US-005 ~ US-007) */
+  .arrow { position: relative; width: 0; height: 0; pointer-events: none; }
+  .arrow svg { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; display: block; }
+  #map div:has(> .arrow) { pointer-events: none; }
+  .lchips { margin-top: 8px; }
+  .lchip { display: inline-flex; align-items: center; gap: 5px; max-width: 100%; text-align: left; border-radius: 10px; }
+  .lchip i, .linelegend i { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.2); }
+  .lchip[aria-pressed="true"] { font-weight: 600; }
+  .linelegend { position: absolute; left: 12px; bottom: 36px; z-index: 6; max-width: min(380px, calc(100% - 80px)); background: #fff;
+                border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.25); font-size: 12.5px; overflow: hidden; }
+  .linelegend[hidden], .linelegend .lg-list[hidden] { display: none; }
+  .linelegend button { display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; text-align: left; border: 0; border-radius: 0;
+                       background: none; padding: 6px 10px; font-size: 12.5px; }
+  .linelegend button:hover { background: #f1f5ff; }
+  .lg-list { border-bottom: 1px solid var(--line); }
+  .lg-item[aria-pressed="true"] { font-weight: 700; background: var(--accent-soft); }
+  .lg-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lg-cur .lg-name { font-weight: 600; }
+  .lg-more { flex: none; color: var(--muted); white-space: nowrap; }
+  .stopsheet:not([hidden]) ~ .linelegend { display: none; }  /* 휴대폰 하단 카드가 열리면 범례는 숨김 */
   .pin.start { --c: #0f8a5f; } .pin.end { --c: #c62828; } .pin.place { --c: #7c3aed; } .pin.stop { --c: #475569; }
   .pin.stop .lbl { font-weight: 500; }
   .me-dot { width: 16px; height: 16px; border-radius: 50%; background: #1d5bd8; border: 3px solid #fff; box-shadow: 0 0 0 6px rgba(29,91,216,.22);
@@ -212,6 +246,9 @@
   .stophint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 5px 12px; border-radius: 999px;
               background: rgba(23,32,51,.78); color: #fff; font-size: 12.5px; white-space: nowrap; pointer-events: none; }
   .stophint[hidden] { display: none; }
+  /* 키보드 진단 표시 (?kbdebug=1, v2.2.3 US-008): 누르기를 가로채지 않음 */
+  .kbdebug { position: fixed; left: 4px; top: 4px; z-index: 9999; max-width: calc(100% - 8px); padding: 4px 6px; border-radius: 6px;
+             background: rgba(23,32,51,.8); color: #fff; font: 11px/1.35 ui-monospace, Consolas, monospace; white-space: pre; pointer-events: none; }
 
   /* ---------- 모바일: 지도 + 아래에서 끌어올리는 대화 시트 (tasks/prd-mobile-ui-v2.1.2.md) ----------
      시트 높이 --sheet-h, 지도 높이 --map-h는 JS가 정한다. 화면 높이는 보이는 높이(--vvh, 화면 키보드 제외) */
@@ -286,6 +323,9 @@
     /* 정류장 하단 카드: 지도 아래쪽, 시트 바로 위 (지도는 시트의 둥근 모서리 밑까지 14px 더 내려가 있음) */
     .stopsheet:not([hidden]) { display: block; position: absolute; left: 8px; right: 8px; bottom: 22px; z-index: 8; }
     .stopsheet .stopcard { width: auto; max-height: calc(var(--map-h, 400px) * 0.45); }
+    /* 노선 범례: 지도 왼쪽 아래 (출처 줄과 시트 겹침 위), 누르는 높이 44px */
+    .linelegend { left: 8px; bottom: 40px; max-width: calc(100% - 16px); }
+    .linelegend button { min-height: 44px; }
     .stopcard button { min-height: 44px; }
     .stopcard .sc-x { width: 44px; height: 44px; }
     .stophint { top: max(12px, env(safe-area-inset-top)); max-width: calc(100% - 140px); overflow: hidden; text-overflow: ellipsis; }
@@ -378,6 +418,7 @@
     <div class="pickhint" id="pickHint" data-i18n="pick_hint2">지도를 눌러 출발지나 도착지를 고르세요</div>
     <div class="stophint" id="stopHint" data-i18n="stop_zoom_hint" hidden>더 확대하면 정류장을 누를 수 있어요</div>
     <div class="stopsheet" id="stopSheet" hidden></div>
+    <div class="linelegend" id="lineLegend" role="group" hidden></div>
     <div class="osmcredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" data-i18n="osm_credit">© OpenStreetMap 기여자</a></div>
     <div class="maperr" id="mapErr"></div>
   </section>
@@ -389,6 +430,7 @@ const I18N = {{I18N}};  // 서버가 채움: 화면 글 사전 web/i18n.json (DE
 const STOPS_V = "{{STOPS_V}}";  // 서버가 채움: 정류장 목록 판 (DB를 만든 시각, 브라우저 캐시 구분)
 const LANGS = ["ko", "en", "zh", "ja"];
 const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
+const XFER_JOIN_M = 200;  // 환승: 내린 곳과 다시 탈 곳이 이 거리 안이면 이름표 하나로 (v2.2.3 US-002)
 const WALK = "#6b7486";
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
@@ -440,7 +482,7 @@ function relayoutMap() {
 function setMapH(px, refit = true) {
   mapH = px; app.style.setProperty("--map-h", px + "px");
   if (!map) return;
-  map.relayout();
+  map.relayout(); schedulePlace();
   if (refit && lastPts && !userPanned) fit(lastPts);  // 사용자가 지도를 옮기지 않았으면 경로가 다 보이게 다시 맞춤
 }
 function setSheet(state, instant = false) {
@@ -460,6 +502,7 @@ function setSheet(state, instant = false) {
   // 지도가 커질 때는 바로(내려가는 시트가 덮음), 작아질 때는 시트가 다 올라온 뒤에: 지도와 시트 사이에 빈 틈이 생기지 않게
   if (instant || REDUCED.matches || target >= mapH) setMapH(target);
   else mapTimer = setTimeout(() => setMapH(target), 220);
+  kbShow();
 }
 function refreshSheet() { if (isMobile()) setSheet(SHEET); }  // 시트 안 내용(안내·위치 칩)이 바뀐 뒤 높이 다시 계산
 /* 끌기: 손잡이와 시트 머리 줄에서만. 손을 떼면 가까운 단계로, 빠르게 튕기면 그 방향 다음 단계로 */
@@ -475,7 +518,7 @@ function dragMove(e) {
   if (!drag || e.pointerId !== drag.id) return;
   const dy = e.clientY - drag.y0;
   if (!drag.moved && Math.abs(dy) < 6) return;
-  if (!drag.moved) { drag.moved = true; app.classList.add("dragging"); }
+  if (!drag.moved) { drag.moved = true; app.classList.add("dragging"); blurField("drag"); }  // 시트를 끌면 입력을 끝낸다 (v2.2.3 FR-25)
   const hs = sheetHeights(), h = Math.max(hs.peek, Math.min(hs.full, drag.h0 - dy));
   const dt = e.timeStamp - drag.t;
   if (dt > 0) drag.v = (e.clientY - drag.y) / dt;  // + 아래로, px/ms
@@ -510,6 +553,9 @@ $("handle").onclick = () => {
   setSheet(SHEET === "peek" ? "half" : SHEET === "half" ? "full" : "half");
 };
 $("mapStrip").onclick = () => setSheet("half");
+/* 지도 영역(지도·둥근 버튼·정류장 버튼·지도 띠)에 손가락이 닿으면 입력을 끝낸다 (v2.2.3 FR-25, 안전망: 화면 높이가 바뀌지 않는 떠 있는 키보드).
+   잡기 단계에서 들어서 카카오 지도가 터치를 막아도 먼저 실행된다. 마우스(PC)는 그대로 */
+$("mapwrap").addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") blurField("map"); }, true);
 $("peekRoute").onclick = () => setSheet("half");
 /* 화면 키보드: 보이는 높이(visualViewport)에 앱 높이를 맞춘다. 안드로이드 Chrome은 meta의 interactive-widget으로도 줄어든다 */
 function syncViewport() {
@@ -517,7 +563,71 @@ function syncViewport() {
   document.documentElement.style.setProperty("--vvh", (vv ? vv.height : innerHeight) + "px");
   document.documentElement.style.setProperty("--vvt", (vv ? vv.offsetTop : 0) + "px");
 }
-function onViewportResize() { syncViewport(); if (isMobile() && !drag) setSheet(SHEET, true); }
+/* 키보드를 내리면 입력도 끝낸다 (v2.2.3, tasks/prd-map-overlap-keyboard-v2.2.3.md 1-3, 4-4).
+   안드로이드(삼성 인터넷 등)는 뒤로 가기 키로 키보드를 내려도 입력칸 초점이 남아, 지도를 누르면 키보드가 다시 뜬다.
+   kbStep: 같은 화면 폭에서 본 가장 큰 높이(base)보다 150px(또는 20%) 넘게 작으면 키보드가 열린 것. 폭이 바뀌면(돌리기) 새로 잰다 */
+function kbStep(st, width, height) {
+  if (!st || Math.abs(width - st.w) > 40) return { st: { w: width, base: height, open: false }, closed: false };
+  const base = Math.max(st.base, height), open = base - height > Math.max(150, base * 0.2);
+  return { st: { w: width, base, open }, closed: st.open && !open };
+}
+const vvH = () => (window.visualViewport ? visualViewport.height : innerHeight);
+let kb = kbStep(null, innerWidth, vvH()).st, blurWhy = null, lift = null;  // lift: 입력칸 초점 때문에 시트를 전체로 올렸으면 {prev}
+const TEXT_TYPES = new Set(["text", "search", "time", "number", "email", "tel", "url"]);
+const isTextField = (el) => !!el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TEXT_TYPES.has(el.type)));
+function blurField(why) {  // 글 입력칸에 초점이 있으면 뺀다. why(kb·map·drag)는 blur 처리기가 그 자리에서 읽는다
+  const el = document.activeElement;
+  if (!isTextField(el)) return false;
+  blurWhy = why;
+  try { el.blur(); } finally { blurWhy = null; }
+  kbNote("blur", why);
+  return true;
+}
+function liftSheet() {  // 휴대폰에서 입력칸을 누르면 시트를 전체로 (화면 키보드에 가리지 않게). 올리기 전 단계를 기억
+  if (!isMobile() || !TOUCH.matches) return;
+  if (SHEET !== "full") { lift = { prev: SHEET }; setSheet("full"); }
+}
+function sheetBack() {  // 기억한 단계로 바로 되돌린다 (후보를 골랐거나 후보 목록을 닫음)
+  const L = lift; lift = null;
+  if (L && isMobile() && SHEET === "full") setSheet(L.prev);
+}
+function fieldBlurred(why) {  // 입력칸 blur: 끌어서 뺐으면 사용자가 끈 단계 그대로, 아니면 150ms 뒤 다른 입력칸으로 옮기지 않았을 때 되돌린다
+  const L = lift;
+  if (!L) return;
+  if (why === "drag") { lift = null; return; }
+  setTimeout(() => {
+    if (lift !== L || isTextField(document.activeElement)) return;  // 질문을 보냈거나(ask가 지움) 다른 칸으로 옮김
+    sheetBack();
+  }, 150);
+}
+/* 진단 표시 (?kbdebug=1, US-008): 초점·높이·키보드 판정·시트 단계·마지막으로 초점을 뺀 이유·마지막으로 누른 곳. 아무것도 보내거나 저장하지 않음 */
+const KBDEBUG = /[?&]kbdebug=1(?:&|$)/.test(location.search);
+const kbLog = { blur: "", tap: "" };
+function kbNote(k, v) { if (KBDEBUG) { kbLog[k] = v; kbShow(); } }
+function kbShow() {
+  if (!KBDEBUG) return;
+  let el = $("kbDebug");
+  if (!el) { el = document.createElement("div"); el.id = "kbDebug"; el.className = "kbdebug"; document.body.appendChild(el); }
+  const a = document.activeElement, name = !a || a === document.body ? "-" : a.id ? "#" + a.id : a.tagName.toLowerCase();
+  el.textContent = `focus ${name}\nvv ${Math.round(vvH())} · inner ${innerHeight} · base ${Math.round(kb.base)}\n`
+    + `kb ${kb.open ? "OPEN" : "closed"} · sheet ${SHEET}${lift ? " (lift " + lift.prev + ")" : ""}\nblur ${kbLog.blur || "-"}\ntap ${kbLog.tap || "-"}`;
+}
+if (KBDEBUG) {
+  document.addEventListener("focusin", kbShow);
+  document.addEventListener("focusout", () => setTimeout(kbShow, 0));
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.target.closest("[id]");
+    kbNote("tap", `${e.pointerType} ${t ? "#" + t.id : e.target.tagName.toLowerCase()}`);
+  }, true);
+}
+function onViewportResize() {
+  syncViewport();
+  const r = kbStep(kb, innerWidth, vvH());
+  kb = r.st;
+  if (r.closed) blurField("kb");  // 키보드가 내려갔는데 초점이 남아 있으면 뺀다 (FR-24)
+  kbShow();
+  if (isMobile() && !drag) setSheet(SHEET, true);
+}
 if (window.visualViewport) {
   visualViewport.addEventListener("resize", onViewportResize);
   visualViewport.addEventListener("scroll", syncViewport);
@@ -558,6 +668,7 @@ function initMap() {
   bindLongPress();
   kakao.maps.event.addListener(map, "dragstart", () => { userPanned = true; });
   kakao.maps.event.addListener(map, "idle", refreshStops);  // 정류장 버튼 (v2.1.3)
+  kakao.maps.event.addListener(map, "idle", schedulePlace);  // 확대·끌기가 끝나면 이름표 자리를 다시 (v2.2.3)
   kakao.maps.event.addListener(map, "zoom_changed", () => { if (map.getLevel() > STOP_LEVEL) closeStop(); });
   $("mapErr").style.display = "none";
   drawEps();
@@ -569,19 +680,168 @@ function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
   const dy = (a[0] - b[0]) * 110540, dx = (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180);
   return Math.hypot(dx, dy) <= m;
 }
-function clearMap() { overlays.forEach((o) => o.setMap(null)); overlays = []; drawnOD = null; }
-function pin(p, html, cls, color) {
-  const el = document.createElement("div");
-  el.className = "pin " + (cls || "");
-  if (color) el.style.setProperty("--c", color);
-  el.innerHTML = (html ? `<div class="lbl">${html}</div>` : "") + `<div class="dot"></div>`;
-  const ov = new kakao.maps.CustomOverlay({ position: LL(p), content: el, yAnchor: 1, zIndex: cls === "stop" ? 2 : 4 });
-  ov.setMap(map); overlays.push(ov);
+function clearMap() {
+  overlays.forEach((o) => o.setMap(null)); overlays = []; labels = []; drawnOD = null;
+  arrowOvs.forEach((o) => o.setMap(null)); arrowOvs = []; arrowLine = null;
+  $("lineLegend").hidden = true;
 }
-function line(path, color, dashed) {
+/* 노선 선 (v2.2.3 US-005 ~ US-007): 답의 모든 route_info 선을 차례로 이어 붙인다 (답 하나에 노선이 둘이면 번호·색도 이어서) */
+const LINE_COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f", "#e8590c"];
+let arrowLine = null, arrowOvs = [];
+function infoLines(items) {
+  const out = [];
+  for (const it of items || []) if (it.tool === "route_info") for (const l of ((it.result || {})._geo || {}).lines || []) if ((l.path || []).length >= 2) out.push(l);
+  return out;
+}
+function lineNames(ls, L) {  // 칩·범례 글: "202번 제주버스터미널 → 서귀포버스터미널". 글이 같은 것끼리는 정류장 수를 붙인다
+  const base = ls.map((l) => (l.from ? t("map_line_chip", { route: l.route, from: l.from, to: l.to }, L) : t("map_line_to", { route: l.route, to: l.to }, L)));
+  return base.map((s, i) => (base.filter((x) => x === s).length > 1 && ls[i].n ? `${s} (${t("line_stops", { n: ls[i].n }, L)})` : s));
+}
+function placeArrows() {  // 고른 선 위에 화면 기준 140px마다 방향 꺾쇠 (처음·끝 40px 빼고, 최대 40개)
+  arrowOvs.forEach((o) => o.setMap(null)); arrowOvs = [];
+  if (!map || !arrowLine) return;
+  const proj = map.getProjection(), W = $("map").clientWidth, H = $("map").clientHeight, P = arrowLine.path;
+  const xy = P.map((p) => { const q = proj.containerPointFromCoords(LL(p)); return [q.x, q.y]; });
+  let total = 0;
+  for (let i = 1; i < xy.length; i++) total += Math.hypot(xy[i][0] - xy[i - 1][0], xy[i][1] - xy[i - 1][1]);
+  let next = 40, acc = 0;
+  for (let i = 1; i < xy.length && arrowOvs.length < 40 && next <= total - 40; i++) {
+    const [ax, ay] = xy[i - 1], [bx, by] = xy[i], len = Math.hypot(bx - ax, by - ay);
+    while (len > 0 && next <= acc + len && next <= total - 40 && arrowOvs.length < 40) {
+      const f = (next - acc) / len, x = ax + f * (bx - ax), y = ay + f * (by - ay);
+      if (x >= 0 && y >= 0 && x <= W && y <= H) {
+        const el = document.createElement("div");
+        el.className = "arrow";
+        el.innerHTML = `<svg viewBox="0 0 14 14" style="transform: rotate(${(Math.atan2(by - ay, bx - ax) * 180 / Math.PI).toFixed(1)}deg)" aria-hidden="true">`
+          + `<path d="M3 2 L12 7 L3 12 L5.5 7 Z" fill="${arrowLine.color}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+        const ov = new kakao.maps.CustomOverlay({ position: LL([P[i - 1][0] + f * (P[i][0] - P[i - 1][0]), P[i - 1][1] + f * (P[i][1] - P[i - 1][1])]),
+                                                  content: el, xAnchor: 0.5, yAnchor: 0.5, zIndex: 3 });
+        ov.setMap(map); arrowOvs.push(ov);
+      }
+      next += 140;
+    }
+    acc += len;
+  }
+}
+function lineRec() {  // 지금 지도에 그린 노선 답의 기록 (범례에서 고르면 칩도 같이 바꾸려고)
+  if (!lastItems) return null;
+  for (const rec of MSGS.values()) if (rec.items === lastItems.items) return rec;
+  return null;
+}
+function pickLine(i, rec = lineRec()) {  // 칩·범례에서 노선 선 고르기 (FR-18, FR-19)
+  if (rec) { rec.sel = i; paintLineChips(rec); }
+  const items = rec ? rec.items : lastItems && lastItems.items;
+  if (items) draw(items, i, LANG, false, true);
+}
+function renderLegend(ls, sel, L) {  // 지도 범례: 접히면 고른 선 한 줄 + "▾ 노선 n개", 펼치면 모두 (위로 펼침)
+  const box = $("lineLegend");
+  if (ls.length < 2) { box.hidden = true; return; }
+  const names = lineNames(ls, L), dot = (i) => `<i style="background:${LINE_COLORS[i % LINE_COLORS.length]}"></i>`;
+  box.setAttribute("aria-label", t("legend_label", null, L));
+  box.innerHTML = `<div class="lg-list" hidden>${ls.map((l, i) => `<button type="button" class="lg-item" aria-pressed="${i === sel}" data-i="${i}">${dot(i)}<span class="lg-name">${esc(names[i])}</span></button>`).join("")}</div>`
+    + `<button type="button" class="lg-cur" aria-expanded="false">${dot(sel)}<span class="lg-name">${esc(names[sel])}</span><span class="lg-more">▾ ${esc(t("legend_more", { n: ls.length }, L))}</span></button>`;
+  const list = box.querySelector(".lg-list"), cur = box.querySelector(".lg-cur");
+  cur.onclick = () => { const open = list.hidden; list.hidden = !open; cur.setAttribute("aria-expanded", String(open)); schedulePlace(); };
+  list.querySelectorAll(".lg-item").forEach((b) => { b.onclick = () => pickLine(+b.dataset.i); });
+  box.hidden = false;
+}
+function lineChips(rec, holder, L) {  // 답 카드의 노선 선 칩 (US-006)
+  const ls = infoLines(rec.items);
+  rec.lineEl = null;
+  if (ls.length < 2) return;
+  const names = lineNames(ls, L), wrap = document.createElement("div");
+  wrap.className = "chips lchips"; wrap.setAttribute("role", "group"); wrap.setAttribute("aria-label", t("legend_label", null, L));
+  wrap.innerHTML = ls.map((l, i) => `<button type="button" class="chip lchip" data-i="${i}" aria-pressed="false"><i style="background:${LINE_COLORS[i % LINE_COLORS.length]}"></i>${esc(names[i])}</button>`).join("");
+  wrap.querySelectorAll(".lchip").forEach((b) => { b.onclick = () => pickLine(+b.dataset.i, rec); });
+  holder.appendChild(wrap);
+  rec.lineEl = wrap; paintLineChips(rec);
+}
+function paintLineChips(rec) {
+  if (!rec.lineEl) return;
+  const n = rec.lineEl.querySelectorAll(".lchip").length, sel = Math.min(rec.sel || 0, n - 1);
+  rec.lineEl.querySelectorAll(".lchip").forEach((b, i) => { b.setAttribute("aria-pressed", String(i === sel)); b.classList.toggle("on", i === sel); });
+}
+/* 핀과 이름표 자리 (v2.2.3, tasks/prd-map-overlap-keyboard-v2.2.3.md 4-2) */
+let labels = [], epLabels = [], placeRaf = 0, placeMs = 0;  // 그린 핀 {el, lbl, ll, pri, order, w, h} (epLabels: 출발·도착 칸 핀)
+const PRI = { start: 0, end: 0, xfer: 1, board: 2, alight: 2, line: 2, place: 3, stop: 3 };  // 이름표 중요도: 작을수록 먼저 자리를 잡는다
+function makePin(p, html, cls, color, o = {}) {  // 크기 0 기준점을 지점 한가운데에 (xAnchor·yAnchor 0.5)
+  const el = document.createElement("div");
+  el.className = "pin at-n " + (cls || "");
+  if (color) el.style.setProperty("--c", color);
+  if (o.c1) { el.style.setProperty("--c1", o.c1); el.style.setProperty("--c2", o.c2); }
+  el.innerHTML = `<div class="dot"></div>` + (html ? `<div class="lbl">${html}</div>` : "");
+  const ov = new kakao.maps.CustomOverlay({ position: LL(p), content: el, xAnchor: 0.5, yAnchor: 0.5, zIndex: o.z ?? (cls === "stop" ? 2 : 4) });
+  ov.setMap(map);
+  return { ov, L: { el, lbl: el.querySelector(".lbl"), ll: LL(p), pri: o.pri ?? PRI[cls] ?? 2, order: 0, w: 0, h: 0 } };
+}
+function pin(p, html, cls, color, o) {
+  const { ov, L } = makePin(p, html, cls, color, o);
+  L.order = labels.length; overlays.push(ov); labels.push(L);
+}
+function schedulePlace() { if (map && !placeRaf) placeRaf = requestAnimationFrame(() => { placeRaf = 0; placeLabels(); }); }
+const hit = (a, b, m = 1) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
+function noGoZones(W, H) {  // 이름표를 놓지 않는 자리: 지도 위 버튼·안내·범례·하단 카드·출처, 시트에 가린 아래 띠, PC 확대 단추
+  const mr = $("map").getBoundingClientRect(), z = [];
+  for (const el of document.querySelectorAll(".fabs, #pickHint, #stopHint, #lineLegend, #stopSheet, .osmcredit")) {
+    if (el.hidden || !el.offsetParent) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width && r.height) z.push([r.left - mr.left, r.top - mr.top, r.right - mr.left, r.bottom - mr.top]);
+  }
+  z.push([0, H - 30, 110, H]);  // 카카오 로고·축척
+  if (isMobile()) z.push([0, H - OVERLAP, W, H]);
+  else z.push([W - 44, H / 2 - 80, W, H / 2 + 80]);  // 카카오 확대·축소 단추 (오른쪽 가운데)
+  return z;
+}
+function placeLabels() {  // 중요도 순서로 위 → 오른쪽 → 왼쪽 → 아래 → 대각선 넷 중 겹치지 않는 첫 자리 → 첫 줄만 → 점만 (출발·도착은 위)
+  if (!map) return;
+  placeArrows();
+  const all = labels.concat(epLabels);
+  if (!all.length) return;
+  const t0 = performance.now(), W = $("map").clientWidth, H = $("map").clientHeight, proj = map.getProjection();
+  if (!W || !H) return;
+  const busy = noGoZones(W, H).map((r) => ({ r, o: null }));
+  for (const L of all) {
+    const pt = proj.containerPointFromCoords(L.ll);
+    L.x = pt.x; L.y = pt.y;
+    busy.push({ r: [L.x - 8, L.y - 8, L.x + 8, L.y + 8], o: L });  // 점
+  }
+  const todo = all.filter((L) => L.lbl).sort((a, b) => a.pri - b.pri || a.order - b.order);
+  // 크기는 처음 한 번 잰다: 온전한 이름표(w·h)와 첫 줄만(sw·sh). 읽기·쓰기를 섞지 않게 단계별로
+  const fresh = todo.filter((L) => !L.w);
+  for (const L of fresh) L.el.classList.remove("mini", "short");
+  for (const L of fresh) { L.w = L.lbl.offsetWidth; L.h = L.lbl.offsetHeight; L.two = !!L.lbl.querySelector("small"); }
+  for (const L of fresh) if (L.two) L.el.classList.add("short");
+  for (const L of fresh) if (L.two) { L.sw = L.lbl.offsetWidth; L.sh = L.lbl.offsetHeight; }
+  for (const L of fresh) L.el.classList.remove("short");
+  const G = 10;  // 지점에서 이름표까지 (점 반지름 + 틈)
+  const D = 4;  // 대각선 자리: 이름표 모서리가 지점에서 옆으로 4px
+  const boxes = (x, y, w, h) => ({ n: [x - w / 2, y - G - h, x + w / 2, y - G], e: [x + G, y - h / 2, x + G + w, y + h / 2],
+                                   w: [x - G - w, y - h / 2, x - G, y + h / 2], s: [x - w / 2, y + G, x + w / 2, y + G + h],
+                                   ne: [x + D, y - G - h, x + D + w, y - G], nw: [x - D - w, y - G - h, x - D, y - G],
+                                   se: [x + D, y + G, x + D + w, y + G + h], sw: [x - D - w, y + G, x - D, y + G + h] });
+  const AT = ["n", "e", "w", "s", "ne", "nw", "se", "sw"];
+  for (const L of todo) {
+    const { x, y } = L;
+    if (!L.w || x < -40 || y < -40 || x > W + 40 || y > H + 40) { setAt(L, "n"); continue; }  // 화면 밖이거나 아직 못 잼
+    const ok = (r) => r[0] >= 0 && r[1] >= 0 && r[2] <= W && r[3] <= H && !busy.some((b) => b.o !== L && hit(b.r, r));
+    const full = boxes(x, y, L.w, L.h), short = L.two ? boxes(x, y, L.sw, L.sh) : null;
+    let k = AT.find((d) => ok(full[d])), sh = false;
+    if (!k && short) { k = AT.find((d) => ok(short[d])); sh = !!k; }  // 온전히 못 놓으면 첫 줄만
+    if (!k && L.pri === 0) { k = "n"; sh = !!short; }  // 출발·도착은 늘 보인다
+    if (k) { setAt(L, k, sh); busy.push({ r: (sh ? short : full)[k], o: L }); }
+    else L.el.classList.add("mini");
+  }
+  placeMs = performance.now() - t0;
+}
+function setAt(L, k, short = false) {
+  const cls = L.el.classList;
+  cls.remove("mini", "short", "at-n", "at-e", "at-w", "at-s", "at-ne", "at-nw", "at-se", "at-sw"); cls.add("at-" + k);
+  if (short) cls.add("short");
+}
+function line(path, color, dashed, o = {}) {  // o: {w 굵기, op 진하기, z 쌓는 순서} (v2.2.3 노선 선)
   if (!path || path.length < 2) return;
-  const pl = new kakao.maps.Polyline({ path: path.map(LL), strokeWeight: dashed ? 4 : 6, strokeColor: color,
-                                       strokeOpacity: dashed ? 0.9 : 0.85, strokeStyle: dashed ? "shortdash" : "solid" });
+  const pl = new kakao.maps.Polyline({ path: path.map(LL), strokeWeight: o.w ?? (dashed ? 4 : 6), strokeColor: color,
+                                       strokeOpacity: o.op ?? (dashed ? 0.9 : 0.85), strokeStyle: dashed ? "shortdash" : "solid", zIndex: o.z ?? 0 });
   pl.setMap(map); overlays.push(pl);
 }
 function fit(points) {
@@ -589,7 +849,8 @@ function fit(points) {
   if (!map || !points.length) return;
   if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
-  map.setBounds(b, 60, isMobile() ? 64 : 40, 40, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
+  const lg = $("lineLegend"), below = lg.hidden ? 0 : lg.offsetHeight + 12;  // 노선 범례가 있으면 그 높이만큼 아래를 더 비움 (v2.2.3)
+  map.setBounds(b, 60, isMobile() ? 64 : 40, 40 + below, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
 }
 /* 카드로 보일 경로 (v2.2.2): 찾은 경로 → 늦게 닿는 경로 하나(도착 기준) → 다음 날 첫 경로(경로 없음). 지도와 카드가 같은 것을 쓴다 */
 function tripView(items) {
@@ -602,7 +863,9 @@ function tripView(items) {
   }
   return null;
 }
-function draw(items, idx = 0, L = LANG, keepView = false) {  // 이름표는 화면 언어로. keepView: 언어만 바꿀 때 지도 위치·확대를 그대로 (v2.2.2 FR-64)
+/* draw: 이름표는 화면 언어로. keepView: 언어만 바꿀 때 지도 위치·확대를 그대로 (v2.2.2 FR-64).
+   idx: 경로 답이면 고른 경로 카드, 노선 답이면 고른 노선 선 (v2.2.3). fitSel: 노선 선을 바꿀 때 고른 선에만 맞춤 */
+function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
   lastItems = { items, idx, lang: L };
   if (!map) return;
   clearMap();
@@ -628,17 +891,21 @@ function draw(items, idx = 0, L = LANG, keepView = false) {  // 이름표는 화
     pts.push(O, D); drawnOD = [O, D];
     // 걷기 단계에 길 따라 잰 좌표 줄(2점 이상)이 있으면 그것을, 없으면 앞 점에서 직선 점선 (v2.2 FR-26)
     const walkPath = (leg) => ((leg.path || []).length >= 2 && leg.path.every(Boolean) ? leg.path : null);
+    // 환승 (v2.2.3 US-002): 내린 곳과 다시 탈 곳이 200m 안이면 하차·탑승 이름표 대신 환승 이름표 하나
+    const color = (i) => COLORS[i % COLORS.length], joinX = buses.map((b, i) => i < buses.length - 1 && near(b.alight, buses[i + 1].board, XFER_JOIN_M));
     let prev = O, k = 0, pend = null;
     for (const leg of opt._geo || []) {
       if (leg.kind === "walk") { pend = walkPath(leg); continue; }
       if (leg.kind === "bus") {
-        const c = COLORS[k++ % COLORS.length], first = leg === buses[0], last = leg === buses[buses.length - 1];
+        const bi = k++, c = color(bi), first = bi === 0, last = bi === buses.length - 1;
         line(pend || [prev, leg.board], WALK, true); pend = null;
         line(leg.path, c, false); leg.path.forEach((p) => pts.push(p));
-        pin(leg.board, `${first && joinStart ? START : ""}${esc(t("map_board", { route: leg.route, time: leg.board[3] }, L))}<br><small>${esc(leg.board[2])}</small>`,
-            first && joinStart ? "start" : "board", first && joinStart ? null : c);
-        pin(leg.alight, `${last && joinEnd ? END : ""}${esc(t("map_alight", { time: leg.alight[3] }, L))}<br><small>${esc(leg.alight[2])}</small>`,
-            last && joinEnd ? "end" : "alight", last && joinEnd ? null : c);
+        if (!(bi > 0 && joinX[bi - 1]))  // 앞 버스와 합친 환승이면 탑승은 환승 이름표에 있음
+          pin(leg.board, `${first && joinStart ? START : ""}${esc(t("map_board", { route: leg.route, time: leg.board[3] }, L))}<br><small>${esc(leg.board[2])}</small>`,
+              first && joinStart ? "start" : "board", first && joinStart ? null : c);
+        if (joinX[bi]) pin(leg.alight, xferLabel(opt, leg, buses[bi + 1], L), "xfer", color(bi + 1), { c1: c, c2: color(bi + 1) });
+        else pin(leg.alight, `${last && joinEnd ? END : ""}${esc(t("map_alight", { time: leg.alight[3] }, L))}<br><small>${esc(leg.alight[2])}</small>`,
+                 last && joinEnd ? "end" : "alight", last && joinEnd ? null : c);
         prev = leg.alight;
       }
     }
@@ -651,17 +918,37 @@ function draw(items, idx = 0, L = LANG, keepView = false) {  // 이름표는 화
       if (it.tool === "search_place") (r.places || []).slice(0, 5).forEach((p) => { pin([p.lat, p.lon], esc(p.name), "place"); pts.push([p.lat, p.lon]); });
       if (it.tool === "find_stations") (r.stations || []).slice(0, 5).forEach((s) => { pin([s.lat, s.lon], label(s.name), "stop"); pts.push([s.lat, s.lon]); });
       (g.points || []).forEach((p) => { pin(p, label(p[2]), "stop"); pts.push(p); });
-      (g.lines || []).forEach((l, i) => {
-        const c = COLORS[i % COLORS.length];
-        line(l.path, c, false); l.path.forEach((p) => pts.push(p));
-        if (l.path.length) pin(l.path[l.path.length - 1], esc(t("map_line_to", { route: l.route, to: l.to }, L)), "end", c);
-      });
       if (g.center) pts.push(g.center);
     }
+    // 노선 선 (v2.2.3 US-005): 고른 선은 흰 테두리 위에 진하게 + 방향 화살표 + 출발·종점 이름표, 나머지는 가늘고 옅게
+    const ls = infoLines(items);
+    if (ls.length) {
+      const sel = Math.min(idx, ls.length - 1), S = ls[sel], c = LINE_COLORS[sel % LINE_COLORS.length];
+      ls.forEach((l, i) => { if (i !== sel) line(l.path, LINE_COLORS[i % LINE_COLORS.length], false, { w: 3, op: 0.45, z: 1 }); });
+      line(S.path, "#ffffff", false, { w: 10, op: 0.9, z: 2 });
+      line(S.path, c, false, { w: 6, op: 1, z: 3 });
+      if (S.path.length) {
+        if (S.from) pin(S.path[0], esc(t("map_line_from", { route: S.route, from: S.from }, L)), "line", c);
+        pin(S.path[S.path.length - 1], esc(t("map_line_to", { route: S.route, to: S.to }, L)), "line", c);
+      }
+      arrowLine = { path: S.path, color: c };
+      (fitSel ? [S] : ls).forEach((l) => l.path.forEach((p) => pts.push(p)));
+    }
+    renderLegend(ls, Math.min(idx, Math.max(0, ls.length - 1)), L);
   }
   if (ep.from) pts.push([ep.from.lat, ep.from.lon]);
   if (!keepView) fit(pts);
-  drawEps();
+  drawEps();  // 이름표 자리도 정한다 (지도가 움직이면 idle에서 다시)
+}
+function xferLabel(opt, a, b, L) {  // 환승 이름표: "환승 · 11:23 내림 → 212번 11:31" + 정류장 (다르면 "A → B · 걸어서 n분")
+  const head = esc(t("map_transfer", { t1: a.alight[3], route: b.route, t2: b.board[3] }, L));
+  const from = a.alight[2], to = b.board[2];
+  if (from === to) return `${head}<br><small>${esc(from)}</small>`;
+  const w = (opt._legs || []).find((x) => x.kind === "walk_transfer" && x.from === from && x.to === to);
+  // 앞부분이 같은 정류장(길 건너편 등)은 뒤 정류장을 괄호 부분만: "제주여자중고등학교(광양방면) → (아라방면)"
+  const m1 = /^(.+?)(\(.+\))$/.exec(from), m2 = /^(.+?)(\(.+\))$/.exec(to), to2 = m1 && m2 && m1[1] === m2[1] ? m2[2] : to;
+  const sub = w && w.min ? t("map_transfer_walk", { from, to: to2, min: w.min }, L) : t("map_transfer_stops", { from, to: to2 }, L);
+  return `${head}<br><small>${esc(sub)}</small>`;
 }
 
 /* ---------- 출발·도착 (v2.2, tasks/prd-origin-dest-walk-v2.2.md 4-7) ----------
@@ -691,16 +978,22 @@ function renderEp() {
 }
 function drawEps() {  // 칸에 정한 출발(초록)·도착(빨강) 핀. 그린 경로의 출발·도착 표시와 겹치면 숨긴다
   for (const side of SIDES) if (epOv[side]) { epOv[side].setMap(null); epOv[side] = null; }
+  epLabels = [];
   if (!map) return;
   for (const side of SIDES) {
     const e = ep[side];
     if (!e || (drawnOD && near([e.lat, e.lon], drawnOD[side === "from" ? 0 : 1], 20))) continue;
-    const el = document.createElement("div"), gps = side === "from" && e.how === "gps";
-    if (gps) { el.className = "me-dot"; el.title = t("ep_gps"); }
-    else { el.className = "pin " + (side === "from" ? "start" : "end"); el.innerHTML = `<div class="lbl">${esc(t(side === "from" ? "ep_from" : "ep_to"))}</div><div class="dot"></div>`; }
-    epOv[side] = new kakao.maps.CustomOverlay({ position: LL([e.lat, e.lon]), content: el, yAnchor: gps ? 0.5 : 1, zIndex: 6 });
-    epOv[side].setMap(map);
+    if (side === "from" && e.how === "gps") {  // 내 위치: 이름표 없는 파란 점 (이름표 자리 정하기에서는 비켜 갈 점)
+      const el = document.createElement("div"); el.className = "me-dot"; el.title = t("ep_gps");
+      epOv[side] = new kakao.maps.CustomOverlay({ position: LL([e.lat, e.lon]), content: el, yAnchor: 0.5, zIndex: 6 });
+      epOv[side].setMap(map);
+      epLabels.push({ el, lbl: null, ll: LL([e.lat, e.lon]), pri: 0, order: -1 });
+      continue;
+    }
+    const { ov, L } = makePin([e.lat, e.lon], esc(t(side === "from" ? "ep_from" : "ep_to")), side === "from" ? "start" : "end", null, { pri: 0, z: 6 });
+    L.order = -1; epOv[side] = ov; epLabels.push(L);
   }
+  schedulePlace();
 }
 function epKey() {  // 같은 끝점이라도 정한 시각이 바뀌면 다시 찾는다 (v2.2.2 FR-53)
   return JSON.stringify([...SIDES.map((x) => ep[x] && [ep[x].lat.toFixed(6), ep[x].lon.toFixed(6), (ep[x].stations || []).join(",")]),
@@ -718,9 +1011,13 @@ $("epSwap").onclick = () => { [ep.from, ep.to] = [ep.to, ep.from]; renderEp(); d
 $("epGo").onclick = () => findRoute();
 $("epChip").onclick = () => setSheet("half");
 /* 이름 검색: 2글자 이상 치고 300ms 멈추면 정류장 + 카카오 장소 후보 (FR-46~49). 검색어는 POST로 (URL·서버 기록에 남지 않게) */
-let sugSide = null, sugSeq = 0, sugTimer = null, sugItems = [], epFull = false;  // epFull: 입력칸 초점 때문에 시트를 다 올렸음
-function epSheetBack() { if (epFull) { epFull = false; if (isMobile() && SHEET === "full") setSheet("half"); } }  // 고르거나 떠나면 지도가 보이게
-function hideSug() { $("epSug").hidden = true; $("epSug").textContent = ""; sugItems = []; sugSide = null; }
+let sugSide = null, sugSeq = 0, sugTimer = null, sugItems = [];
+let sugKeep = null;  // 키보드만 내렸을 때(초점은 뺌) 남겨 둔 후보 목록의 칸 (v2.2.3 FR-28)
+function hideSug() { $("epSug").hidden = true; $("epSug").textContent = ""; sugItems = []; sugSide = null; sugKeep = null; }
+function closeSugKeep() { hideSug(); renderEp(); sheetBack(); }  // 남겨 둔 후보 목록 밖을 누름: 칸 글을 정한 끝점으로, 시트를 내림
+document.addEventListener("pointerdown", (e) => {
+  if (sugKeep && !(e.target.closest && e.target.closest("#epSug, .epin"))) closeSugKeep();
+}, true);
 async function searchPlaces(side, q) {
   const seq = ++sugSeq, body = { q };
   if (map) { const c = map.getCenter(); body.lat = c.getLat(); body.lon = c.getLng(); }
@@ -757,7 +1054,7 @@ function chooseSug(side, it) {
   if (!it) return;
   const x = it.x, e = it.kind === "stop" ? { lat: x.lat, lon: x.lon, label: x.name, how: "stop", stations: x.station_ids }
                                          : { lat: x.lat, lon: x.lon, label: x.name, how: "search" };
-  hideSug(); epIn(side).blur(); epSheetBack();
+  hideSug(); epIn(side).blur(); sheetBack();  // 고르면 지도가 보이게
   setEp(side, e);
 }
 for (const side of SIDES) {
@@ -771,14 +1068,22 @@ for (const side of SIDES) {
   });
   inp.addEventListener("focus", () => {
     inp.select();
-    if (isMobile() && TOUCH.matches && SHEET !== "full") { epFull = true; setSheet("full"); }  // 화면 키보드에 후보가 가리지 않게
+    if (sugKeep && sugKeep !== side) hideSug();
+    sugKeep = null;
+    liftSheet();  // 화면 키보드에 후보가 가리지 않게
   });
-  inp.addEventListener("blur", () => setTimeout(() => {  // 후보를 누르는 중일 수 있어 조금 뒤에
-    if (document.activeElement === inp) return;
-    if (sugSide === side) hideSug();
-    renderEp();  // 고르지 않고 떠나면 칸 글을 정한 끝점 이름으로 되돌린다
-    if (document.activeElement !== epIn("from") && document.activeElement !== epIn("to")) epSheetBack();
-  }, 150));
+  inp.addEventListener("blur", () => {
+    const why = blurWhy;
+    // 키보드만 내렸으면 후보 목록·친 글·시트를 그대로 둔다: 후보를 누르면 고르고, 목록 밖을 누르면 닫는다 (FR-28)
+    if (why === "kb" && sugSide === side && !$("epSug").hidden) { sugKeep = side; return; }
+    if (why === "drag") lift = null;  // 끌어서 뺐으면 사용자가 끈 단계 그대로
+    setTimeout(() => {  // 후보를 누르는 중일 수 있어 조금 뒤에
+      if (document.activeElement === inp) return;
+      if (sugSide === side) hideSug();
+      renderEp();  // 고르지 않고 떠나면 칸 글을 정한 끝점 이름으로 되돌린다
+      if (!isTextField(document.activeElement)) sheetBack();
+    }, 150);
+  });
   inp.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { e.preventDefault(); if (sugSide === side && sugItems.length) chooseSug(side, sugItems[0]); }
     else if (e.key === "Escape") { hideSug(); inp.blur(); }
@@ -1440,6 +1745,7 @@ function renderAnswerExtras(el, rec, L = LANG) {
   if (rec.L0 !== L && rec.hasText) ax.insertAdjacentHTML("beforeend", `<div class="ansnote">${esc(t("ans_lang_note", null, L))}</div>`);
   if (rec.tools.length) ax.insertAdjacentHTML("beforeend", `<div class="tools">${rec.tools.map((x) => `<span class="tool">${esc(x)}</span>`).join("")}</div>`);
   optCards(rec, ax, L);
+  lineChips(rec, ax, L);  // 노선 답이면 선 고르기 칩 (v2.2.3)
   const m = document.createElement("div"); m.className = "meta";
   const u = rec.usage || {};
   m.textContent = t("meta", { now: rec.now, sec: rec.sec }, L) + (PUBLIC || u.cost_usd == null ? "" : ` · LLM ${u.llm_calls}회 · 약 $${u.cost_usd.toFixed(4)}`);
@@ -1450,6 +1756,7 @@ let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최
 async function ask(text) {
   // 처음 질문하면 저장 안내를 한 줄로 (페이지를 새로 열면 다시 전체 안내부터)
   if (PUBLIC && !$("consentBox").classList.contains("short")) { $("consentBox").classList.add("short"); $("saveDetails").open = false; }
+  lift = null;  // 질문을 보내면 시트는 반 (입력칸 blur의 되돌리기보다 먼저, v2.2.3 FR-27)
   if (isMobile()) { if (TOUCH.matches) $("q").blur(); setSheet("half"); }  // 화면 키보드를 닫고 답 볼 자리를 만든다
   addMsg("me", esc(text));
   const ws = whenForSend();  // 화면에서 정한 시각도 함께 (v2.2.2 US-013). 이미 지났으면 지금으로 되돌리고 한 줄 안내
@@ -1485,7 +1792,8 @@ async function ask(text) {
   } finally { $("send").disabled = false; if (!TOUCH.matches) $("q").focus(); }
 }
 $("form").onsubmit = (e) => { e.preventDefault(); const t = $("q").value.trim(); if (!t) return; $("q").value = ""; ask(t); };
-$("q").addEventListener("focus", () => { if (isMobile() && TOUCH.matches) setSheet("full"); });  // 쓰는 동안 대화를 크게
+$("q").addEventListener("focus", liftSheet);  // 쓰는 동안 대화를 크게
+$("q").addEventListener("blur", () => fieldBlurred(blurWhy));  // 키보드를 내리거나 지도를 만지면 누르기 전 단계로 (v2.2.3 FR-26)
 async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
   $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); MSGS.clear(); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
