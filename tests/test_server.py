@@ -227,3 +227,72 @@ def test_unwritable_disk_still_answers(client, tmp_path):
     S.STATE["store"] = Store("", "", tmp_path / "f" / "survey.jsonl")  # 파일 아래 폴더라 쓸 수 없음
     d = client.post("/api/chat", json={"message": "질문"})
     assert d.status_code == 200 and d.json()["answer_id"] is None
+
+
+def _fake_gemini(monkeypatch, down: set):
+    """down에 든 모델은 503(붐빔), 나머지는 바로 답하는 가짜 Gemini. 부른 모델 이름을 차례로 돌려준다."""
+    from types import SimpleNamespace
+
+    from google.genai import errors
+    from google.genai import types as T
+
+    called = []
+    usage = SimpleNamespace(prompt_token_count=1, candidates_token_count=1, thoughts_token_count=0)
+
+    def generate_content(model, contents, config):
+        called.append(model)
+        if model in down:
+            raise errors.ServerError(503, {"error": {"code": 503, "message": "high demand", "status": "UNAVAILABLE"}})
+        return SimpleNamespace(usage_metadata=usage, function_calls=None, text="안녕하세요.",
+                               candidates=[SimpleNamespace(content=T.Content(role="model", parts=[T.Part(text="안녕하세요.")]))])
+
+    monkeypatch.setattr(A.Agent, "ask", REAL_ASK)
+    monkeypatch.setattr("google.genai.Client", lambda **kw: SimpleNamespace(models=SimpleNamespace(generate_content=generate_content)))
+    monkeypatch.setattr(S.WebAgent, "primary_down_until", 0.0)
+    monkeypatch.setattr(S.time, "sleep", lambda s: None)
+    return called
+
+
+def test_fallback_model_when_primary_is_busy(client, monkeypatch):
+    """2026-12-08: 기본 모델이 503만 돌려주어 모든 질문이 실패했다. 예비 모델로 바로 넘어가 답하고, 잠시 동안은 새 질문도 예비 모델로."""
+    monkeypatch.setenv("LLM_MODEL", "main-model")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "spare-model")
+    called = _fake_gemini(monkeypatch, down={"main-model"})
+    r = client.post("/api/chat", json={"message": "안녕"})
+    d = r.json()
+    assert r.status_code == 200 and d["answer"] == "안녕하세요."
+    assert called == ["main-model", "spare-model"]  # 기다리지 않고 바로 넘어감
+    assert d["usage"]["fallback_from"] == "main-model" and rows(client)[-1]["model"] == "spare-model"
+    called.clear()
+    assert client.post("/api/chat", json={"message": "또"}).status_code == 200
+    assert called == ["spare-model"]  # 쉬는 동안은 기본 모델을 다시 부르지 않음
+    S.WebAgent.primary_down_until = 0.0  # 쉬는 시간이 끝나면 다시 기본 모델부터
+    called.clear()
+    d = client.post("/api/chat", json={"message": "또또"}).json()
+    assert called == ["main-model", "spare-model"] and d["answer"] == "안녕하세요."
+
+
+def test_primary_model_used_when_healthy(client, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "main-model")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "spare-model")
+    called = _fake_gemini(monkeypatch, down=set())
+    d = client.post("/api/chat", json={"message": "안녕"}).json()
+    assert called == ["main-model"] and "fallback_from" not in d["usage"] and rows(client)[-1]["model"] == "main-model"
+
+
+def test_both_models_down_fails_cleanly(client, monkeypatch, capsys):
+    monkeypatch.setenv("LLM_MODEL", "main-model")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "spare-model")
+    called = _fake_gemini(monkeypatch, down={"main-model", "spare-model"})
+    r = client.post("/api/chat", json={"message": "안녕"})
+    assert r.status_code == 500 and r.json()["code"] == "failed"
+    assert called == ["main-model"] + ["spare-model"] * 4  # 넘어간 뒤 1·2·4초 간격으로 세 번 더
+    assert "ServerError 503 UNAVAILABLE" in capsys.readouterr().out  # 서버 기록에 상태 번호가 남음
+
+
+def test_fallback_can_be_turned_off(client, monkeypatch):
+    monkeypatch.setenv("LLM_MODEL", "main-model")
+    monkeypatch.setenv("LLM_FALLBACK_MODEL", "")
+    called = _fake_gemini(monkeypatch, down={"main-model"})
+    assert client.post("/api/chat", json={"message": "안녕"}).status_code == 500
+    assert called == ["main-model"] * 4

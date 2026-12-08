@@ -51,6 +51,7 @@ gcloud run deploy jeju-bus --source . --project jeju-bus-rag-system --region asi
 - 올라가는 파일은 `.gcloudignore`가 정합니다 (`.env`·질문 기록은 빠짐). 확인: `gcloud meta list-files-for-upload .`
 
 - `--max-instances 1`: 비용 상한이자, 한 사람 횟수 제한이 메모리에 있어서 꼭 1이어야 합니다.
+- 기본 모델(`LLM_MODEL`)이 오류(503 붐빔·429 한도 등)를 내면 서버는 예비 모델로 바로 넘어갑니다. 예비 모델은 `LLM_FALLBACK_MODEL`로 바꾸고 (없으면 `gemini-3.5-flash-lite`), 빈 값으로 두면 쓰지 않습니다. 어느 모델이 답했는지는 저장 기록의 `model`, 예비 모델을 썼으면 `usage.fallback_from`에 남습니다.
 - Gemini를 유료로 바꾸면 `GEMINI_PAID=1`로 (저장 안내문이 바뀝니다). 유료가 아닌데 1로 두면 안 됩니다.
 - 문의처를 보이려면 `CONTACT=이메일`을 더합니다.
 - GitHub에 올릴 때마다 자동 배포하려면 Cloud Run 화면의 "저장소 연결"에서 Dockerfile 빌드를 고릅니다.

@@ -17,11 +17,13 @@
 - 질문을 동시에 처리: 질문마다 DB 연결과 기준 시각·위치를 따로 둠 (request_db)
 - 에이전트 실행 기록(data/logs/agent_runs.jsonl)은 남기지 않음: 좌표가 들어가므로
 - Gemini가 바쁠 때 오래 붙잡지 않음 (WebAgent: 한 번 15초, 1·2·4초 뒤 다시)
+- 기본 모델이 오류를 내면 예비 모델로 바로 넘어감 (WebAgent, 2026-12-08 503 장애 뒤)
 - 저장은 scripts/storage.py (Supabase). 모든 질문을 저장(2026-12-04부터 동의 확인 없이, 화면에 안내만), IP·좌표 없이,
   전화번호·이메일은 가려서 (mask_pii)
 
 환경 변수: GEMINI_API_KEY, KAKAO_REST_API_KEY, KAKAO_JAVASCRIPT_KEY (필수),
-  SUPABASE_URL·SUPABASE_SECRET_KEY, SURVEY_SALT, BUS_DAILY_CAP, GEMINI_PAID, CONTACT (선택)
+  SUPABASE_URL·SUPABASE_SECRET_KEY, SURVEY_SALT, BUS_DAILY_CAP, GEMINI_PAID, CONTACT,
+  LLM_MODEL, LLM_FALLBACK_MODEL (선택)
 
 내 컴퓨터에서:  uvicorn server:app --app-dir scripts --host 127.0.0.1 --port 8780
 """
@@ -75,6 +77,7 @@ MAX_BODY = 40_000
 MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
 SALT = secrets.token_hex(16)                   # 횟수 제한용, 메모리에만
 SURVEY_SALT = env("SURVEY_SALT") or secrets.token_hex(16)
+FALLBACK_MODEL = "gemini-3.5-flash-lite"       # LLM_FALLBACK_MODEL이 없을 때 예비 모델 (빈 값이면 예비 모델을 쓰지 않음)
 
 STATE: dict = {}
 SLOTS = threading.BoundedSemaphore(MAX_PARALLEL)
@@ -282,8 +285,28 @@ def hide_coords(args: dict) -> dict:
 
 class WebAgent(A.Agent):
     """화면용 에이전트. 답을 만드는 방법은 agent.py 그대로이고, Gemini를 부르는 것만 다르다:
-    사람이 기다리므로 한 번에 15초까지, 오류면 1·2·4초 뒤 다시 (agent.py는 시간 제한 없이 10~90초씩 다섯 번)."""
-    TIMEOUT_MS, WAITS = 15_000, (1, 2, 4)
+    사람이 기다리므로 한 번에 15초까지, 오류면 1·2·4초 뒤 다시 (agent.py는 시간 제한 없이 10~90초씩 다섯 번).
+
+    예비 모델: 기본 모델(LLM_MODEL)이 오류를 내면(503 붐빔·429 한도·시간 초과 등) 기다리지 않고 예비 모델
+    (LLM_FALLBACK_MODEL)로 넘어가 이 질문을 끝까지 그 모델로 답하고, COOL_SEC 동안은 새 질문도 예비 모델로 시작한다.
+    2026-12-08 gemini-3.1-flash-lite가 몇 시간째 '503 high demand'만 돌려주어 모든 질문이 실패한 뒤 넣었다.
+    어느 모델이 답했는지는 저장 기록의 model에, 예비 모델을 썼으면 usage.fallback_from에 남는다."""
+    TIMEOUT_MS, WAITS, COOL_SEC = 15_000, (1, 2, 4), 300
+    primary_down_until = 0.0  # 모든 질문이 함께 보는 값 (time.monotonic 기준)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.primary = self.model
+        fb = env("LLM_FALLBACK_MODEL", FALLBACK_MODEL)
+        self.fallback = fb if fb and fb != self.primary else None
+        if self.fallback and time.monotonic() < WebAgent.primary_down_until:
+            self.model = self.fallback
+
+    def ask(self, question: str, lang_hint: str | None = None) -> dict:
+        rec = super().ask(question, lang_hint)
+        if self.model != self.primary and isinstance(rec.get("usage"), dict):
+            rec["usage"]["fallback_from"] = self.primary
+        return rec
 
     def _generate(self, contents, force_tool: bool = False):
         types = self.types
@@ -294,14 +317,24 @@ class WebAgent(A.Agent):
         if self.temperature is not None:
             cfg.temperature = self.temperature
         cfg.http_options = types.HttpOptions(timeout=self.TIMEOUT_MS)
-        for attempt in range(len(self.WAITS) + 1):
+        attempt = 0
+        while True:
             try:
                 return self.client.models.generate_content(model=self.model, contents=contents, config=cfg)
             except Exception as e:  # noqa: BLE001
+                # 상태 번호(503, 429 …)까지 남긴다. Gemini의 오류 글에는 질문이 들어 있지 않지만 길게 찍지 않는다
+                why = f"Gemini 오류 {type(e).__name__} {getattr(e, 'code', '') or ''} {getattr(e, 'status', '') or ''}".rstrip()
+                if self.fallback and self.model != self.fallback:
+                    WebAgent.primary_down_until = time.monotonic() + self.COOL_SEC
+                    print(f"{why} ({self.model}), 예비 모델 {self.fallback}로", flush=True)
+                    self.model = self.fallback
+                    continue
                 if attempt == len(self.WAITS):
+                    print(f"{why} ({self.model}), 포기", flush=True)
                     raise
-                print(f"Gemini 오류 {type(e).__name__}, {self.WAITS[attempt]}초 뒤 다시", flush=True)
+                print(f"{why} ({self.model}), {self.WAITS[attempt]}초 뒤 다시", flush=True)
                 time.sleep(self.WAITS[attempt])
+                attempt += 1
 
 
 def request_db() -> busdb.BusDB:
