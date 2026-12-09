@@ -399,6 +399,8 @@ def test_card_tap_and_language_rules():
     assert "if (!LANG_SAVED) openLangPick();" in PAGE
     assert "langPicking ||" in PAGE[PAGE.index("function startTour(force)"):][:200]
     assert "body = { q, lang: LANG }" in PAGE and '"ep_none_foreign"' in PAGE
+    # FR-44: 길찾기 요청의 출발·도착 이름은 한국어 (화면 언어 이름이 아니라)
+    assert 'label: (e.how !== "gps" && e.label ? e.label : epPlain(e)).slice(0, 60)' in PAGE
 
 
 def _src(start, end_marker="\n}\n"):
