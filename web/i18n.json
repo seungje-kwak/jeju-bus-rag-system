@@ -1,5 +1,5 @@
 {
-  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서, when_now~ans_lang_note는 v2.2.2 시각 정하기·도착 기준·언어 다시 그리기(tasks/prd-questions-time-lang-v2.2.2.md 4-14)에서 더함.",
+  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서, when_now~ans_lang_note는 v2.2.2 시각 정하기·도착 기준·언어 다시 그리기(tasks/prd-questions-time-lang-v2.2.2.md 4-14)에서 더함. fab_route~tool_bus_info는 v2.3.1 휴대폰 첫 사용 경험(tasks/prd-mobile-ux-v2.3.1.md 6-3)에서 더함.",
   "ko": {
     "lang_name": "한국어",
     "title": "제주 버스 길찾기",
@@ -16,7 +16,7 @@
     "no_geo": "이 브라우저는 위치를 지원하지 않습니다",
     "geo_fail": "위치를 가져오지 못했습니다: {msg}\n'지도에서 위치 고르기'를 써 보세요.",
     "hello": "버스 노선 번호를 몰라도 됩니다. 어디서 어디로 가는지, 어느 정류장에서 기다리는지 편하게 물어보세요.",
-    "examples": ["제대병원 옆 식당인데 공항 가려면?", "넥슨컴퓨터박물관에서 민속오일장 가는 법", "지금 제주시청에서 제주대 가는 버스 언제 와?", "365번 첫차 몇 시야?", "여기서 가까운 정류장 알려줘"],
+    "examples": ["제대병원 옆 식당인데 공항 가려면?", "365번 첫차 몇 시야?", "여기서 가까운 정류장 알려줘", "넥슨컴퓨터박물관에서 민속오일장 가는 법", "지금 제주시청에서 제주대 가는 버스 언제 와?"],
     "placeholder": "예: 제대병원 옆 식당인데 공항 가려면?",
     "send": "보내기",
     "save_head": "질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.",
@@ -150,7 +150,16 @@
     "route_last_today": "{day}은 더 없습니다 (마지막 {time} 출발).", "route_next_day": "{day} 첫 경로:",
     "route_none_all": "그날과 다음 날 모두 탈 수 있는 버스 경로가 없습니다 (환승 2번까지 찾음)",
     "meta_route_when": "{when} 기준 · {sec}초",
-    "ans_lang_note": "답 글은 질문한 언어 그대로입니다. 경로 카드는 화면 언어를 따릅니다"
+    "ans_lang_note": "답 글은 질문한 언어 그대로입니다. 경로 카드는 화면 언어를 따릅니다",
+    "fab_route": "길찾기", "fab_route_title": "출발·도착을 정해 길찾기", "fab_gps": "내 위치", "hello_head": "어디로 가세요?", "menu": "메뉴", "menu_lang": "언어",
+    "menu_tour": "사용법 다시 보기", "menu_save": "저장 안내", "save_close": "닫기", "save_hide": "다시 보지 않기", "rv_back": "대화", "rv_back_title": "대화로 돌아가기",
+    "rv_title": "{from} → {to}", "rv_title_search": "길찾기", "rv_title_map": "지도", "rv_full": "답 전체 보기 ›", "rv_open": "🗺 경로 {n}개 지도에서 보기",
+    "rv_open_walk": "🗺 걷는 길 지도에서 보기", "rv_open_map": "🗺 지도에서 보기", "rv_card_label": "경로 {i}/{n}", "rv_empty": "출발과 도착을 정하면 여기에 경로가 나와요",
+    "tour_1": "궁금한 것을 편하게 물어보세요. 길을 물으면 경로를 지도에 그려 드려요.", "tour_2": "출발·도착을 직접 골라 찾고 싶으면 여기를 누르세요.", "tour_3": "지도를 꾹 누르면 그곳 주소가, 크게 확대하면 정류장 버튼이 나와요.",
+    "tour_step": "{i}/{n}", "tour_next": "다음", "tour_skip": "건너뛰기", "tour_done": "시작하기", "meta_pub": "{now} 기준", "meta_when_pub": "{when} 기준",
+    "lp_hint": "지도를 꾹 누르면 그곳 주소가 나와요", "tool_search_place": "장소 검색", "tool_find_stations": "정류장 찾기", "tool_nearby_stations": "가까운 정류장",
+    "tool_station_departures": "정류장 출발 시각", "tool_route_info": "노선 정보", "tool_route_times": "노선 시간표", "tool_plan_trip": "시간표 길찾기",
+    "tool_bus_fare": "요금표", "tool_bus_info": "공식 이용 안내"
   },
   "en": {
     "lang_name": "English",
@@ -168,7 +177,7 @@
     "no_geo": "This browser does not support location",
     "geo_fail": "Could not get your location: {msg}\nTry \"Pick on map\" instead.",
     "hello": "You don't need to know bus numbers. Just ask where you want to go from where, or which stop to wait at. Stop and route names are shown in Korean, as on the signs and buses.",
-    "examples": ["How do I get from Jeju Airport to Seongsan Ilchulbong?", "When does the first bus 365 leave?", "Bus from Jeju City Hall to Jeju National University now", "Bus fare from the airport to Jungmun?", "Nearest bus stop from here"],
+    "examples": ["How do I get from Jeju Airport to Seongsan Ilchulbong?", "When does the first bus 365 leave?", "Bus fare from the airport to Jungmun?", "Bus from Jeju City Hall to Jeju National University now", "Nearest bus stop from here"],
     "placeholder": "e.g. How do I get from Jeju Airport to Seongsan Ilchulbong?",
     "send": "Send",
     "save_head": "Questions and answers are saved for research and to improve the service. Please don't write your name, phone number or other personal details.",
@@ -302,7 +311,18 @@
     "route_last_today": "No more routes {day} (last one leaves {time}).", "route_next_day": "First routes {day}:",
     "route_none_all": "No bus route that day or the next (searched up to 2 transfers)",
     "meta_route_when": "{when} · {sec}s",
-    "ans_lang_note": "The answer text stays in the language you asked in. Route cards follow the screen language."
+    "ans_lang_note": "The answer text stays in the language you asked in. Route cards follow the screen language.",
+    "fab_route": "Directions", "fab_route_title": "Find a route by start and destination", "fab_gps": "My location", "hello_head": "Where are you going?",
+    "menu": "Menu", "menu_lang": "Language", "menu_tour": "How to use", "menu_save": "What we save", "save_close": "Close", "save_hide": "Don't show again",
+    "rv_back": "Chat", "rv_back_title": "Back to chat", "rv_title": "{from} → {to}", "rv_title_search": "Directions", "rv_title_map": "Map",
+    "rv_full": "See full answer ›", "rv_open": "🗺 See {n} routes on the map", "rv_open_walk": "🗺 See the walk on the map",
+    "rv_open_map": "🗺 See it on the map", "rv_card_label": "Route {i} of {n}", "rv_empty": "Set a start and destination to see routes here",
+    "tour_1": "Ask anything about Jeju buses. If you ask for directions, the route appears on the map.", "tour_2": "Tap here to pick a start and destination yourself.",
+    "tour_3": "Long-press the map to see the address there. Zoom in to tap bus stops.", "tour_step": "{i}/{n}", "tour_next": "Next",
+    "tour_skip": "Skip", "tour_done": "Start", "meta_pub": "As of {now}", "meta_when_pub": "{when}", "lp_hint": "Long-press the map to see the address there",
+    "tool_search_place": "place search", "tool_find_stations": "stop search", "tool_nearby_stations": "nearby stops", "tool_station_departures": "stop departures",
+    "tool_route_info": "route info", "tool_route_times": "route timetable", "tool_plan_trip": "timetable trip planner", "tool_bus_fare": "fare table",
+    "tool_bus_info": "official bus guide"
   },
   "zh": {
     "lang_name": "中文",
@@ -320,7 +340,7 @@
     "no_geo": "此浏览器不支持定位",
     "geo_fail": "无法获取位置：{msg}\n请试试“在地图上选择位置”。",
     "hello": "不知道公交线路号也没关系。请随意问从哪里到哪里、在哪个站等车。站名和线路名按站牌和车上的显示用韩文标注。",
-    "examples": ["从济州机场到城山日出峰怎么坐公交？", "365路首班车几点？", "现在从济州市厅去济州大学的公交什么时候来？", "从机场到中文旅游区车费多少？", "离这里最近的公交站在哪？"],
+    "examples": ["从济州机场到城山日出峰怎么坐公交？", "365路首班车几点？", "从机场到中文旅游区车费多少？", "现在从济州市厅去济州大学的公交什么时候来？", "离这里最近的公交站在哪？"],
     "placeholder": "例：从济州机场到城山日出峰怎么坐公交？",
     "send": "发送",
     "save_head": "为了研究和改进服务，问题和回答会被保存。请不要填写姓名、电话号码等个人信息。",
@@ -454,7 +474,15 @@
     "route_last_today": "{day}已没有路线（最后一班{time}出发）。", "route_next_day": "{day}的首批路线：",
     "route_none_all": "当天和次日都没有可乘坐的公交路线（最多换乘2次）",
     "meta_route_when": "按{when} · {sec}秒",
-    "ans_lang_note": "回答正文保持提问时的语言，路线卡片跟随界面语言。"
+    "ans_lang_note": "回答正文保持提问时的语言，路线卡片跟随界面语言。",
+    "fab_route": "路线", "fab_route_title": "设置出发地和目的地查找路线", "fab_gps": "我的位置", "hello_head": "您要去哪里？", "menu": "菜单", "menu_lang": "语言",
+    "menu_tour": "查看使用方法", "menu_save": "保存说明", "save_close": "关闭", "save_hide": "不再显示", "rv_back": "对话", "rv_back_title": "返回对话",
+    "rv_title": "{from} → {to}", "rv_title_search": "路线", "rv_title_map": "地图", "rv_full": "查看完整回答 ›", "rv_open": "🗺 在地图上查看 {n} 条路线",
+    "rv_open_walk": "🗺 在地图上查看步行路线", "rv_open_map": "🗺 在地图上查看", "rv_card_label": "路线 {i}/{n}", "rv_empty": "设置出发地和目的地后，路线会显示在这里",
+    "tour_1": "关于济州公交，随便问吧。问路线时，会在地图上画出路线。", "tour_2": "想自己选择出发地和目的地，请点这里。", "tour_3": "长按地图可查看该处地址，放大地图会出现公交站按钮。", "tour_step": "{i}/{n}",
+    "tour_next": "下一步", "tour_skip": "跳过", "tour_done": "开始", "meta_pub": "截至 {now}", "meta_when_pub": "按{when}", "lp_hint": "长按地图可查看该处地址",
+    "tool_search_place": "地点搜索", "tool_find_stations": "车站搜索", "tool_nearby_stations": "附近车站", "tool_station_departures": "车站发车时间",
+    "tool_route_info": "线路信息", "tool_route_times": "线路时刻表", "tool_plan_trip": "时刻表路线查询", "tool_bus_fare": "票价表", "tool_bus_info": "官方乘车指南"
   },
   "ja": {
     "lang_name": "日本語",
@@ -472,7 +500,7 @@
     "no_geo": "このブラウザは位置情報に対応していません",
     "geo_fail": "位置を取得できませんでした：{msg}\n「地図で位置を選ぶ」を使ってみてください。",
     "hello": "バスの路線番号を知らなくても大丈夫です。どこからどこへ行きたいか、どのバス停で待てばよいか、気軽に聞いてください。バス停名と路線名は標識や車内表示に合わせて韓国語で表示します。",
-    "examples": ["済州空港から城山日出峰までバスでどう行きますか？", "365番の始発は何時ですか？", "今、済州市庁から済州大学へ行くバスはいつ来ますか？", "空港から中文観光団地までの運賃はいくらですか？", "ここから一番近いバス停は？"],
+    "examples": ["済州空港から城山日出峰までバスでどう行きますか？", "365番の始発は何時ですか？", "空港から中文観光団地までの運賃はいくらですか？", "今、済州市庁から済州大学へ行くバスはいつ来ますか？", "ここから一番近いバス停は？"],
     "placeholder": "例：済州空港から城山日出峰までバスでどう行きますか？",
     "send": "送信",
     "save_head": "質問と回答は研究とサービス改善のために保存されます。名前や電話番号などの個人情報は書かないでください。",
@@ -606,6 +634,15 @@
     "route_last_today": "{day}はもうありません（最終{time}出発）。", "route_next_day": "{day}の最初の経路：",
     "route_none_all": "その日も翌日も乗れるバス経路がありません（乗り換え2回まで検索）",
     "meta_route_when": "{when}基準 · {sec}秒",
-    "ans_lang_note": "回答文は質問した言語のままです。経路カードは画面の言語に合わせます。"
+    "ans_lang_note": "回答文は質問した言語のままです。経路カードは画面の言語に合わせます。",
+    "fab_route": "経路検索", "fab_route_title": "出発地と到着地を決めて経路検索", "fab_gps": "現在地", "hello_head": "どこへ行きますか？", "menu": "メニュー", "menu_lang": "言語",
+    "menu_tour": "使い方をもう一度見る", "menu_save": "保存について", "save_close": "閉じる", "save_hide": "今後表示しない", "rv_back": "会話", "rv_back_title": "会話に戻る",
+    "rv_title": "{from} → {to}", "rv_title_search": "経路検索", "rv_title_map": "地図", "rv_full": "回答をすべて見る ›", "rv_open": "🗺 経路{n}件を地図で見る",
+    "rv_open_walk": "🗺 徒歩ルートを地図で見る", "rv_open_map": "🗺 地図で見る", "rv_card_label": "経路 {i}/{n}", "rv_empty": "出発地と到着地を決めると、ここに経路が表示されます",
+    "tour_1": "済州のバスについて気軽に質問してください。行き方を聞くと、経路を地図に表示します。", "tour_2": "出発地と到着地を自分で選びたいときはここを押してください。", "tour_3": "地図を長押しするとその場所の住所が、大きく拡大するとバス停ボタンが表示されます。",
+    "tour_step": "{i}/{n}", "tour_next": "次へ", "tour_skip": "スキップ", "tour_done": "はじめる", "meta_pub": "{now} 時点", "meta_when_pub": "{when}基準",
+    "lp_hint": "地図を長押しすると住所が表示されます", "tool_search_place": "場所検索", "tool_find_stations": "バス停検索", "tool_nearby_stations": "近くのバス停",
+    "tool_station_departures": "バス停の発車時刻", "tool_route_info": "路線情報", "tool_route_times": "路線時刻表", "tool_plan_trip": "時刻表の経路検索",
+    "tool_bus_fare": "運賃表", "tool_bus_info": "公式利用案内"
   }
 }

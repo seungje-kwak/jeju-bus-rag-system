@@ -99,7 +99,7 @@ def no_coords(r):
 
 # ---------- 걷기 도로망 ----------
 def test_version():
-    assert A.VERSION.startswith("v2.2")  # v2.2.2부터는 tests/test_v222.py가 정확한 값을 본다
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v231)이 본다
 
 
 def test_walk_db(net):

@@ -472,7 +472,7 @@ def test_local_server_when(local_server):
 
 # ---------- 화면·사전 (US-012, US-014 ~ US-016) ----------
 def test_version():
-    assert A.VERSION.startswith("v2.2")  # v2.2.3부터는 tests/test_v223.py가 정확한 값을 본다
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v231)이 본다
 
 
 def test_dictionary_has_v222_keys_in_all_languages():

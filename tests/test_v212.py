@@ -38,7 +38,8 @@ def test_aria_keys_exist():
     """data-i18n-aria는 test_v211의 키 검사 정규식에 없으므로 여기서 본다."""
     used = set(re.findall(r'data-i18n-aria="(\w+)"', PAGE))
     # v2.2: 위치 칩의 지우기(loc_clear) → 출발·도착 칸의 지우기(ep_clear)
-    assert {"sheet_handle", "lang_label", "ep_clear", "map_show", "reset", "gps_title", "pick_title"} <= used
+    # v2.3.1: 휴대폰 머리 줄의 ↻(reset)와 언어 고르기는 ⋯ 메뉴(menu)로. 메뉴 안 언어 버튼 묶음이 lang_label
+    assert {"sheet_handle", "lang_label", "ep_clear", "map_show", "menu", "gps_title", "pick_title"} <= used
     assert not used - set(I18N["ko"])
 
 

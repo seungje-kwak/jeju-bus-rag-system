@@ -87,6 +87,8 @@
               padding: 6px 12px; border-radius: 999px; font-size: 13px; display: none; z-index: 5; }
   /* 모바일에서만 쓰는 것: 데스크톱에서는 숨김 */
   .handle, .sheethead, .peekroute, .locchip, .fabs, .mapstrip { display: none; }
+  /* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md): 휴대폰에서만 쓰는 것 — 지도 모드 시트, 길찾기 버튼·칸, 메뉴, 말풍선 안내, 환영 글 머리, 저장 안내 닫기 */
+  .routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open { display: none; }
   /* 지도 위 표시 */
   /* 핀 (v2.2.3, tasks/prd-map-overlap-keyboard-v2.2.3.md 4-2): 크기 0인 기준점이 지점이고, 점은 그 한가운데,
      이름표는 at-n(위)·at-e(오른쪽)·at-w(왼쪽)·at-s(아래)·at-ne·at-nw·at-se·at-sw(대각선) 중 placeLabels()가 고른 자리.
@@ -273,12 +275,10 @@
     .iconbtn svg { width: 20px; height: 20px; }
     .sh-rt { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
     .sh-rt::first-letter { text-transform: uppercase; }
-    .langsel { font: inherit; font-size: 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink);
-               padding: 0 8px; max-width: 108px; }
-    .app[data-sheet="peek"]:not(.dragging) .sheethead, .app[data-sheet="peek"]:not(.dragging) .msgs,
-    .app[data-sheet="peek"]:not(.dragging) .epbar { display: none; }
+    .app[data-sheet="peek"]:not(.dragging) .sheethead, .app[data-sheet="peek"]:not(.dragging) .msgs { display: none; }
     .app[data-sheet="peek"] .peekroute:not([hidden]) { display: block; }
-    .app[data-sheet="peek"]:not(.dragging) .handle { margin-bottom: auto; }  /* 줄어드는 동안에도 입력칸은 아래에 붙어 있게 */
+    /* 줄어드는 동안에도 입력칸은 아래에 붙어 있게 (질문 모드만. 지도 모드 시트는 위에서부터 차례로) */
+    .app[data-sheet="peek"]:not([data-view="map"]):not(.dragging) .handle { margin-bottom: auto; }
     .peekroute { flex: none; height: 52px; margin: 0 12px 4px; padding: 6px 10px; text-align: left; border: 1px solid var(--accent);
                  border-radius: 10px; background: #fff; overflow: hidden; }
     .peekroute .t, .peekroute .sum { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -301,7 +301,7 @@
     .epsug { left: 12px; right: 12px; max-height: 50vh; }
     .sugitem { min-height: 44px; }
     .whenpick select, .whenpick input { font-size: 16px; min-height: 44px; }
-    .app[data-sheet="peek"] .epchip:not([hidden]) { display: block; height: 32px; margin: 4px 12px 0; padding: 0 10px; min-height: 32px;
+    .epchip:not([hidden]) { display: block; height: 32px; margin: 4px 12px 0; padding: 0 10px; min-height: 32px;  /* v2.3.1 FR-14: 질문 모드 모든 단계 */
       border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: var(--ink); text-align: left;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .osmcredit { bottom: 18px; }
@@ -310,13 +310,18 @@
     /* 누르는 높이 44px 이상 (손잡이는 화면 폭 전체라 24px) */
     .side button:not(.handle), .side select, .fab { min-height: 44px; }
     /* 지도 위 둥근 버튼 */
-    .fabs { display: flex; flex-direction: column; gap: 10px; position: absolute; right: 12px; top: max(12px, env(safe-area-inset-top)); z-index: 6; }
-    .fab { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #fff; border: 0; color: var(--ink);
-           box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
-    .fab svg { width: 22px; height: 22px; }
+    .fabs { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: absolute; right: 12px;
+            top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); z-index: 6; }
+    /* v2.3.1 FR-47: 질문 모드에서는 아이콘 + 글 알약, 지도 모드에서는 둥근 아이콘만 (경로가 버튼 밑에 덜 가리게) */
+    .fab { min-width: 44px; height: 44px; padding: 0 14px 0 11px; gap: 6px; border-radius: 22px; background: #fff; border: 0; color: var(--ink);
+           box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 600; }
+    .fab svg { flex: none; width: 22px; height: 22px; }
+    .fab-t { white-space: nowrap; }
+    .app[data-view="map"] .fab { width: 44px; padding: 0; border-radius: 50%; }
+    .app[data-view="map"] .fab-t { display: none; }
     .fab.on { background: var(--accent); color: #fff; }
     .fab.busy svg { animation: pulse 1s ease-in-out infinite; }
-    .pickhint { top: max(12px, env(safe-area-inset-top)); max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pickhint { top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .app[data-sheet="full"] .fabs { display: none; }
     .app[data-sheet="full"] .mapstrip { display: block; position: absolute; inset: 0; z-index: 7; width: 100%; border: 0; border-radius: 0;
                                         background: rgba(255,255,255,.01); }
@@ -324,11 +329,118 @@
     .stopsheet:not([hidden]) { display: block; position: absolute; left: 8px; right: 8px; bottom: 22px; z-index: 8; }
     .stopsheet .stopcard { width: auto; max-height: calc(var(--map-h, 400px) * 0.45); }
     /* 노선 범례: 지도 왼쪽 아래 (출처 줄과 시트 겹침 위), 누르는 높이 44px */
-    .linelegend { left: 8px; bottom: 40px; max-width: calc(100% - 16px); }
+    .linelegend { left: 8px; bottom: 40px; max-width: calc(100% - 140px); }  /* v2.3.1 FR-45: 오른쪽 아래 길찾기 버튼과 안 겹치게 */
     .linelegend button { min-height: 44px; }
     .stopcard button { min-height: 44px; }
     .stopcard .sc-x { width: 44px; height: 44px; }
-    .stophint { top: max(12px, env(safe-area-inset-top)); max-width: calc(100% - 140px); overflow: hidden; text-overflow: ellipsis; }
+    .stophint { top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); max-width: calc(100% - 140px); overflow: hidden; text-overflow: ellipsis; }
+    .lphint { max-width: calc(100% - 24px); white-space: normal; text-align: center; }
+
+    /* ---------- v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md): 질문 모드 / 지도 모드 ---------- */
+    .app[data-view="map"] :is(.sheethead, .peekroute, .msgs, .consent, .epchip, #form) { display: none; }
+    .app[data-view="map"] .routeview { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+    .app[data-view="map"] .linelegend { display: none; }  /* 지도 모드는 시트의 선 고르기 칩으로 (FR-28) */
+    /* 첫 화면 (FR-12): 큰 머리 글, 예시는 처음 3개를 한 줄에 하나씩 */
+    .hello-head { display: block; font-size: 17px; font-weight: 700; color: var(--ink); margin-bottom: 2px; }
+    #examples { flex-direction: column; align-items: flex-start; flex-wrap: nowrap; overflow: visible; gap: 5px; margin: 6px 0 0; padding: 0; }
+    #examples .chip { max-width: 100%; white-space: normal; text-align: left; line-height: 1.35; }
+    #examples .chip:nth-child(n+4) { display: none; }
+    /* ⋯ 메뉴 (FR-17 ~ 20) */
+    .menubtn { color: var(--ink); }
+    .menu:not([hidden]) { display: block; position: absolute; right: 8px; z-index: 20; width: min(300px, calc(100% - 16px)); padding: 6px 0;
+                          background: #fff; border-radius: 12px; box-shadow: 0 6px 24px rgba(23,32,51,.28); }
+    .menu-lab { padding: 4px 14px 2px; font-size: 12px; color: var(--muted); }
+    .menu-langs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 2px 10px 8px; border-bottom: 1px solid var(--line); }
+    .menu-langs button { padding: 0 2px; font-size: 13px; border-radius: 8px; }
+    .menu-langs button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    .menu-item { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; background: none; padding: 0 14px; font-size: 14.5px; }
+    .menu-item:hover { background: #f1f5ff; }
+    .menu-item[hidden] { display: none; }
+    /* 저장 안내 닫기·다시 보지 않기 (FR-19, FR-50): 첫 질문 뒤·닫은 뒤에는 숨기고, 메뉴로 열면(.open) 보인다 */
+    .consent .saveshort, .consent.short .saveshort { display: none; }
+    .consent.short:not(.open), .consent.gone:not(.open) { display: none; }
+    .consent.short.open .savefull, .consent.gone.open .savefull { margin-top: 0; }
+    .savefull { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+    .consent .savehead { flex: 0 0 100%; padding-right: 40px; }
+    .savefull details { flex: 1 1 0; min-width: 0; }  /* 접힌 '무엇을 저장하고…' 줄과 '다시 보지 않기'를 한 줄에 */
+    .savefull details[open] { flex-basis: 100%; }
+    .save-x { display: flex; align-items: center; justify-content: center; position: absolute; right: -8px; top: -8px; width: 44px; padding: 0;
+              border: 0; background: none; color: var(--muted); font-size: 15px; }
+    .save-hide { display: block; flex: none; margin: 2px 0 0 auto; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
+    .consent.open .save-hide { display: none; }
+    /* 지도 '길찾기' 버튼 (FR-4): 지도 오른쪽 아래, 출처 글 위 */
+    .fab-route { display: flex; align-items: center; gap: 6px; position: absolute; right: 12px; bottom: 40px; z-index: 6; height: 48px;
+                 padding: 0 18px 0 13px; border: 0; border-radius: 24px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 700;
+                 box-shadow: 0 2px 8px rgba(0,0,0,.28); }
+    .fab-route svg { width: 22px; height: 22px; }
+    .app[data-view="map"] .fab-route, .app[data-sheet="full"] .fab-route, .app.picking .fab-route,
+    .stopsheet:not([hidden]) ~ .fab-route { display: none; }
+    /* 길찾기 칸 (FR-5 ~ 8): 화면 맨 위, 시트보다 위. 결과가 오면 한 줄로 줄임 */
+    .rpanel:not([hidden]) { display: block; position: absolute; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 12;
+                            background: #fff; border-radius: 12px; box-shadow: 0 2px 14px rgba(23,32,51,.25); }
+    .rpanel .epbar { border-bottom: 0; padding: 8px 10px; }
+    .rpanel .ephint { display: none; }  /* 안내는 시트의 지도 보기에 (FR-28) */
+    .rpanel .epsug { left: 6px; right: 6px; }
+    .rpanel.mini .epbar { display: none; }
+    .rp-mini { display: block; width: 100%; height: 44px; text-align: left; border: 0; border-radius: 12px; background: none; padding: 0 14px;
+               font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rp-mini[hidden] { display: none; }
+    .rp-mini .car { color: var(--muted); font-weight: 400; }
+    /* 지도 보기 시트 (FR-22 ~ 29) */
+    .rv-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; touch-action: none; }
+    .rv-back { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 12px 0 6px; font-weight: 600; }
+    .rv-back svg { width: 20px; height: 20px; }
+    .rv-title { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rv-sum { flex: none; margin: 0 12px 8px; }
+    .rv-sum:empty { display: none; }
+    .rv-sumbtn { display: block; width: 100%; text-align: left; border: 0; border-radius: 10px; background: #f1f3f7; padding: 8px 10px; }
+    .rv-sumbtn:hover { background: #e9edf4; }
+    .rv-sumtxt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 13.5px; line-height: 1.45;
+                 white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
+    .rv-sum.long .rv-sumtxt { -webkit-line-clamp: 4; }
+    .rv-more { display: block; margin-top: 2px; font-size: 12.5px; font-weight: 600; color: var(--accent); }
+    .rv-line { font-size: 13.5px; line-height: 1.45; }
+    .rv-line.warn { color: var(--warn); font-size: 12.5px; }
+    .rv-line.muted { color: var(--muted); font-size: 12.5px; }
+    .rv-sum .sc-more { margin-top: 6px; }
+    .rv-cards { position: relative; flex: none; display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 16px 4px;
+                scroll-padding: 0 16px; scrollbar-width: none; overscroll-behavior-x: contain; }
+    .rv-cards::-webkit-scrollbar { display: none; }
+    .rv-cards:empty { display: none; }
+    .rv-cards.lines { display: block; overflow: visible; padding: 0; }
+    .rv-cards.lines .chips { margin: 0; padding: 0 12px 4px; }
+    .rv-head2 { flex: 0 0 100%; font-size: 12.5px; font-weight: 600; color: #3b4560; }
+    .rv-card { flex: 0 0 calc(100% - 40px); scroll-snap-align: center; display: block; text-align: left; border: 1px solid var(--line);
+               border-radius: 12px; background: #fff; padding: 9px 12px; -webkit-user-select: none; user-select: none; }  /* 넘기다 글이 골라지지 않게 */
+    .rv-card:only-child { flex-basis: 100%; }
+    .rv-card.sel { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .rv-card .t { font-weight: 700; font-size: 15px; line-height: 1.35; }
+    .rv-card .sum { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+    .rv-card.busy { color: var(--muted); background: #f8f9fb; }
+    .rv-dots { flex: none; display: flex; justify-content: center; padding: 0 0 max(4px, env(safe-area-inset-bottom)); }
+    .rv-dots:empty { padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
+    .side .rv-dots button { width: 44px; min-height: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none;
+                            display: flex; align-items: center; justify-content: center; }
+    .rv-dots i { display: block; width: 8px; height: 8px; border-radius: 50%; background: #c6cdda; }
+    .rv-dots button[aria-current="true"] i { width: 18px; border-radius: 4px; background: var(--accent); }
+    .rv-detail { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px max(12px, env(safe-area-inset-bottom));
+                 border-top: 1px solid var(--line); }
+    .rv-detail:empty, .app[data-sheet="peek"]:not(.dragging) .rv-detail { display: none; }  /* 접힘에서는 자세히 없음 (FR-24) */
+    .rv-detail ol { margin: 0 0 0 18px; padding: 0; font-size: 13px; color: #3b4560; }
+    .rv-detail .fare { margin-top: 6px; font-size: 12.5px; color: var(--muted); }
+    .rv-detail .ans { font-size: 14px; }
+    .rv-detail .rt-acts { margin-top: 10px; }
+    .rv-open { display: inline-flex; align-items: center; margin-top: 8px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+    /* 말풍선 안내 (FR-36 ~ 38) */
+    .tour:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 100; }
+    .tour-ring { position: absolute; border-radius: 14px; box-shadow: 0 0 0 9999px rgba(23,32,51,.55); pointer-events: none; }
+    .tour-bub { position: absolute; left: 12px; right: 12px; padding: 14px 14px 10px; background: #fff; border-radius: 12px;
+                box-shadow: 0 6px 24px rgba(0,0,0,.3); font-size: 15px; line-height: 1.5; }
+    .tour-bub p { margin: 0 0 10px; word-break: keep-all; overflow-wrap: anywhere; }
+    .tour-acts { display: flex; align-items: center; gap: 8px; }
+    .tour-step { margin-right: auto; font-size: 12.5px; color: var(--muted); }
+    .tour-acts button { min-height: 44px; padding: 0 16px; }
+    .tour-acts .primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   }
   @keyframes pulse { 50% { opacity: .35; } }
   @media (prefers-reduced-motion: reduce) { .side { transition: none !important; } .fab.busy svg { animation: none; } }
@@ -340,10 +452,17 @@
     <button class="handle" id="handle" type="button" aria-expanded="false" data-i18n-aria="sheet_handle" data-i18n-title="sheet_handle"><span></span></button>
     <div class="sheethead" id="sheetHead">
       <div class="sh-title"><div class="sh-name" data-i18n="title">제주 버스 길찾기</div><div class="sh-rt rtnote">시각은 시간표 기준(실시간 아님)</div></div>
-      <select class="langsel" id="langSel" data-i18n-aria="lang_label"></select>
-      <button id="btnReset2" class="reset iconbtn" type="button" data-i18n-aria="reset" data-i18n-title="reset">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+      <!-- v2.3.1 FR-17: 언어 고르기·새 대화(↻)는 ⋯ 메뉴로 -->
+      <button id="btnMenu" class="iconbtn menubtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu" data-i18n-aria="menu" data-i18n-title="menu">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
       </button>
+    </div>
+    <div class="menu" id="menu" role="group" data-i18n-aria="menu" hidden>
+      <div class="menu-lab" data-i18n="menu_lang">언어</div>
+      <div class="menu-langs" id="menuLangs" role="group" data-i18n-aria="lang_label"></div>
+      <button type="button" class="menu-item" id="menuReset" data-i18n="reset">새 대화</button>
+      <button type="button" class="menu-item" id="menuTour" data-i18n="menu_tour">사용법 다시 보기</button>
+      <button type="button" class="menu-item" id="menuSave" data-i18n="menu_save" hidden>저장 안내</button>
     </div>
     <button class="peekroute" id="peekRoute" type="button" hidden></button>
     <header>
@@ -381,8 +500,22 @@
       <div class="langs" id="langs" role="group" aria-label="Language"></div>
       <label class="now"><span data-i18n="now_label">기준 시각</span> <input id="nowInput" type="datetime-local" title="비우면 지금 시각" data-i18n-title="now_title"></label>
     </div>
+    <!-- v2.3.1 지도 모드 시트 (tasks/prd-mobile-ux-v2.3.1.md 4-5): 머리 줄 · 요약 · 경로 카드(옆으로 넘김) · 점 · 자세히 -->
+    <div class="routeview" id="routeView">
+      <div class="rv-head" id="rvHead">
+        <button type="button" class="rv-back" id="rvBack" data-i18n-title="rv_back_title">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="rv_back">대화</span>
+        </button>
+        <div class="rv-title" id="rvTitle"></div>
+      </div>
+      <div class="rv-sum" id="rvSum"></div>
+      <div class="rv-cards" id="rvCards" role="group"></div>
+      <div class="rv-dots" id="rvDots"></div>
+      <div class="rv-detail" id="rvDetail"></div>
+    </div>
     <div class="msgs" id="msgs">
       <div class="hello">
+        <div class="hello-head" data-i18n="hello_head">어디로 가세요?</div>
         <span data-i18n="hello">버스 노선 번호를 몰라도 됩니다. 어디서 어디로 가는지, 어느 정류장에서 기다리는지 편하게 물어보세요.</span>
         <div class="chips" id="examples"></div>
       </div>
@@ -390,12 +523,14 @@
     <div class="consent" id="consentBox" hidden>
       <button class="saveshort" id="saveShort" type="button" aria-expanded="false">ⓘ <span data-i18n="save_short">질문은 연구용으로 저장됩니다</span> · <u data-i18n="save_short_more">자세히</u></button>
       <div class="savefull">
+        <button type="button" class="save-x" id="saveX" data-i18n-aria="save_close" data-i18n-title="save_close">✕</button>
         <div class="savehead" data-i18n="save_head">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
         <details id="saveDetails"><summary data-i18n="save_more">무엇을 저장하고 어디로 보내나요?</summary>
           <p data-i18n="save_p1">대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다. 질문 없이 쓴 길찾기(출발·도착을 정한 방법, 정류장·장소 이름, 찾은 경로), 열어 본 정류장, 주소를 본 동네 이름도 저장합니다.</p>
           <p><span data-i18n="save_p2">답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다. 지도를 꾹 누른 곳의 좌표와 검색어는 주소·장소를 찾으려고 카카오에 보내지며 저장하지 않습니다.</span> <span id="geminiNote"></span> <span data-i18n="save_p3">서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.</span></p>
           <p id="contactNote"></p>
         </details>
+        <button type="button" class="save-hide" id="saveHide" data-i18n="save_hide">다시 보지 않기</button>
       </div>
     </div>
     <button class="epchip" id="epChip" type="button" hidden></button>
@@ -408,20 +543,37 @@
     <div id="map"></div>
     <div class="fabs">
       <button class="fab" id="fabGps" type="button" data-i18n-aria="gps_title" data-i18n-title="gps_title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="fab-t" data-i18n="fab_gps">내 위치</span>
       </button>
       <button class="fab" id="fabPick" type="button" data-i18n-aria="pick_title" data-i18n-title="pick_title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2A6.5 6.5 0 0 1 18.5 9.8C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2A6.5 6.5 0 0 1 18.5 9.8C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></svg><span class="fab-t" data-i18n="pick2">지도에서 고르기</span>
       </button>
     </div>
     <button class="mapstrip" id="mapStrip" type="button" data-i18n-aria="map_show"></button>
     <div class="pickhint" id="pickHint" data-i18n="pick_hint2">지도를 눌러 출발지나 도착지를 고르세요</div>
     <div class="stophint" id="stopHint" data-i18n="stop_zoom_hint" hidden>더 확대하면 정류장을 누를 수 있어요</div>
+    <div class="stophint lphint" id="lpHint" role="status" data-i18n="lp_hint" hidden>지도를 꾹 누르면 그곳 주소가 나와요</div>
     <div class="stopsheet" id="stopSheet" hidden></div>
     <div class="linelegend" id="lineLegend" role="group" hidden></div>
+    <!-- v2.3.1 FR-4: 길찾기는 지도 쪽 버튼으로 (질문이 주 기능). 하단 카드(#stopSheet)보다 뒤에 있어야 '카드가 열리면 숨김' CSS가 듣는다 -->
+    <button class="fab-route" id="fabRoute" type="button" data-i18n-title="fab_route_title">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="19" r="2.2"/><circle cx="18" cy="5" r="2.2"/><path d="M8.2 19H15a3.5 3.5 0 0 0 0-7H9a3.5 3.5 0 0 1 0-7h6.8"/></svg><span data-i18n="fab_route">길찾기</span>
+    </button>
     <div class="osmcredit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener" data-i18n="osm_credit">© OpenStreetMap 기여자</a></div>
     <div class="maperr" id="mapErr"></div>
   </section>
+  <!-- v2.3.1 FR-5: 휴대폰 길찾기 칸. #epBar를 여기로 옮겨 온다 (지도 영역 밖이라 칸을 눌러도 '지도를 만지면 초점 빼기'가 일어나지 않음) -->
+  <div class="rpanel" id="routePanel" hidden>
+    <button type="button" class="rp-mini" id="rpMini" hidden></button>
+  </div>
+</div>
+<!-- v2.3.1 FR-36: 처음 한 번 말풍선 안내 (휴대폰) -->
+<div class="tour" id="tour" hidden>
+  <div class="tour-ring" id="tourRing"></div>
+  <div class="tour-bub" id="tourBub" role="dialog" aria-modal="true" aria-labelledby="tourText">
+    <p id="tourText"></p>
+    <div class="tour-acts"><span class="tour-step" id="tourStep"></span><button type="button" id="tourSkip" data-i18n="tour_skip">건너뛰기</button><button type="button" id="tourNext" class="primary"></button></div>
+  </div>
 </div>
 <script>
 const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
@@ -464,14 +616,25 @@ const OVERLAP = 14;  // 지도가 시트의 둥근 모서리 밑까지 (px)
 let SHEET = "half", sheetH = 0, mapH = 0, mapTimer = null, relayoutPending = false;
 const isMobile = () => MOBILE.matches;
 const viewH = () => app.clientHeight;
+/* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md 4-1): 휴대폰은 질문 모드(chat)와 지도 모드(map). PC는 늘 chat.
+   panel: 지도 모드 위쪽 길찾기 칸 closed | open | mini. rv: 지도 보기에 그린 것 {src: answer|search, rec, el}. lastSearch: 휴대폰 마지막 길찾기 기록 (FR-35) */
+let VIEW = "chat", panel = "closed", rv = null, lastSearch = null;
+function panelBottom() { const p = $("routePanel"); return p.hidden ? 0 : p.offsetTop + p.offsetHeight; }
 function sheetHeights() {
-  const H = viewH(), full = Math.max(160, H - 64);
-  const shown = (el) => (el.hidden ? 0 : el.offsetHeight);
-  // 출발·도착 요약 줄(epChip)은 접힘에서만 보이므로 높이를 고정값으로 (v2.2)
-  let peek = $("handle").offsetHeight + shown($("consentBox")) + ($("epChip").hidden ? 0 : 36) + $("form").offsetHeight + 4;
-  if (!$("peekRoute").hidden) peek += 56;
+  const H = viewH(), top = VIEW === "map" && panel !== "closed" ? panelBottom() + 8 : 64;  // 지도 모드 전체는 길찾기 칸 아래까지 (FR-30)
+  const full = Math.max(160, H - top);
+  const hh = (id) => { const el = $(id); return el && !el.hidden && el.offsetParent ? el.offsetHeight : 0; };
+  let peek;
+  if (VIEW === "map") {  // 손잡이·머리 줄·요약·카드 한 장·점 (자세히는 반·전체에서, FR-24)
+    const s = $("rvSum"), sm = s.textContent ? 8 : 0;  // 요약 아래 여백
+    peek = $("handle").offsetHeight + hh("rvHead") + hh("rvSum") + sm + hh("rvCards") + hh("rvDots") + 2;
+  } else {
+    // 위치 칩은 질문 모드 모든 단계에서 보인다 (v2.3.1 FR-14). 높이 32 + 위 여백 4
+    peek = $("handle").offsetHeight + hh("consentBox") + ($("epChip").hidden ? 0 : 36) + $("form").offsetHeight + 4;
+    if (!$("peekRoute").hidden) peek += 56;
+  }
   peek = Math.min(peek, full);
-  const half = Math.min(full, Math.max(peek + 160, Math.round(H * 0.6)));
+  const half = Math.min(full, Math.max(peek + (VIEW === "map" ? 200 : 160), Math.round(H * 0.6)));
   return { peek, half, full };
 }
 function relayoutMap() {
@@ -504,7 +667,7 @@ function setSheet(state, instant = false) {
   else mapTimer = setTimeout(() => setMapH(target), 220);
   kbShow();
 }
-function refreshSheet() { if (isMobile()) setSheet(SHEET); }  // 시트 안 내용(안내·위치 칩)이 바뀐 뒤 높이 다시 계산
+function refreshSheet() { if (isMobile()) { syncPanelH(); setSheet(SHEET); } }  // 시트 안 내용(안내·위치 칩·길찾기 칸)이 바뀐 뒤 높이 다시 계산
 /* 끌기: 손잡이와 시트 머리 줄에서만. 손을 떼면 가까운 단계로, 빠르게 튕기면 그 방향 다음 단계로 */
 let drag = null, eatClick = false;
 function dragStart(e) {
@@ -542,7 +705,7 @@ function dragEnd(e) {
   }
   setSheet(target);
 }
-for (const el of [$("handle"), $("sheetHead")]) {
+for (const el of [$("handle"), $("sheetHead"), $("rvHead")]) {  // 지도 보기 머리 줄도 끌 수 있다 (v2.3.1 FR-22)
   el.addEventListener("pointerdown", dragStart);
   el.addEventListener("pointermove", dragMove);
   el.addEventListener("pointerup", dragEnd);
@@ -556,7 +719,11 @@ $("mapStrip").onclick = () => setSheet("half");
 /* 지도 영역(지도·둥근 버튼·정류장 버튼·지도 띠)에 손가락이 닿으면 입력을 끝낸다 (v2.2.3 FR-25, 안전망: 화면 높이가 바뀌지 않는 떠 있는 키보드).
    잡기 단계에서 들어서 카카오 지도가 터치를 막아도 먼저 실행된다. 마우스(PC)는 그대로 */
 $("mapwrap").addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") blurField("map"); }, true);
-$("peekRoute").onclick = () => setSheet("half");
+$("peekRoute").onclick = () => {  // 그 경로를 그린 기록의 지도 보기 (v2.3.1 FR-34)
+  const rec = lastSearch && lastItems && lastSearch.items === lastItems.items ? lastSearch : lineRec();
+  if (rec && isMobile()) openRouteView(rec.kind === "route" ? "search" : "answer", rec, msgEl(rec));
+  else setSheet("half");
+};
 /* 화면 키보드: 보이는 높이(visualViewport)에 앱 높이를 맞춘다. 안드로이드 Chrome은 meta의 interactive-widget으로도 줄어든다 */
 function syncViewport() {
   const vv = window.visualViewport;
@@ -626,7 +793,8 @@ function onViewportResize() {
   kb = r.st;
   if (r.closed) blurField("kb");  // 키보드가 내려갔는데 초점이 남아 있으면 뺀다 (FR-24)
   kbShow();
-  if (isMobile() && !drag) setSheet(SHEET, true);
+  if (isMobile() && !drag) { syncPanelH(); setSheet(SHEET, true); }
+  paintTour();  // 말풍선 안내 테두리·자리를 다시 잰다 (v2.3.1 FR-37)
 }
 if (window.visualViewport) {
   visualViewport.addEventListener("resize", onViewportResize);
@@ -635,7 +803,11 @@ if (window.visualViewport) {
 window.addEventListener("resize", onViewportResize);
 MOBILE.addEventListener("change", () => {
   closeCards();  // 말풍선 ↔ 하단 카드는 화면 폭에 따라 다르므로 닫는다
-  if (isMobile()) setSheet(SHEET, true);
+  closeMenu();
+  if (!isMobile()) { endTour(false); setPanel("closed"); setView("chat"); }  // PC에는 모드가 없다 (v2.3.1 FR-3)
+  placeEpBar();
+  rerenderMsgs();  // 휴대폰은 말풍선에 '지도에서 보기' 버튼, PC는 카드 (FR-41)
+  if (isMobile()) { syncPanelH(); setSheet(SHEET, true); }
   else if (map) { map.relayout(); if (lastPts) fit(lastPts); }
 });
 
@@ -666,13 +838,14 @@ function initMap() {
   });
   kakao.maps.event.addListener(map, "rightclick", (e) => openAddr(e.latLng.getLat(), e.latLng.getLng()));  // PC 오른쪽 클릭
   bindLongPress();
-  kakao.maps.event.addListener(map, "dragstart", () => { userPanned = true; });
+  kakao.maps.event.addListener(map, "dragstart", () => { userPanned = true; maybeLpHint(); });  // 처음 끌면 꾹 누르기 안내 (v2.3.1 FR-48)
   kakao.maps.event.addListener(map, "idle", refreshStops);  // 정류장 버튼 (v2.1.3)
   kakao.maps.event.addListener(map, "idle", schedulePlace);  // 확대·끌기가 끝나면 이름표 자리를 다시 (v2.2.3)
   kakao.maps.event.addListener(map, "zoom_changed", () => { if (map.getLevel() > STOP_LEVEL) closeStop(); });
   $("mapErr").style.display = "none";
   drawEps();
   if (lastItems) draw(lastItems.items, lastItems.idx, LANG);
+  setTimeout(() => startTour(false), 300);  // 처음 열면 말풍선 안내 (지도가 준비된 뒤, v2.3.1 FR-36)
 }
 const LL = (p) => new kakao.maps.LatLng(p[0], p[1]);
 function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
@@ -782,7 +955,8 @@ function schedulePlace() { if (map && !placeRaf) placeRaf = requestAnimationFram
 const hit = (a, b, m = 1) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] + m && b[1] < a[3] + m;
 function noGoZones(W, H) {  // 이름표를 놓지 않는 자리: 지도 위 버튼·안내·범례·하단 카드·출처, 시트에 가린 아래 띠, PC 확대 단추
   const mr = $("map").getBoundingClientRect(), z = [];
-  for (const el of document.querySelectorAll(".fabs, #pickHint, #stopHint, #lineLegend, #stopSheet, .osmcredit")) {
+  // v2.3.1 FR-44: 길찾기 버튼과 길찾기 칸(지도 영역 밖이지만 지도 위에 떠 있음), 꾹 누르기 안내도
+  for (const el of document.querySelectorAll(".fabs, #pickHint, #stopHint, #lpHint, #lineLegend, #stopSheet, .osmcredit, #fabRoute, #routePanel")) {
     if (el.hidden || !el.offsetParent) continue;
     const r = el.getBoundingClientRect();
     if (r.width && r.height) z.push([r.left - mr.left, r.top - mr.top, r.right - mr.left, r.bottom - mr.top]);
@@ -849,8 +1023,10 @@ function fit(points) {
   if (!map || !points.length) return;
   if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
-  const lg = $("lineLegend"), below = lg.hidden ? 0 : lg.offsetHeight + 12;  // 노선 범례가 있으면 그 높이만큼 아래를 더 비움 (v2.2.3)
-  map.setBounds(b, 60, isMobile() ? 64 : 40, 40 + below, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
+  const lg = $("lineLegend"), below = lg.hidden || !lg.offsetParent ? 0 : lg.offsetHeight + 12;  // 노선 범례가 있으면 그 높이만큼 아래를 더 비움 (v2.2.3)
+  // v2.3.1 FR-44: 길찾기 칸이 보이면 위를 칸 아래까지, 길찾기 버튼이 보이면 아래를 56px 더
+  const top = isMobile() && panel !== "closed" ? panelBottom() + 12 : 60, fab = $("fabRoute").offsetParent ? 56 : 0;
+  map.setBounds(b, top, isMobile() ? 64 : 40, 40 + below + fab, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
 }
 /* 카드로 보일 경로 (v2.2.2): 찾은 경로 → 늦게 닿는 경로 하나(도착 기준) → 다음 날 첫 경로(경로 없음). 지도와 카드가 같은 것을 쓴다 */
 function tripView(items) {
@@ -975,6 +1151,8 @@ function renderEp() {
   chip.textContent = ep.from && ep.to ? t("ep_summary", { from: epPlain(ep.from), to: epPlain(ep.to) }) + (when.mode === "now" ? "" : " · " + whenText(when))
     : ep.from ? `${t("ep_from")}: ${epPlain(ep.from)}` : ep.to ? `${t("ep_to")}: ${epPlain(ep.to)}` : "";
   renderWhen();
+  if (panel === "mini") renderPanelMini();
+  if (VIEW === "map" && rv && rv.src === "search" && !rv.rec) { renderRouteView(); refreshSheet(); }  // 빈 지도 보기의 안내 줄 (FR-28 끝)
 }
 function drawEps() {  // 칸에 정한 출발(초록)·도착(빨강) 핀. 그린 경로의 출발·도착 표시와 겹치면 숨긴다
   for (const side of SIDES) if (epOv[side]) { epOv[side].setMap(null); epOv[side] = null; }
@@ -1004,12 +1182,15 @@ function setEp(side, e, move = true) {
   if (pickMode) setPick(false);
   renderEp(); refreshSheet(); drawEps();
   if (e && move && map) { map.setCenter(LL([e.lat, e.lon])); if (map.getLevel() > 5) map.setLevel(5); }
-  if (ep.from && ep.to && epKey() !== lastRouteKey) findRoute();  // 둘 다 차면 바로 한 번 (FR-43)
+  autoRoute();
+}
+function autoRoute() {  // 둘 다 차면 바로 한 번 (v2.2 FR-43). 휴대폰 질문 모드에서는 찾지 않는다 (v2.3.1 FR-15: 내 위치는 위치 칩만)
+  if (ep.from && ep.to && epKey() !== lastRouteKey && (!isMobile() || VIEW === "map")) findRoute();
 }
 const stopEp = (x) => ({ lat: x[2], lon: x[3], label: x[1], how: "stop", stations: [x[0]] });
 $("epSwap").onclick = () => { [ep.from, ep.to] = [ep.to, ep.from]; renderEp(); drawEps(); if (ep.from && ep.to) findRoute(); };
 $("epGo").onclick = () => findRoute();
-$("epChip").onclick = () => setSheet("half");
+$("epChip").onclick = () => (isMobile() ? openRoutePanel() : setSheet("half"));  // 위치 칩: 지도 모드 + 길찾기 칸 (v2.3.1 FR-14)
 /* 이름 검색: 2글자 이상 치고 300ms 멈추면 정류장 + 카카오 장소 후보 (FR-46~49). 검색어는 POST로 (URL·서버 기록에 남지 않게) */
 let sugSide = null, sugSeq = 0, sugTimer = null, sugItems = [];
 let sugKeep = null;  // 키보드만 내렸을 때(초점은 뺌) 남겨 둔 후보 목록의 칸 (v2.2.3 FR-28)
@@ -1045,6 +1226,8 @@ function renderSug(side, d, err) {
     if (d && !d.kakao_ok) h += `<div class="sugmsg">${esc(t("places_kakao_fail"))}</div>`;
   }
   box.innerHTML = h; box.hidden = false;
+  // 휴대폰: 목록이 화면 키보드 위 보이는 높이 안에 (v2.3.1 FR-8)
+  box.style.maxHeight = isMobile() ? Math.max(120, Math.min(vvH() * 0.5, vvH() - box.getBoundingClientRect().top - 8)) + "px" : "";
   box.querySelectorAll(".sugitem").forEach((b) => {
     b.addEventListener("pointerdown", (e) => e.preventDefault());  // 누르는 동안 입력칸 초점(화면 키보드)을 잃지 않게
     b.onclick = () => chooseSug(side, sugItems[+b.dataset.i]);
@@ -1070,7 +1253,8 @@ for (const side of SIDES) {
     inp.select();
     if (sugKeep && sugKeep !== side) hideSug();
     sugKeep = null;
-    liftSheet();  // 화면 키보드에 후보가 가리지 않게
+    // 휴대폰은 칸이 화면 위쪽 길찾기 칸에 있어 시트를 올리지 않는다 (v2.3.1 FR-8). PC는 원래 올리지 않음 (liftSheet가 휴대폰만)
+    if (!$("routePanel").contains(inp)) liftSheet();
   });
   inp.addEventListener("blur", () => {
     const why = blurWhy;
@@ -1095,8 +1279,10 @@ function setPick(on) {
   pickMode = on; $("btnPick").classList.toggle("on", on); $("fabPick").classList.toggle("on", on);
   $("fabPick").setAttribute("aria-pressed", String(on));
   $("pickHint").style.display = on ? "block" : "none";
+  app.classList.toggle("picking", on);  // 고르는 동안 지도 '길찾기' 버튼을 숨김 (v2.3.1 FR-4)
+  if (on) $("lpHint").hidden = true;
   updateStopHint();  // 같은 자리에 뜨는 확대 안내는 고르는 동안 숨김
-  if (on) setSheet("peek"); else if (was) setSheet("half");  // 고르는 동안 지도를 크게
+  if (on) setSheet("peek"); else if (was) setSheet(VIEW === "map" ? "peek" : "half");  // 고르는 동안 지도를 크게
 }
 $("btnPick").onclick = $("fabPick").onclick = () => setPick(!pickMode);
 function gpsBusy(on) { $("btnGps").textContent = t(on ? "gps_busy" : "gps"); $("fabGps").classList.toggle("busy", on); }
@@ -1178,7 +1364,7 @@ function closeWhen() { whenDraft = null; $("whenBox").hidden = true; renderWhen(
 function applyWhen(w) {  // [완료]·[지금으로]: 정하고 닫고, 출발·도착이 다 있으면 바로 다시 찾는다
   when = w.mode === "now" ? { mode: "now" } : { mode: w.mode, date: w.date, time: w.time };
   closeWhen(); renderEp();
-  if (ep.from && ep.to && epKey() !== lastRouteKey) findRoute();
+  autoRoute();
 }
 $("whenChip").onclick = () => (whenDraft ? closeWhen() : openWhen());
 $("whenBox").querySelectorAll("[data-mode]").forEach((b) => { b.onclick = () => { whenDraft.mode = b.dataset.mode; renderWhen(); }; });
@@ -1209,7 +1395,8 @@ const BUS_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" w
 let stopList = null, stopLoading = false, stopArmed = true, stopHintDone = false;
 function updateStopHint() {
   const lv = map ? map.getLevel() : 99;
-  $("stopHint").hidden = !(map && lv > STOP_LEVEL && lv <= HINT_MAX_LEVEL && !stopHintDone && !pickMode);
+  // 꾹 누르기 안내가 떠 있으면 그것이 먼저 (v2.3.1 FR-49)
+  $("stopHint").hidden = !(map && lv > STOP_LEVEL && lv <= HINT_MAX_LEVEL && !stopHintDone && !pickMode && $("lpHint").hidden);
 }
 async function loadStops() {  // 처음 4단계 이하가 될 때 한 번. 실패하면 다음에 4단계 이하로 다시 확대할 때 한 번 더
   if (stopLoading || !stopArmed) return;
@@ -1365,8 +1552,9 @@ function renderStopCard() {
   const h = c.mobile ? $("stopSheet") : c.wrap;
   h.innerHTML = stopCardHTML(c);
   h.querySelector(".sc-x").onclick = () => closeStop();
-  h.querySelector(".sc-from").onclick = () => { closeStop(); setEp("from", stopEp(c.st)); };
-  h.querySelector(".sc-to").onclick = () => { closeStop(); setEp("to", stopEp(c.st)); };
+  // 휴대폰은 값을 정하고 지도 모드 + 길찾기 칸 (v2.3.1 FR-15). 칸을 여는 쪽이 둘 다 차면 찾는다
+  h.querySelector(".sc-from").onclick = () => { closeStop(); setEp("from", stopEp(c.st)); openRoutePanel(); };
+  h.querySelector(".sc-to").onclick = () => { closeStop(); setEp("to", stopEp(c.st)); openRoutePanel(); };
   h.querySelector(".sc-ask").onclick = () => askStop(c);
   const more = h.querySelector(".sc-more:not(.sc-retry)"), retry = h.querySelector(".sc-retry");
   if (more) more.onclick = () => { c.more = true; renderStopCard(); };
@@ -1376,7 +1564,7 @@ function askStop(c) {  // 입력칸에 질문을 채우기만 한다. 보내기(
   const x = c.st, tw = c.data && c.data.toward;
   $("q").value = tw ? t("stop_ask_q", { name: x[1], toward: tw }) : t("stop_ask_q2", { name: x[1] });
   closeStop();
-  if (isMobile()) setSheet("half");
+  if (isMobile()) { if (VIEW === "map") backToChat(false); setSheet("half"); }  // 질문 모드로 (v2.3.1 FR-15)
   if (!TOUCH.matches) $("q").focus();  // 휴대폰은 화면 키보드가 지도를 가리지 않게 초점을 주지 않음 (v2.1.2 US-004)
 }
 function keepStopVisible() {  // 말풍선이 잘리거나, 고른 정류장·꾹 누른 곳이 하단 카드에 가리면 지도를 옮긴다
@@ -1413,6 +1601,7 @@ function lpFire(x, y) {
   const r = $("map").getBoundingClientRect();
   const ll = map.getProjection().coordsFromContainerPoint(new kakao.maps.Point(x - r.left, y - r.top));
   lpEat = true;  // 손을 뗄 때 오는 지도 click은 버린다 (카드가 바로 닫히지 않게)
+  lpHintMark(); $("lpHint").hidden = true;  // 꾹 누르기를 알았으니 안내는 그만 (v2.3.1 FR-48)
   try { if (navigator.vibrate) navigator.vibrate(15); } catch (e) {}
   openAddr(ll.getLat(), ll.getLng());
 }
@@ -1507,7 +1696,7 @@ function renderAddrCard() {
   const h = c.mobile ? $("stopSheet") : c.wrap;
   h.innerHTML = addrCardHTML(c);
   h.querySelector(".sc-x").onclick = () => closeAddr();
-  const pick = (side) => { const e = { lat: c.lat, lon: c.lon, how: "map", label: addrLabel(c.data), _addr: c }; closeAddr(); setEp(side, e, false); };
+  const pick = (side) => { const e = { lat: c.lat, lon: c.lon, how: "map", label: addrLabel(c.data), _addr: c }; closeAddr(); setEp(side, e, false); openRoutePanel(); };
   h.querySelector(".sc-from").onclick = () => pick("from");
   h.querySelector(".sc-to").onclick = () => pick("to");
 }
@@ -1520,12 +1709,15 @@ async function findRoute() {
   const ws = whenForSend();
   lastRouteKey = epKey();
   routeBusy = true; renderEp();
-  const rec = { kind: "route", ctx: { from: { ...ep.from }, to: { ...ep.to } }, busy: true, d: null, err: null, items: [], reset: ws.reset, sel: 0, open: 0 };
+  const rec = { kind: "route", ctx: { from: { ...ep.from }, to: { ...ep.to } }, busy: true, d: null, err: null, items: [], reset: ws.reset, sel: 0, open: 0,
+                key: lastRouteKey };
   const body = { origin: epBody(ep.from), destination: epBody(ep.to), lang: LANG };
   if (ws.w) body.when = ws.w;
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
-  const el = addRec("bot route", rec);
-  if (isMobile() && SHEET === "peek") setSheet("half");
+  // v2.3.1 FR-35: 휴대폰은 대화에 넣지 않고 지도 보기에만 (찾는 중 → 결과). 기억하는 결과는 마지막 하나
+  const mob = isMobile(), el = mob ? null : addRec("bot route", rec);
+  if (mob) { lastSearch = rec; openRouteView("search", rec); }
+  else if (isMobile() && SHEET === "peek") setSheet("half");
   let d = null, err = null;
   try {
     const r = await fetch("/api/route", { method: "POST", headers: { "Content-Type": "application/json", "X-Bus-Session": session }, body: JSON.stringify(body) });
@@ -1534,6 +1726,7 @@ async function findRoute() {
   } catch (e) { err = "net"; }
   routeBusy = false; renderEp();
   Object.assign(rec, { busy: false, d, err, items: err ? [] : [{ tool: "plan_trip", result: d.result }] });
+  if (mob) { searchDone(rec); return; }
   if (!MSGS.has(el)) return;  // 그사이 대화를 지웠음
   renderRoute(el, rec);  // 응답이 온 때의 화면 언어로 (FR: 요청 중에 언어를 바꾼 경우)
   if (err) return;
@@ -1581,25 +1774,42 @@ function renderRoute(el, rec, L = LANG) {
   optCards(rec, el, L);
   const acts = document.createElement("div"); acts.className = "rt-acts";
   const ask = document.createElement("button"); ask.type = "button"; ask.textContent = t("route_ask", null, L);
-  ask.onclick = () => {  // 입력칸을 채우기만 (보내기 = Gemini는 사용자가 누를 때만)
-    $("q").value = t("route_ask_q", { from: ctx.from, to: ctx.to }, L);
-    if (isMobile()) setSheet("half");
-    if (!TOUCH.matches) $("q").focus();
-  };
+  ask.onclick = () => askAboutRoute(rec, L);
   acts.appendChild(ask); el.appendChild(acts);
   const m = document.createElement("div"); m.className = "meta";
-  m.textContent = w.mode === "now" ? t("meta_route", { now: d.now, sec: d.sec }, L) : t("meta_route_when", { when: whenText(w, L), sec: d.sec }, L);
+  m.textContent = routeMeta(rec, L);
   el.appendChild(m);
+}
+function askAboutRoute(rec, L = LANG) {  // 'AI에게 이 길 묻기': 입력칸만 채운다 (보내기 = Gemini는 사용자가)
+  $("q").value = t("route_ask_q", { from: epPlain(rec.ctx.from, L), to: epPlain(rec.ctx.to, L) }, L);
+  if (isMobile()) { if (VIEW === "map") backToChat(false); setSheet("half"); }  // 휴대폰은 질문 모드로 (v2.3.1 FR-29)
+  if (!TOUCH.matches) $("q").focus();
+}
+function routeMeta(rec, L) {  // 길찾기 기준 줄. 공개 모드는 처리 초를 뺀다 (v2.3.1 FR-39)
+  const d = rec.d, w = d.when || { mode: "now" };
+  if (PUBLIC) return w.mode === "now" ? t("meta_pub", { now: d.now }, L) : t("meta_when_pub", { when: whenText(w, L) }, L);
+  return w.mode === "now" ? t("meta_route", { now: d.now, sec: d.sec }, L) : t("meta_route_when", { when: whenText(w, L), sec: d.sec }, L);
 }
 
 /* ---------- 대화 ---------- */
-function fmtAnswer(t) {
-  const lines = esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
+const BASIS_RE = /^(근거|출처|sources?|来源|來源|依据|出典|根拠)\s*[:：]/i;
+const TOOL_RE = /\b(search_place|find_stations|nearby_stations|station_departures|route_info|route_times|plan_trip|bus_fare|bus_info)\b/g;
+function basisFriendly(line, L) { return line.replace(TOOL_RE, (m) => t("tool_" + m, null, L)); }  // 근거 줄의 도구 이름 → 사용자 말 (v2.3.1 FR-40)
+function fmtAnswer(text, L = LANG) {  // L: 답의 언어 (근거 줄의 도구 이름을 그 언어 말로)
+  const lines = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
   return lines.map((l) => {
-    if (/^(근거|출처|sources?|来源|來源|依据|出典|根拠)\s*[:：]/i.test(l.trim())) return `<span class="basis">${l}</span>`;
+    if (BASIS_RE.test(l.trim())) return `<span class="basis">${basisFriendly(l, L)}</span>`;
     if (/^\s*[-*]\s+/.test(l)) return "• " + l.replace(/^\s*[-*]\s+/, "");
     return l;
   }).join("<br>");
+}
+function firstLine(text, n = 1) {  // 답 글의 첫 글 줄(n줄까지): 근거 줄·**·글머리 기호를 뺀다 (지도 보기 요약, v2.3.1 FR-23)
+  const out = [];
+  for (const l of String(text || "").split("\n")) {
+    const s = l.replace(/\*\*/g, "").replace(/^\s*[-*•]\s+/, "").trim();
+    if (s && !BASIS_RE.test(s)) { out.push(s); if (out.length >= n) break; }
+  }
+  return out.join("\n");
 }
 function addMsg(cls, html) {
   const el = document.createElement("div"); el.className = "msg " + cls; el.innerHTML = html;
@@ -1705,12 +1915,7 @@ if (PUBLIC) {
   fetch("/api/config").then((r) => r.json()).then((c) => { geminiPaid = !!c.gemini_paid; contact = c.contact || ""; renderNotes(); }).catch(() => {});
   document.querySelector(".now").style.display = "none";
 }
-$("saveShort").onclick = () => {  // 한 줄 안내를 누르면 자세한 안내를 펼치고 접는다
-  const box = $("consentBox"), open = !box.classList.contains("open");
-  box.classList.toggle("open", open); $("saveShort").setAttribute("aria-expanded", String(open));
-  $("saveDetails").open = open;
-  refreshSheet();
-};
+$("saveShort").onclick = () => setSaveOpen(!$("consentBox").classList.contains("open"));  // 한 줄 안내를 누르면 자세한 안내를 펼치고 접는다
 function rateBox(rec, holder) {  // 상태: ask(질문·버튼) / input(틀린 점 입력) / thanks / fail
   const w = document.createElement("div"); w.className = "rate";
   rec.rateEl = w; paintRate(rec);
@@ -1738,19 +1943,369 @@ function paintRate(rec, L = LANG) {
   w.querySelector('[data-r="good"]').onclick = () => send("good", "");
   w.querySelector('[data-r="bad"]').onclick = () => { rec.rate = "input"; paintRate(rec); };
 }
-/* 답 아래 (답 글 노드는 건드리지 않음): 답 글 언어 안내, 도구 칩, 경로 카드, 기준 줄, 평가 칸 (FR-62, 66) */
+/* 답 아래 (답 글 노드는 건드리지 않음): 답 글 언어 안내, 도구 칩, 경로 카드, 기준 줄, 평가 칸 (FR-62, 66).
+   v2.3.1: 공개 모드는 도구 칩·처리 초 없음 (FR-39). 휴대폰은 지도에 그릴 것이 있으면 카드·칩 대신 '지도에서 보기' 버튼 하나 (FR-32) */
 function renderAnswerExtras(el, rec, L = LANG) {
   const ax = el.querySelector(".ax");
   ax.textContent = "";
   if (rec.L0 !== L && rec.hasText) ax.insertAdjacentHTML("beforeend", `<div class="ansnote">${esc(t("ans_lang_note", null, L))}</div>`);
-  if (rec.tools.length) ax.insertAdjacentHTML("beforeend", `<div class="tools">${rec.tools.map((x) => `<span class="tool">${esc(x)}</span>`).join("")}</div>`);
-  optCards(rec, ax, L);
-  lineChips(rec, ax, L);  // 노선 답이면 선 고르기 칩 (v2.2.3)
+  if (rec.tools.length && !PUBLIC) ax.insertAdjacentHTML("beforeend", `<div class="tools">${rec.tools.map((x) => `<span class="tool">${esc(x)}</span>`).join("")}</div>`);
+  const k = isMobile() ? mapKind(rec.items) : null;
+  if (k) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "rv-open";
+    const v = k === "trip" ? tripView(rec.items) : null;
+    b.textContent = v ? t("rv_open", { n: v.opts.length }, L) : t(k === "walk" ? "rv_open_walk" : "rv_open_map", null, L);
+    b.onclick = () => openRouteView("answer", rec, el);
+    ax.appendChild(b);
+  } else {
+    optCards(rec, ax, L);
+    lineChips(rec, ax, L);  // 노선 답이면 선 고르기 칩 (v2.2.3)
+  }
   const m = document.createElement("div"); m.className = "meta";
-  const u = rec.usage || {};
-  m.textContent = t("meta", { now: rec.now, sec: rec.sec }, L) + (PUBLIC || u.cost_usd == null ? "" : ` · LLM ${u.llm_calls}회 · 약 $${u.cost_usd.toFixed(4)}`);
+  m.textContent = answerMeta(rec, L);
   ax.appendChild(m);
   if (rec.answerId) rateBox(rec, ax);
+}
+function answerMeta(rec, L) {
+  if (PUBLIC) return t("meta_pub", { now: rec.now }, L);
+  const u = rec.usage || {};
+  return t("meta", { now: rec.now, sec: rec.sec }, L) + (u.cost_usd == null ? "" : ` · LLM ${u.llm_calls}회 · 약 $${u.cost_usd.toFixed(4)}`);
+}
+function msgEl(rec) { for (const [el, r] of MSGS) if (r === rec) return el; return null; }
+function rerenderMsgs() {  // 받아 둔 기록으로 대화 메시지를 다시 그린다 (언어·화면 폭이 바뀜). API를 다시 부르지 않음
+  const box = $("msgs"), top = box.scrollTop;
+  MSGS.forEach((rec, el) => RENDER[rec.kind](el, rec, LANG));
+  box.scrollTop = top;  // 대화창 스크롤 위치 그대로
+}
+
+/* ---------- v2.3.1 지도 모드 (tasks/prd-mobile-ux-v2.3.1.md 4-2 ~ 4-7) ---------- */
+const walkItem = (items) => (items || []).find((x) => x.tool === "plan_trip" && x.result && x.result._geo && x.result._geo.walk_path);
+function mapKind(items) {  // 지도에 그릴 것: trip(경로 카드) · walk(걷기만) · lines(노선 선) · points(정류장·장소 점) · null (FR-31)
+  if (!items || !items.length) return null;
+  if (tripView(items)) return "trip";
+  if (walkItem(items)) return "walk";
+  if (infoLines(items).length) return "lines";
+  for (const it of items) {
+    const r = it.result || {}, g = r._geo || {};
+    if ((it.tool === "search_place" && (r.places || []).length) || (it.tool === "find_stations" && (r.stations || []).length) || (g.points || []).length) return "points";
+  }
+  return null;
+}
+function setView(v) {
+  if (!isMobile()) v = "chat";
+  VIEW = v; app.dataset.view = v;
+  if (v === "chat") rv = null;
+  closeMenu();
+}
+/* 길찾기 칸 (FR-5 ~ 10): #epBar를 휴대폰에서는 화면 위 #routePanel로, PC에서는 원래 자리로 옮긴다 (처리기는 그대로) */
+function placeEpBar() {
+  const bar = $("epBar"), p = $("routePanel");
+  if (isMobile()) { if (bar.parentElement !== p) p.prepend(bar); }
+  else if (bar.parentElement !== $("side")) $("side").insertBefore(bar, $("side").querySelector(".controls"));
+}
+function panelBusy() {  // 입력 중이거나 시각 칸·후보 목록이 열려 있으면 칸을 줄이지 않는다 (FR-7)
+  const a = document.activeElement;
+  return (!!a && $("routePanel").contains(a) && isTextField(a)) || !!whenDraft || !$("epSug").hidden;
+}
+function setPanel(st) {
+  if (!isMobile()) st = "closed";
+  if (st === "mini" && panelBusy()) st = "open";
+  panel = st;
+  const p = $("routePanel");
+  p.hidden = st === "closed";
+  p.classList.toggle("mini", st === "mini");
+  $("rpMini").hidden = st !== "mini";
+  if (st === "closed") { hideSug(); if (whenDraft) closeWhen(); }
+  renderPanelMini();
+  refreshSheet();
+  schedulePlace();
+}
+function syncPanelH() {  // 지도 위 버튼·안내를 칸 아래로 (FR-6)
+  app.style.setProperty("--panel-h", panel === "closed" || !isMobile() ? "0px" : ($("routePanel").offsetHeight + 8) + "px");
+}
+function renderPanelMini(L = LANG) {  // 줄인 칸 한 줄: "출발 → 도착 · 시각 ▾"
+  const b = $("rpMini");
+  const s = ep.from && ep.to ? t("ep_summary", { from: epPlain(ep.from, L), to: epPlain(ep.to, L) }, L)
+    : ep.from ? `${t("ep_from", null, L)}: ${epPlain(ep.from, L)}` : ep.to ? `${t("ep_to", null, L)}: ${epPlain(ep.to, L)}` : t("fab_route", null, L);
+  b.innerHTML = esc(s + (when.mode === "now" ? "" : " · " + whenText(when, L))) + '<span class="car" aria-hidden="true"> ▾</span>';
+  b.setAttribute("aria-expanded", "false");
+}
+$("rpMini").onclick = () => setPanel("open");
+function openRoutePanel() {  // 지도 '길찾기' 버튼·위치 칩·카드의 출발/도착 (FR-5, FR-10, FR-14, FR-15)
+  if (!isMobile()) return;
+  closeCards(); closeMenu();
+  if (pickMode) setPick(false);
+  const same = !!(lastSearch && ep.from && ep.to && lastSearch.key === epKey());
+  rv = { src: "search", rec: same ? lastSearch : null, el: null };
+  setView("map");
+  setPanel(same && !lastSearch.busy ? "mini" : "open");
+  renderRouteView();
+  if (same && !lastSearch.busy && !lastSearch.err) draw(lastSearch.items, lastSearch.sel || 0, LANG);
+  setSheet("peek");
+  if (ep.from && ep.to && !same) findRoute();  // 둘 다 찼는데 지난 결과와 다르면 바로 찾기
+}
+$("fabRoute").onclick = openRoutePanel;
+function openRouteView(src, rec, el = null) {  // 질문 답·길찾기 결과를 지도 보기로 (FR-24, FR-31)
+  if (!isMobile()) return;
+  closeCards(); closeMenu();
+  if (pickMode) setPick(false);
+  rv = { src, rec, el };
+  if (src === "answer" && panel !== "closed") setPanel("closed");  // 값은 남김
+  setView("map");
+  renderRouteView();
+  if (rec && !rec.busy && !rec.err && rec.items.length) {
+    draw(rec.items, rec.sel || 0, LANG);
+    const v = tripView(rec.items);
+    setPeekRoute(v ? v.opts[Math.min(rec.sel || 0, v.opts.length - 1)] : null, LANG);
+  }
+  setSheet("peek");
+}
+function searchDone(rec) {  // 휴대폰 길찾기 결과가 옴 (FR-7, FR-35)
+  if (lastSearch !== rec) return;  // 그사이 다시 찾았거나 새 대화
+  if (!rec.err) { const v = tripView(rec.items); setPeekRoute(v ? v.opts[0] : null, LANG); }
+  if (!(VIEW === "map" && rv && rv.rec === rec)) return;  // 지도 보기를 닫았음 (결과는 lastSearch에 남음)
+  renderRouteView();
+  if (!rec.err) draw(rec.items, rec.sel || 0, LANG);
+  if (panel === "open") setPanel("mini");  // 입력 중이면 setPanel이 열어 둔다
+  setSheet("peek");
+}
+function backToChat(scroll = true) {  // '← 대화', 답 요약: 질문 모드(시트 반), 질문 답이면 그 답으로 (FR-23, FR-25). 지도 그림은 그대로
+  const r = rv;
+  setPanel("closed"); setView("chat"); setSheet("half");
+  if (scroll && r && r.el && MSGS.has(r.el)) {
+    // 전체 → 반으로 줄어드는 동안은 대화 칸이 내용보다 커서 스크롤이 0에 묶인다: 시트 움직임(0.2초)이 끝난 뒤 한 번 더
+    const go = () => { $("msgs").scrollTop = Math.max(0, r.el.offsetTop - 8); };
+    requestAnimationFrame(go); setTimeout(go, 260);
+  }
+}
+$("rvBack").onclick = () => backToChat(true);
+function epHintText(L) { return ep.from && ep.to ? "" : !ep.from && !ep.to ? t("ep_tip", null, L) : !ep.from ? t("ep_need_from", null, L) : t("ep_need_to", null, L); }
+function rvTitle(L) {
+  const { src, rec } = rv;
+  if (src === "search") return rec ? t("rv_title", { from: epPlain(rec.ctx.from, L), to: epPlain(rec.ctx.to, L) }, L) : t("rv_title_search", null, L);
+  const v = tripView(rec.items), w = walkItem(rec.items), g = v ? v.r._geo : w ? w.result._geo : null;
+  if (g && g.origin && g.destination && g.origin[2] && g.destination[2]) return t("rv_title", { from: g.origin[2], to: g.destination[2] }, L);
+  return rec.q || t("rv_title_map", null, L);  // 노선·정류장 답은 내 질문
+}
+function walkText(r, L) {
+  return r && r.walk_min ? t("route_walk", { t: t(r.walk_basis === "straight" ? "walk_about" : "walk_min_t", { min: r.walk_min }, L), m: r.walk_m }, L) : "";
+}
+/* 지도 보기 시트 (FR-22 ~ 29): 머리 줄 제목 · 요약 · 카드 줄(옆으로 넘김) 또는 선 고르기 칩 · 점 · 자세히 */
+function renderRouteView(L = LANG) {
+  if (!rv) return;
+  const { src, rec } = rv, sum = $("rvSum"), cards = $("rvCards"), dots = $("rvDots");
+  sum.textContent = ""; sum.className = "rv-sum"; cards.textContent = ""; cards.className = "rv-cards"; dots.textContent = ""; $("rvDetail").textContent = "";
+  $("rvTitle").textContent = rvTitle(L);
+  const line = (txt, cls = "") => { if (txt) sum.insertAdjacentHTML("beforeend", `<div class="rv-line ${cls}">${esc(txt)}</div>`); };
+  if (src === "search") {
+    if (!rec) { line(t("rv_empty", null, L)); line(epHintText(L), "muted"); return; }  // 칸을 열었는데 아직 다 안 참 (FR-28 끝)
+    if (rec.reset) line(t("when_reset", null, L), "warn");
+    if (rec.busy) {  // 찾는 중: 글 + 회색 빈 카드 한 장 (FR-35)
+      line(t("route_busy", null, L), "muted");
+      cards.innerHTML = `<div class="rv-card busy" aria-hidden="true"><div class="t">…</div><div class="sum">&nbsp;</div></div>`;
+      return;
+    }
+    if (rec.err) {
+      const why = { too_fast: "tap_too_fast", out_of_area: "err_out_of_area", past_time: "err_past_time" }[rec.err] || "route_fail";
+      line(t(why, null, L));
+      if (rec.err !== "out_of_area" && rec.err !== "past_time") {
+        const b = document.createElement("button"); b.type = "button"; b.className = "sc-more"; b.textContent = t("stop_retry", null, L);
+        b.onclick = () => { lastRouteKey = null; findRoute(); };
+        sum.appendChild(b);
+      }
+      return;
+    }
+  }
+  const items = rec.items, v = tripView(items), k = mapKind(items);
+  if (src === "search") {  // 결과 요약: 경로가 있으면 첫 줄, 없으면 모두 (걷기만은 카드가 그 글)
+    const ls = routeLines(rec.d.result, rec.d.when || { mode: "now" }, L);
+    if (v && v.kind === "main") line(ls[0]); else if (k !== "walk") ls.forEach((s, i) => line(s, i ? "muted" : ""));
+  } else {  // 질문 답: 💬 답 첫 줄 + "답 전체 보기 ›" (누르면 대화의 그 답으로). 점 답은 4줄까지
+    const b = document.createElement("button"); b.type = "button"; b.className = "rv-sumbtn";
+    b.innerHTML = `<span class="rv-sumtxt">💬 ${esc(firstLine(rec.text, k === "points" ? 4 : 1) || t("no_answer", null, L))}</span>`
+      + `<span class="rv-more">${esc(t("rv_full", null, L))}</span>`;
+    if (k === "points") sum.classList.add("long");
+    b.onclick = () => backToChat(true);
+    sum.appendChild(b);
+  }
+  if (v) {
+    if (v.kind === "next") line(t("route_next_day", { day: whenDay(v.day.date, L) }, L));
+    const n = v.opts.length, sel = Math.min(rec.sel || 0, n - 1);
+    rec.sel = sel;
+    cards.setAttribute("aria-label", t("rv_open", { n }, L).replace(/^\S+\s/, ""));
+    v.opts.forEach((o, i) => {
+      const s = cardSummary(o, L), c = document.createElement("button");
+      c.type = "button"; c.className = "rv-card" + (i === sel ? " sel" : "");
+      c.setAttribute("aria-label", t("rv_card_label", { i: i + 1, n }, L));
+      if (i === sel) c.setAttribute("aria-current", "true");
+      c.innerHTML = `<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
+      c.onclick = () => rvSelect(i, true);
+      cards.appendChild(c);
+    });
+    if (n > 1) v.opts.forEach((o, i) => {
+      const b = document.createElement("button"); b.type = "button";
+      b.setAttribute("aria-label", t("rv_card_label", { i: i + 1, n }, L)); b.setAttribute("aria-current", String(i === sel));
+      b.innerHTML = "<i></i>"; b.onclick = () => rvSelect(i, true);
+      dots.appendChild(b);
+    });
+    requestAnimationFrame(() => centerCard(false));
+  } else if (k === "walk") {  // 가까워 걷기만: 카드 한 장 (FR-28)
+    const r = src === "search" ? rec.d.result : walkItem(items).result;
+    cards.innerHTML = `<div class="rv-card sel"><div class="t">🚶 ${esc(walkText(r, L) || t("rv_open_walk", null, L).replace(/^\S+\s/, ""))}</div></div>`;
+  } else if (k === "lines") {  // 노선 답: 카드 자리에 선 고르기 칩 (FR-28). 칩은 기록(rec.lineEl)을 이 칸으로
+    cards.classList.add("lines");
+    lineChips(rec, cards, L);
+  }
+  renderRvDetail(L);
+}
+function renderRvDetail(L = LANG) {  // 자세히 (FR-29): 단계·요금 / 답 전체 글, 기준 줄, 길찾기면 'AI에게 이 길 묻기'
+  const det = $("rvDetail"), { src, rec } = rv, v = tripView(rec.items);
+  det.textContent = "";
+  if (v) {
+    const o = v.opts[Math.min(rec.sel || 0, v.opts.length - 1)];
+    det.insertAdjacentHTML("beforeend", `<ol>${stepsFor(o, L).map((x) => `<li>${esc(x)}</li>`).join("")}</ol>${fareLine(o.fare, L)}`);
+  } else if (src === "answer") {
+    det.insertAdjacentHTML("beforeend", `<div class="ans" lang="${esc(rec.L0)}">${fmtAnswer(rec.text || t("no_answer", null, L), rec.L0)}</div>`);
+  }
+  const m = document.createElement("div"); m.className = "meta";
+  m.textContent = src === "search" ? routeMeta(rec, L) : answerMeta(rec, L);
+  det.appendChild(m);
+  if (src === "search") {
+    const acts = document.createElement("div"); acts.className = "rt-acts";
+    const b = document.createElement("button"); b.type = "button"; b.textContent = t("route_ask", null, L);
+    b.onclick = () => askAboutRoute(rec, L);
+    acts.appendChild(b); det.appendChild(acts);
+  }
+}
+/* 카드 넘기기 (FR-26, FR-27): 넘기기가 멈추면(scrollend, 없으면 마지막 scroll에서 90ms) 가운데 카드를 고른다 */
+let rvTimer = 0, rvTarget = null, rvTargetT = 0;
+function centerCard(smooth) {
+  const box = $("rvCards"), rec = rv && rv.rec;
+  if (!rec || box.classList.contains("lines")) return;
+  const c = box.querySelectorAll(".rv-card")[rec.sel || 0];
+  if (!c) return;
+  box.scrollTo({ left: c.offsetLeft - (box.clientWidth - c.offsetWidth) / 2, behavior: smooth && !REDUCED.matches ? "smooth" : "auto" });
+}
+function paintRv() {
+  const sel = rv.rec.sel || 0;
+  $("rvCards").querySelectorAll(".rv-card").forEach((c, i) => {
+    c.classList.toggle("sel", i === sel);
+    if (i === sel) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current");
+  });
+  $("rvDots").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", String(i === sel)));
+}
+function rvSelect(i, scroll) {
+  const rec = rv && rv.rec, v = rec && !rec.busy && !rec.err && tripView(rec.items);
+  if (!v) return;
+  i = Math.max(0, Math.min(i, v.opts.length - 1));
+  const changed = i !== (rec.sel || 0);
+  rec.sel = rec.open = i;
+  if (scroll) { rvTarget = i; rvTargetT = Date.now(); centerCard(true); }
+  if (!changed) return;
+  paintRv(); renderRvDetail();
+  draw(rec.items, i, LANG); setPeekRoute(v.opts[i], LANG);
+}
+function rvSettle() {
+  const box = $("rvCards"), cs = box.querySelectorAll(".rv-card");
+  if (!rv || !rv.rec || cs.length < 2 || box.classList.contains("lines")) return;
+  const mid = box.scrollLeft + box.clientWidth / 2;
+  let best = 0, bd = Infinity;
+  cs.forEach((c, i) => { const d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - mid); if (d < bd) { bd = d; best = i; } });
+  if (rvTarget !== null && Date.now() - rvTargetT < 800 && best !== rvTarget) return;  // 눌러서 넘기는 중 (지나가는 카드는 고르지 않음)
+  rvTarget = null;
+  if (best !== (rv.rec.sel || 0)) rvSelect(best, false);
+}
+$("rvCards").addEventListener("scroll", () => { clearTimeout(rvTimer); rvTimer = setTimeout(rvSettle, 90); }, { passive: true });
+if ("onscrollend" in window) $("rvCards").addEventListener("scrollend", () => { clearTimeout(rvTimer); rvSettle(); });
+
+/* ⋯ 메뉴 (FR-17, FR-18): 언어 · 새 대화 · 사용법 다시 보기 · 저장 안내(공개 모드) */
+function openMenu() {
+  const m = $("menu"), h = $("sheetHead");
+  m.style.top = (h.offsetTop + h.offsetHeight + 4) + "px";
+  m.hidden = false; $("btnMenu").setAttribute("aria-expanded", "true");
+}
+function closeMenu() {
+  if ($("menu").hidden) return;
+  $("menu").hidden = true; $("btnMenu").setAttribute("aria-expanded", "false");
+}
+$("btnMenu").onclick = () => ($("menu").hidden ? openMenu() : closeMenu());
+document.addEventListener("pointerdown", (e) => { if (!$("menu").hidden && !e.target.closest("#menu, #btnMenu")) closeMenu(); }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("menu").hidden) { closeMenu(); $("btnMenu").focus(); } });
+$("menuReset").onclick = () => { closeMenu(); resetChat(); };
+$("menuTour").onclick = () => { closeMenu(); startTour(true); };
+$("menuSave").hidden = !PUBLIC;
+$("menuSave").onclick = () => { closeMenu(); setSaveOpen(!$("consentBox").classList.contains("open")); };
+
+/* 저장 안내 닫기 (FR-50): ✕는 이번 페이지만, '다시 보지 않기'는 브라우저에 기억. 메뉴로 다시 열 수 있음 (그때는 ✕만) */
+function setSaveOpen(open) {
+  const box = $("consentBox");
+  box.classList.toggle("open", open); $("saveShort").setAttribute("aria-expanded", String(open));
+  $("saveDetails").open = open;
+  refreshSheet();
+}
+try { if (localStorage.getItem("busSaveHide") === "1") $("consentBox").classList.add("gone"); } catch (e) {}
+$("saveX").onclick = () => {
+  const box = $("consentBox");
+  if (box.classList.contains("open")) setSaveOpen(false); else { box.classList.add("gone"); refreshSheet(); }
+};
+$("saveHide").onclick = () => {
+  try { localStorage.setItem("busSaveHide", "1"); } catch (e) {}
+  $("consentBox").classList.add("gone"); refreshSheet();
+};
+
+/* 말풍선 안내 (FR-36 ~ 38): 처음 한 번 3단계. 저장소 busTour = done. 서버에 아무것도 보내지 않음 */
+const TOUR = [["form", "tour_1"], ["fabRoute", "tour_2"], ["map", "tour_3"]];
+let tourI = -1, tourSeen = false;
+function tourDone() { if (tourSeen) return true; try { return localStorage.getItem("busTour") === "done"; } catch (e) { return false; } }
+function startTour(force) {
+  if (!isMobile() || tourI >= 0 || (!force && (tourDone() || MSGS.size || VIEW !== "chat" || stopCard || addrCard))) return;
+  closeMenu(); closeCards();
+  if (pickMode) setPick(false);
+  if (VIEW !== "chat") backToChat(false);
+  blurField("tour");  // 화면 키보드 안 뜸
+  setSheet("half", true);
+  tourI = 0; $("tour").hidden = false; $("lpHint").hidden = true;
+  paintTour();
+  $("tourNext").focus({ preventScroll: true });
+}
+function endTour(save = true) {
+  if (tourI < 0) return;
+  tourI = -1; $("tour").hidden = true; tourSeen = true;
+  if (save) try { localStorage.setItem("busTour", "done"); } catch (e) {}
+}
+function tourRect(id) {
+  if (id !== "map") return $(id).getBoundingClientRect();
+  const m = $("mapwrap").getBoundingClientRect(), bottom = Math.min(m.bottom, $("side").getBoundingClientRect().top);
+  const cx = m.left + m.width / 2, cy = m.top + (bottom - m.top) / 2;
+  return { left: cx - 80, top: cy - 60, width: 160, height: 120 };  // 지도 보이는 곳 가운데
+}
+function paintTour() {
+  if (tourI < 0) return;
+  if (!isMobile()) { endTour(false); return; }
+  const [id, key] = TOUR[tourI], r = tourRect(id), ring = $("tourRing"), bub = $("tourBub"), P = 6;
+  Object.assign(ring.style, { left: r.left - P + "px", top: r.top - P + "px", width: r.width + 2 * P + "px", height: r.height + 2 * P + "px" });
+  $("tourText").textContent = t(key);
+  $("tourStep").textContent = t("tour_step", { i: tourI + 1, n: TOUR.length });
+  $("tourNext").textContent = t(tourI === TOUR.length - 1 ? "tour_done" : "tour_next");
+  const H = window.innerHeight, bh = bub.offsetHeight, below = r.top + r.height + P + 12;
+  bub.style.top = (below + bh <= H - 8 ? below : Math.max(8, r.top - P - 12 - bh)) + "px";  // 가리킨 곳 아래, 모자라면 위
+}
+$("tourNext").onclick = () => { if (tourI >= TOUR.length - 1) endTour(); else { tourI++; paintTour(); } };
+$("tourSkip").onclick = () => endTour();
+$("tour").addEventListener("keydown", (e) => {
+  if (e.key === "Escape") { e.preventDefault(); endTour(); }
+  else if (e.key === "Tab") { e.preventDefault(); (document.activeElement === $("tourNext") ? $("tourSkip") : $("tourNext")).focus(); }  // 말풍선 버튼 사이에서만
+});
+
+/* 꾹 누르기 안내 (FR-48): 처음 지도를 끌 때 4초. 한 번 보이거나 꾹 누르면 busLpHint = done */
+let lpHintSeen = false;
+function lpHintMark() { lpHintSeen = true; try { localStorage.setItem("busLpHint", "done"); } catch (e) {} }
+function maybeLpHint() {
+  if (!isMobile() || lpHintSeen || tourI >= 0 || pickMode) return;
+  try { if (localStorage.getItem("busLpHint") === "done") { lpHintSeen = true; return; } } catch (e) {}
+  lpHintMark();
+  $("lpHint").hidden = false; updateStopHint();
+  setTimeout(() => { $("lpHint").hidden = true; updateStopHint(); }, 4000);
 }
 let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최근 대화를 함께 보냄
 async function ask(text) {
@@ -1779,14 +2334,18 @@ async function ask(text) {
     if (L !== LANG) setLang(L);
     const rec = { kind: "answer", L0: L, hasText: !!d.answer, items: d.map || [], sel: 0, open: 0, now: d.now, sec: d.sec, usage: d.usage,
                   tools: (d.tools || []).map((x) => x.tool), answerId: PUBLIC && d.answer_id ? d.answer_id : null,
-                  rate: PUBLIC && d.answer_id ? "ask" : null, comment: "" };
-    const el = addRec("bot", rec, `<div class="ans" lang="${L}">${fmtAnswer(d.answer || t("no_answer", null, L))}</div><div class="ax"></div>`);
+                  rate: PUBLIC && d.answer_id ? "ask" : null, comment: "", text: d.answer || "", q: text };
+    // 근거 줄의 도구 이름은 답의 언어 말로 (v2.3.1 FR-40). 서버에 저장되는 답 글과 turns는 원래 글 그대로
+    const el = addRec("bot", rec, `<div class="ans" lang="${L}">${fmtAnswer(d.answer || t("no_answer", null, L), L)}</div><div class="ax"></div>`);
     if (PUBLIC && d.answer) turns.push({ q: text.slice(0, 500), a: d.answer.slice(0, 4000) });
     if (rec.items.length) { const v = tripView(rec.items); setPeekRoute(v ? v.opts[0] : null, LANG); }  // 지도를 새로 그리는 답이면 접힘 줄도 그 답으로
-    if (isMobile() && SHEET === "peek") setSheet("half");
-    refreshSheet();
-    if (rec.items.length) draw(rec.items, 0, LANG);
     $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);  // 답의 첫 줄부터 보이게 (맨 아래 평가 칸이 아니라)
+    if (isMobile() && mapKind(rec.items)) openRouteView("answer", rec, el);  // 지도에 그릴 것이 있으면 지도 먼저 (v2.3.1 FR-31)
+    else {
+      if (isMobile() && SHEET === "peek") setSheet("half");
+      refreshSheet();
+      if (rec.items.length) draw(rec.items, 0, LANG);
+    }
   } catch (e) {
     wait.remove(); addRec("bot", { kind: "error", conn: e.message });
   } finally { $("send").disabled = false; if (!TOUCH.matches) $("q").focus(); }
@@ -1798,10 +2357,11 @@ async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
   $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); MSGS.clear(); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
   closeCards();  // 정류장 버튼과 출발·도착 칸은 그대로, 열린 카드만 닫는다
-  lastRouteKey = null; drawEps();
+  lastRouteKey = null; lastSearch = null; drawEps();  // 휴대폰 마지막 길찾기 결과도 지운다 (v2.3.1 FR-35)
+  if (VIEW === "map") { setPanel("closed"); setView("chat"); }
   setPeekRoute(null); setSheet("half");
 }
-$("btnReset").onclick = $("btnReset2").onclick = resetChat;
+$("btnReset").onclick = resetChat;
 function renderExamples() {
   $("examples").textContent = "";
   t("examples").forEach((q) => { const c = document.createElement("button"); c.type = "button"; c.className = "chip"; c.textContent = q; c.onclick = () => ask(q); $("examples").appendChild(c); });
@@ -1819,7 +2379,7 @@ function setLang(lang, save = true) {
   document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
   document.querySelectorAll(".rtnote").forEach((el) => { el.textContent = t(REALTIME ? "rt_on" : "rt_off"); });
   $("langs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
-  $("langSel").value = LANG;
+  $("menuLangs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)));
   renderEp(); drawEps(); renderExamples(); renderNotes();
   stopBtns.forEach((ov) => { const el = ov.getContent(); el.setAttribute("aria-label", t("stop_label", { name: el.dataset.name })); });
   if (stopCard) renderStopCard();  // 받아 둔 카드 자료로 새 언어 글을 다시 그린다 (API를 다시 부르지 않음)
@@ -1827,6 +2387,8 @@ function setLang(lang, save = true) {
   const box = $("msgs"), top = box.scrollTop;
   MSGS.forEach((rec, el) => RENDER[rec.kind](el, rec, LANG));
   box.scrollTop = top;  // 대화창 스크롤 위치 그대로
+  if (VIEW === "map") renderRouteView();  // 지도 보기·길찾기 칸 줄임 글·말풍선 안내도 새 언어로 (v2.3.1 FR-41)
+  renderPanelMini(); paintTour();
   if (lastItems) {
     draw(lastItems.items, lastItems.idx, LANG, true);  // 지도 이름표만 새 언어로, 위치·확대는 그대로
     if (!$("peekRoute").hidden) { const v = tripView(lastItems.items); setPeekRoute(v ? v.opts[Math.min(lastItems.idx, v.opts.length - 1)] : null, LANG); }
@@ -1835,13 +2397,17 @@ function setLang(lang, save = true) {
 LANGS.forEach((l) => {
   const b = document.createElement("button"); b.type = "button"; b.dataset.lang = l; b.lang = l; b.textContent = I18N[l].lang_name;
   b.onclick = () => setLang(l); $("langs").appendChild(b);
-  const o = document.createElement("option"); o.value = l; o.lang = l; o.textContent = I18N[l].lang_name; $("langSel").appendChild(o);
+  // 휴대폰 ⋯ 메뉴의 언어 버튼 (v2.3.1 FR-18: 지금 언어는 눌린 모양)
+  const m = document.createElement("button"); m.type = "button"; m.dataset.lang = l; m.lang = l; m.textContent = I18N[l].lang_name;
+  m.onclick = () => { closeMenu(); setLang(l); refreshSheet(); }; $("menuLangs").appendChild(m);
 });
-$("langSel").onchange = () => { setLang($("langSel").value); refreshSheet(); };
+app.dataset.view = VIEW;
+placeEpBar();  // 휴대폰이면 출발·도착 칸을 화면 위 길찾기 칸으로 (v2.3.1 FR-5)
 setLang(LANG, false);
 syncViewport();
 setSheet("half", true);
 loadMap();
+setTimeout(() => { if (!map) startTour(false); }, 1500);  // 지도를 못 불렀으면 1.5초 뒤 (v2.3.1 FR-36)
 </script>
 </body>
 </html>

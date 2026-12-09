@@ -35,7 +35,7 @@ def db():
 
 
 def test_version():
-    assert A.VERSION == "v2.2.3"
+    assert A.VERSION.startswith("v2.")  # 정확한 값은 마지막 버전의 시험(test_v231)이 본다
 
 
 # ---------- 사전 글 (FR-21) ----------
