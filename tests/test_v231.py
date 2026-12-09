@@ -28,7 +28,7 @@ MOBILE_CSS = PAGE[PAGE.index("@media (max-width: 820px)"):PAGE.index("</style>")
 LANGS = ("ko", "en", "zh", "ja")
 NEW_KEYS = {
     "fab_route", "fab_route_title", "fab_gps", "hello_head", "menu", "menu_lang", "menu_tour", "menu_save", "save_close", "save_hide",
-    "rv_back", "rv_back_title", "rv_title", "rv_title_search", "rv_title_map", "rv_full", "rv_open", "rv_open_walk", "rv_open_map",
+    "rv_title", "rv_title_search",  # rv_back·rv_back_title은 v2.3.2에서 ✕(map_close)로 "rv_title_map", "rv_full", "rv_open", "rv_open_walk", "rv_open_map",
     "rv_card_label", "rv_empty", "tour_1", "tour_2", "tour_3", "tour_step", "tour_next", "tour_skip", "tour_done", "meta_pub",
     "meta_when_pub", "lp_hint",
 }
@@ -36,7 +36,7 @@ TOOL_NAMES = {t["name"] for t in A.TOOLS}
 
 
 def test_version():
-    assert A.VERSION == "v2.3.1"
+    assert A.VERSION.startswith("v2.")  # v2.3.2부터 버전마다 바꾸지 않게
 
 
 # ---------- 사전 글 (6-3) ----------
@@ -68,14 +68,14 @@ def test_page_keys_exist():
     used = set(re.findall(r'data-i18n(?:-aria|-title|-ph)?="(\w+)"', PAGE))
     assert not used - set(I18N["ko"]), used - set(I18N["ko"])
     assert {"fab_route", "fab_route_title", "fab_gps", "hello_head", "menu", "menu_lang", "menu_tour", "menu_save", "save_close",
-            "save_hide", "rv_back", "rv_back_title", "lp_hint", "tour_skip"} <= used
+            "save_hide", "map_close", "lp_hint", "tour_skip"} <= used  # v2.3.2: '← 대화' → ✕
     for k in ("rv_open", "rv_open_walk", "rv_open_map", "rv_card_label", "rv_empty", "rv_full", "tour_done", "meta_pub", "meta_when_pub"):
         assert f'"{k}"' in PAGE, k  # 스크립트에서 쓰는 글
 
 
 # ---------- 화면 틀 (US-001 ~ US-005, US-014, US-015) ----------
 def test_page_structure():
-    for i in ("btnMenu", "menu", "menuLangs", "menuReset", "menuTour", "menuSave", "routeView", "rvHead", "rvBack", "rvTitle", "rvSum",
+    for i in ("btnMenu", "menu", "menuLangs", "menuReset", "menuTour", "menuSave", "routeView", "rvHead", "mapClose", "rvTitle", "rvSum",
               "rvCards", "rvDots", "rvDetail", "fabRoute", "routePanel", "rpMini", "tour", "tourRing", "tourBub", "tourNext", "tourSkip",
               "saveX", "saveHide", "lpHint"):
         assert f'id="{i}"' in PAGE, i
@@ -90,8 +90,8 @@ def test_page_structure():
     assert ".stopsheet:not([hidden]) ~ .fab-route" in MOBILE_CSS
     # 말풍선 안내는 대화상자 (FR-37)
     assert re.search(r'id="tourBub" role="dialog" aria-modal="true"', PAGE)
-    # 지도 버튼에 글 (FR-47)
-    assert 'data-i18n="fab_gps"' in PAGE and 'class="fab-t" data-i18n="pick2"' in PAGE
+    # 지도 버튼에 글 (FR-47) → v2.3.2 FR-17·18: 내 위치는 아이콘만, 지도에서 고르기 없음, '← 대화' 없음
+    assert 'data-i18n-aria="fab_gps"' in PAGE and "fab-t" not in PAGE and "pick2" not in PAGE and 'id="rvBack"' not in PAGE
 
 
 def test_mobile_css():
@@ -105,9 +105,9 @@ def test_mobile_css():
     assert "max-width: calc(100% - 140px)" in MOBILE_CSS[MOBILE_CSS.index(".linelegend {"):]  # FR-45
     # PC에서는 휴대폰 것들을 숨긴다
     base = PAGE[:PAGE.index("@media (max-width: 820px)")]
-    assert ".routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open { display: none; }" in base
+    assert ".routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose { display: none; }" in base
     # 누르는 높이 44px (점 표시는 44×28)
-    assert ".side button:not(.handle), .side select, .fab { min-height: 44px; }" in MOBILE_CSS
+    assert ".side button:not(.handle), .side select, .fab, .mapclose { min-height: 44px; }" in MOBILE_CSS
     assert re.search(r"\.rv-dots button \{ width: 44px; min-height: 28px", MOBILE_CSS)
 
 

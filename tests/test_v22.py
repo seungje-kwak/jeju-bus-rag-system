@@ -36,7 +36,7 @@ AIRPORT = (33.50705, 126.49297)     # 제주국제공항
 NEW_KEYS = {"ep_from", "ep_to", "ep_from_ph", "ep_to_ph", "ep_swap", "ep_clear", "ep_gps", "ep_summary", "ep_need_from",
             "ep_need_to", "ep_tip", "route_go", "route_busy", "route_head", "route_sum", "route_walk", "route_none",
             "route_ask", "route_ask_q", "route_fail", "meta_route", "addr_loading", "addr_picked", "addr_none", "addr_fail",
-            "addr_jibun", "addr_label", "addr_from", "addr_to", "stop_to", "pick2", "pick_hint2", "places_stop",
+            "addr_jibun", "addr_label", "addr_from", "addr_to", "stop_to", "places_stop",  # pick2·pick_hint2는 v2.3.2에서 없앰
             "places_none", "places_kakao_fail", "walk_about", "walk_min_t", "about_n", "osm_credit", "err_out_of_area",
             "err_no_address", "tap_too_fast"}
 FAKE_ADDR = {"road": "제주시 광양9길 10", "jibun": "제주시 이도이동 1176-1", "building": "제주시청", "region": "제주시 이도이동"}

@@ -2,7 +2,7 @@
 
 공개 서버(server.py, FastAPI)와 로컬 서버(web.py, 표준 라이브러리)가 함께 쓴다. 서버는 받기·횟수 제한·저장만.
 - address(lat, lon)        좌표 → 주소 (카카오, 메모리 캐시)
-- places(db, q, lat, lon)  이름 → 정류장 묶음 + 카카오 장소
+- places(db, q, lat, lon, lang)  이름 → 정류장 묶음 + 장소 (v2.3.2: 외국어 검색어는 사전·관광정보 목록, 항목마다 names)
 - route(db, body)          출발·도착 끝점 (+ v2.2.2 when: 출발/도착 시각) → plan_trip 결과 (Gemini 없음)
 - when_of(x, now)          화면에서 정한 시각 검사 (v2.2.2 tasks/prd-questions-time-lang-v2.2.2.md 4-10절)
 - *_event(...)             events 표에 남길 값 (좌표·주소·검색어 없이)
@@ -18,6 +18,7 @@ from collections import OrderedDict
 from datetime import datetime, timedelta
 
 import kakao
+import names as N
 
 JEJU = (32.9, 34.0, 125.9, 127.2)        # in_jeju와 같은 범위 (위도 최소·최대, 경도 최소·최대)
 ADDR_CACHE_MAX = 2000
@@ -82,7 +83,20 @@ def address_event(res: dict | None, error: str | None = None) -> dict:
 
 
 # ---------- 장소·정류장 이름 검색 ----------
-def places(db, q, lat=None, lon=None) -> dict:
+PLACE_STOPS, PLACE_MAX = 3, 5
+KIND_KO = {"airport": "공항", "port": "항구", "terminal": "버스터미널", "public": "공공기관", "hospital": "병원", "school": "학교",
+           "market": "시장", "sight": "관광지", "culture": "문화시설", "leisure": "레포츠", "shopping": "쇼핑", "hotel": "숙박"}
+
+
+def _place_names(nm, p: dict) -> dict:
+    """사전·관광정보 장소의 {en, zh, ja: {t, k, d}} — 그 언어 이름이 없으면 규칙 번역."""
+    return {lang: {"t": p[lang], "k": p["ko"], "d": None} if p.get(lang) else N.translate(p["ko"], lang) for lang in N.LANGS}
+
+
+def places(db, q, lat=None, lon=None, lang=None) -> dict:
+    """v2.2 4-8 + v2.3.2 4-7 (FR-31 ~ 38). 검색어 글자로 종류를 정한다: 한글 ko · 가나 ja · 한자 zh(화면 ja면 ja) · 라틴 en.
+    ko: 정류장 묶음 + 카카오. en: 사전·관광정보 장소 → 정류장 번역 이름 → 카카오. zh·ja: 사전·관광정보 장소 → 정류장 (카카오 없음).
+    항목마다 names = {en, zh, ja: {t, k, d}}."""
     q = _clean(q, 50)
     if not q:
         raise BadRequest("bad_request")
@@ -92,18 +106,46 @@ def places(db, q, lat=None, lon=None) -> dict:
             near = point(lat, lon)
         except BadRequest:
             near = None  # 지도 가운데가 제주 밖이어도 검색은 제주 범위로
-    stops = [{"name": g["name"], "station_ids": g["station_ids"][:20], "lat": round(g["lat"], 6), "lon": round(g["lon"], 6),
-              "routes": g["routes"][:6], "score": g["score"]} for g in db._station_groups(q, 0.6, 3)]
-    out = {"q": q, "stops": stops, "places": [], "kakao_ok": True}
-    if kakao.available():
-        try:
-            out["places"] = [{"name": p["name"], "address": p["address"], "category": p["category"],
-                              "lat": round(p["lat"], 6), "lon": round(p["lon"], 6)} for p in kakao.search(q, size=5, near=near, by_distance=False)]
-        except Exception:  # noqa: BLE001 — 검색어는 찍지 않음
-            out["kakao_ok"] = False
+    nm = db.names()
+    script = N.script_of(q, lang if lang in ("ko", "en", "zh", "ja") else None)
+    if script == "ko":
+        groups = db._station_groups(q, 0.6, PLACE_STOPS)
+        hits_places = []  # [(점수, 사전·관광정보 장소)]
     else:
-        out["kakao_ok"] = False
+        found = nm.search(q, script, PLACE_MAX)
+        scores = {n: s for s, k in found["stops"] for n in nm.by_k.get(k, [])}  # 점수 순 (dict는 넣은 차례)
+        groups = db.groups_named(list(scores), PLACE_STOPS, scores)
+        hits_places = found["places"]
+    stops = [{"name": g["name"], "station_ids": g["station_ids"][:20], "lat": round(g["lat"], 6), "lon": round(g["lon"], 6),
+              "routes": g["routes"][:6], "score": g["score"], "names": nm.names_of(g["name"])} for g in groups]
+    out = {"q": q, "stops": stops, "places": [], "kakao_ok": True}
+    for sc, p in hits_places:  # score: 화면이 정류장·장소 중 무엇을 먼저 보일지 정할 때 (카카오 장소에는 없음)
+        out["places"].append({"name": p["ko"], "address": p.get("addr", ""), "category": KIND_KO.get(p["kind"], ""),
+                              "lat": round(p["lat"], 6), "lon": round(p["lon"], 6), "score": round(sc, 3), "names": _place_names(nm, p)})
+    if script in ("ko", "en"):
+        if kakao.available():
+            try:
+                for p in kakao.search(q, size=PLACE_MAX, near=near, by_distance=False):
+                    same = any(x["name"] == p["name"] or N._hav(x["lat"], x["lon"], p["lat"], p["lon"]) <= 50 for x in out["places"])
+                    if not same and len(out["places"]) < PLACE_MAX:
+                        out["places"].append({"name": p["name"], "address": p["address"], "category": p["category"],
+                                              "lat": round(p["lat"], 6), "lon": round(p["lon"], 6), "names": nm.names_of(p["name"])})
+            except Exception:  # noqa: BLE001 — 검색어는 찍지 않음
+                out["kakao_ok"] = False
+        else:
+            out["kakao_ok"] = False
+    out["places"] = out["places"][:PLACE_MAX]
+    if script in ("zh", "ja") and not out["stops"] and not out["places"]:
+        out["hint"] = "foreign_none"
     return out
+
+
+def names_table(db, lang) -> dict:
+    """GET /api/names?lang=en|zh|ja (FR-39): {lang, v, names: {한국어 정류장 이름: [t, k, d]}}. ko·모르는 값이면 bad_request."""
+    if lang not in N.LANGS:
+        raise BadRequest("bad_request")
+    nm = db.names()
+    return {"lang": lang, "v": nm.v, "names": nm.export(lang)}
 
 
 # ---------- v2.2.2 시각 ----------

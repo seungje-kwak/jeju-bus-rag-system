@@ -83,12 +83,22 @@
             border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; font-size: 14px; display: none; }
   .maperr h3 { margin: 0 0 6px; font-size: 15px; color: var(--warn); }
   .maperr code { background: #f1f3f7; padding: 1px 5px; border-radius: 4px; }
-  .pickhint { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff;
-              padding: 6px 12px; border-radius: 999px; font-size: 13px; display: none; z-index: 5; }
   /* 모바일에서만 쓰는 것: 데스크톱에서는 숨김 */
   .handle, .sheethead, .peekroute, .locchip, .fabs, .mapstrip { display: none; }
   /* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md): 휴대폰에서만 쓰는 것 — 지도 모드 시트, 길찾기 버튼·칸, 메뉴, 말풍선 안내, 환영 글 머리, 저장 안내 닫기 */
-  .routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open { display: none; }
+  .routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose { display: none; }
+  /* v2.3.2 FR-20 ~ 22 (tasks/prd-nearest-stop-lang-v2.3.2.md): 처음 언어 고르기 — 휴대폰·PC 모두 */
+  .langpick:not([hidden]) { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
+                            background: rgba(0,0,0,.45); }
+  .lgp-box { width: min(360px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; padding: 18px 16px 16px;
+             background: #fff; border-radius: 16px; box-shadow: 0 8px 32px rgba(0,0,0,.3); }
+  .lgp-title { margin-bottom: 12px; }
+  .lgp-title div { font-size: 15px; line-height: 1.5; color: var(--muted); }
+  .lgp-title div:first-child { font-size: 17px; font-weight: 700; color: var(--ink); }
+  .lgp-btn { display: block; width: 100%; height: 52px; margin-top: 8px; border-radius: 12px; font-size: 17px; text-align: left; padding: 0 16px; }
+  .lgp-btn.pref { border: 2px solid var(--accent); color: var(--accent); font-weight: 700; }
+  .lgp-btn:focus-visible { outline: 3px solid var(--accent-soft); outline-offset: 1px; }
+  .sc-ko { font-size: 12px; color: var(--muted); }  /* v2.3.2 FR-41 ⑤: 외국어 정류장 카드 제목 아래 한국어 이름 */
   /* 지도 위 표시 */
   /* 핀 (v2.2.3, tasks/prd-map-overlap-keyboard-v2.2.3.md 4-2): 크기 0인 기준점이 지점이고, 점은 그 한가운데,
      이름표는 at-n(위)·at-e(오른쪽)·at-w(왼쪽)·at-s(아래)·at-ne·at-nw·at-se·at-sw(대각선) 중 placeLabels()가 고른 자리.
@@ -308,20 +318,22 @@
     form { padding: 8px 12px max(10px, env(safe-area-inset-bottom)); border-top: 0; }
     form input, .rate input { font-size: 16px; }
     /* 누르는 높이 44px 이상 (손잡이는 화면 폭 전체라 24px) */
-    .side button:not(.handle), .side select, .fab { min-height: 44px; }
+    .side button:not(.handle), .side select, .fab, .mapclose { min-height: 44px; }
     /* 지도 위 둥근 버튼 */
     .fabs { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; position: absolute; right: 12px;
             top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); z-index: 6; }
-    /* v2.3.1 FR-47: 질문 모드에서는 아이콘 + 글 알약, 지도 모드에서는 둥근 아이콘만 (경로가 버튼 밑에 덜 가리게) */
-    .fab { min-width: 44px; height: 44px; padding: 0 14px 0 11px; gap: 6px; border-radius: 22px; background: #fff; border: 0; color: var(--ink);
-           box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; font-size: 13.5px; font-weight: 600; }
+    /* v2.3.2 FR-14: 지도 화면에서는 오른쪽 위 ✕ 아래 (길찾기 칸이 있으면 칸 아래 — 둘 중 아래쪽) */
+    .app[data-view="map"] .fabs { top: max(calc(60px + env(safe-area-inset-top)), calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px))); }
+    /* v2.3.2 FR-17: 내 위치는 아이콘만 (44px 원) */
+    .fab { width: 44px; height: 44px; padding: 0; border-radius: 50%; background: #fff; border: 0; color: var(--ink);
+           box-shadow: 0 1px 4px rgba(0,0,0,.25); display: flex; align-items: center; justify-content: center; }
     .fab svg { flex: none; width: 22px; height: 22px; }
-    .fab-t { white-space: nowrap; }
-    .app[data-view="map"] .fab { width: 44px; padding: 0; border-radius: 50%; }
-    .app[data-view="map"] .fab-t { display: none; }
-    .fab.on { background: var(--accent); color: #fff; }
     .fab.busy svg { animation: pulse 1s ease-in-out infinite; }
-    .pickhint { top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); max-width: calc(100% - 140px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* v2.3.2 FR-13 ~ 14: 지도 화면 나가기 ✕ — 늘 화면 오른쪽 위 같은 자리, 길찾기 칸(12)보다 위 */
+    .app[data-view="map"] .mapclose { display: flex; align-items: center; justify-content: center; position: absolute; z-index: 13;
+      top: calc(8px + env(safe-area-inset-top)); right: 8px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%;
+      background: #fff; color: #5b6477; box-shadow: 0 1px 6px rgba(0,0,0,.28); }
+    .mapclose svg { width: 20px; height: 20px; }
     .app[data-sheet="full"] .fabs { display: none; }
     .app[data-sheet="full"] .mapstrip { display: block; position: absolute; inset: 0; z-index: 7; width: 100%; border: 0; border-radius: 0;
                                         background: rgba(255,255,255,.01); }
@@ -373,23 +385,21 @@
                  padding: 0 18px 0 13px; border: 0; border-radius: 24px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 700;
                  box-shadow: 0 2px 8px rgba(0,0,0,.28); }
     .fab-route svg { width: 22px; height: 22px; }
-    .app[data-view="map"] .fab-route, .app[data-sheet="full"] .fab-route, .app.picking .fab-route,
+    .app[data-view="map"] .fab-route, .app[data-sheet="full"] .fab-route,
     .stopsheet:not([hidden]) ~ .fab-route { display: none; }
     /* 길찾기 칸 (FR-5 ~ 8): 화면 맨 위, 시트보다 위. 결과가 오면 한 줄로 줄임 */
     .rpanel:not([hidden]) { display: block; position: absolute; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 12;
                             background: #fff; border-radius: 12px; box-shadow: 0 2px 14px rgba(23,32,51,.25); }
-    .rpanel .epbar { border-bottom: 0; padding: 8px 10px; }
+    .rpanel .epbar { border-bottom: 0; padding: 8px 52px 8px 10px; }  /* v2.3.2 FR-14: 오른쪽 위 ✕ 밑에 칸이 놓이지 않게 */
     .rpanel .ephint { display: none; }  /* 안내는 시트의 지도 보기에 (FR-28) */
     .rpanel .epsug { left: 6px; right: 6px; }
     .rpanel.mini .epbar { display: none; }
-    .rp-mini { display: block; width: 100%; height: 44px; text-align: left; border: 0; border-radius: 12px; background: none; padding: 0 14px;
+    .rp-mini { display: block; width: 100%; height: 44px; text-align: left; border: 0; border-radius: 12px; background: none; padding: 0 52px 0 14px;
                font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rp-mini[hidden] { display: none; }
     .rp-mini .car { color: var(--muted); font-weight: 400; }
     /* 지도 보기 시트 (FR-22 ~ 29) */
-    .rv-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 0 12px 6px; touch-action: none; }
-    .rv-back { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 0 12px 0 6px; font-weight: 600; }
-    .rv-back svg { width: 20px; height: 20px; }
+    .rv-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: 30px; padding: 0 16px 6px; touch-action: none; }  /* v2.3.2 FR-15: 제목만 */
     .rv-title { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .rv-sum { flex: none; margin: 0 12px 8px; }
     .rv-sum:empty { display: none; }
@@ -417,6 +427,7 @@
     .rv-card .t { font-weight: 700; font-size: 15px; line-height: 1.35; }
     .rv-card .sum { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--muted); }
     .rv-card.busy { color: var(--muted); background: #f8f9fb; }
+    .rv-mo { display: block; margin-top: 1px; text-align: right; font-size: 12.5px; line-height: 1.3; font-weight: 600; color: var(--accent); }  /* v2.3.2 FR-11 */
     .rv-dots { flex: none; display: flex; justify-content: center; padding: 0 0 max(4px, env(safe-area-inset-bottom)); }
     .rv-dots:empty { padding: 0 0 max(8px, env(safe-area-inset-bottom)); }
     .side .rv-dots button { width: 44px; min-height: 28px; height: 28px; padding: 0; border: 0; border-radius: 0; background: none;
@@ -495,7 +506,6 @@
     </div>
     <div class="controls">
       <button id="btnGps" type="button" title="브라우저 위치 사용" data-i18n="gps" data-i18n-title="gps_title">📍 내 위치</button>
-      <button id="btnPick" type="button" title="지도를 눌러 출발지·도착지 고르기" data-i18n="pick2" data-i18n-title="pick_title">지도에서 고르기</button>
       <button id="btnReset" class="reset" type="button" data-i18n="reset">새 대화</button>
       <div class="langs" id="langs" role="group" aria-label="Language"></div>
       <label class="now"><span data-i18n="now_label">기준 시각</span> <input id="nowInput" type="datetime-local" title="비우면 지금 시각" data-i18n-title="now_title"></label>
@@ -503,9 +513,6 @@
     <!-- v2.3.1 지도 모드 시트 (tasks/prd-mobile-ux-v2.3.1.md 4-5): 머리 줄 · 요약 · 경로 카드(옆으로 넘김) · 점 · 자세히 -->
     <div class="routeview" id="routeView">
       <div class="rv-head" id="rvHead">
-        <button type="button" class="rv-back" id="rvBack" data-i18n-title="rv_back_title">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span data-i18n="rv_back">대화</span>
-        </button>
         <div class="rv-title" id="rvTitle"></div>
       </div>
       <div class="rv-sum" id="rvSum"></div>
@@ -542,15 +549,11 @@
   <section class="mapwrap" id="mapwrap">
     <div id="map"></div>
     <div class="fabs">
-      <button class="fab" id="fabGps" type="button" data-i18n-aria="gps_title" data-i18n-title="gps_title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg><span class="fab-t" data-i18n="fab_gps">내 위치</span>
-      </button>
-      <button class="fab" id="fabPick" type="button" data-i18n-aria="pick_title" data-i18n-title="pick_title">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-6.5-6.2-6.5-11.2A6.5 6.5 0 0 1 18.5 9.8C18.5 14.8 12 21 12 21z"/><circle cx="12" cy="9.8" r="2.4"/></svg><span class="fab-t" data-i18n="pick2">지도에서 고르기</span>
+      <button class="fab" id="fabGps" type="button" data-i18n-aria="fab_gps" data-i18n-title="fab_gps">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
       </button>
     </div>
     <button class="mapstrip" id="mapStrip" type="button" data-i18n-aria="map_show"></button>
-    <div class="pickhint" id="pickHint" data-i18n="pick_hint2">지도를 눌러 출발지나 도착지를 고르세요</div>
     <div class="stophint" id="stopHint" data-i18n="stop_zoom_hint" hidden>더 확대하면 정류장을 누를 수 있어요</div>
     <div class="stophint lphint" id="lpHint" role="status" data-i18n="lp_hint" hidden>지도를 꾹 누르면 그곳 주소가 나와요</div>
     <div class="stopsheet" id="stopSheet" hidden></div>
@@ -566,6 +569,17 @@
   <div class="rpanel" id="routePanel" hidden>
     <button type="button" class="rp-mini" id="rpMini" hidden></button>
   </div>
+  <!-- v2.3.2 FR-13: 휴대폰 지도 화면 나가기 (길찾기 칸보다 위, 화면 오른쪽 위) -->
+  <button type="button" class="mapclose" id="mapClose" data-i18n-aria="map_close" data-i18n-title="map_close">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+</div>
+<!-- v2.3.2 FR-20 ~ 22: 처음 온 사람(busLang 없음)에게 언어 고르기 -->
+<div class="langpick" id="langPick" hidden>
+  <div class="lgp-box" id="lgpBox" role="dialog" aria-modal="true">
+    <div class="lgp-title" id="lgpTitle"></div>
+    <div id="lgpBtns"></div>
+  </div>
 </div>
 <!-- v2.3.1 FR-36: 처음 한 번 말풍선 안내 (휴대폰) -->
 <div class="tour" id="tour" hidden>
@@ -580,6 +594,7 @@ const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
 const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 도구
 const I18N = {{I18N}};  // 서버가 채움: 화면 글 사전 web/i18n.json (DESIGN_v2.1.1.md 3-6)
 const STOPS_V = "{{STOPS_V}}";  // 서버가 채움: 정류장 목록 판 (DB를 만든 시각, 브라우저 캐시 구분)
+const NAMES_V = "{{NAMES_V}}";  // 서버가 채움: 정류장 이름 표 판 (v2.3.2, 사전이 바뀌면 바뀜)
 const LANGS = ["ko", "en", "zh", "ja"];
 const COLORS = ["#1d5bd8", "#d6336c", "#0f8a5f"];
 const XFER_JOIN_M = 200;  // 환승: 내린 곳과 다시 탈 곳이 이 거리 안이면 이름표 하나로 (v2.2.3 US-002)
@@ -596,6 +611,9 @@ let LANG = (() => {
   const b = (navigator.language || "ko").slice(0, 2).toLowerCase();
   return LANGS.includes(b) ? b : "ko";
 })();
+/* v2.3.2 FR-20: 처음 온 사람(고른 언어가 저장돼 있지 않음)에게 언어 고르기. 저장소를 못 쓰면 이 페이지에서 한 번 */
+const LANG_SAVED = (() => { try { return LANGS.includes(localStorage.getItem("busLang")); } catch (e) { return false; } })();
+let langPicking = false;
 function t(key, vars, lang) {  // 사전 글. {이름} 자리를 vars로 채운다. 그 언어에 없으면 한국어
   const d = I18N[lang || LANG] || I18N.ko;
   let s = d[key] ?? I18N.ko[key] ?? key;
@@ -606,7 +624,7 @@ function t(key, vars, lang) {  // 사전 글. {이름} 자리를 vars로 채운�
 let session = null;
 try { session = localStorage.getItem("busSession"); } catch (e) {}
 if (!session) { session = Math.random().toString(36).slice(2) + Date.now().toString(36); try { localStorage.setItem("busSession", session); } catch (e) {} }
-let pickMode = false, map = null, overlays = [], lastItems = null;
+let map = null, overlays = [], lastItems = null;
 let lastPts = null, userPanned = false;  // 마지막으로 맞춘 점들, 그 뒤 사용자가 지도를 끌었는지
 let stopCard = null, stopBtns = new Map(), stopTapAt = 0;  // 지도 정류장 (v2.1.3): 열린 카드, 떠 있는 버튼, 버튼을 누른 때
 
@@ -661,6 +679,7 @@ function setSheet(state, instant = false) {
   app.style.setProperty("--sheet-h", h + "px");
   if (instant) { void app.offsetHeight; app.classList.remove("dragging"); }
   $("handle").setAttribute("aria-expanded", String(state === "full"));
+  paintRvMore();  // 카드의 '자세히 ▾ / 접기 ▴' (v2.3.2 FR-11)
   clearTimeout(mapTimer);
   // 지도가 커질 때는 바로(내려가는 시트가 덮음), 작아질 때는 시트가 다 올라온 뒤에: 지도와 시트 사이에 빈 틈이 생기지 않게
   if (instant || REDUCED.matches || target >= mapH) setMapH(target);
@@ -833,8 +852,7 @@ function initMap() {
   kakao.maps.event.addListener(map, "click", (e) => {
     if (lpEat) { lpEat = false; return; }  // 꾹 누르기 뒤 손을 뗄 때 오는 click (v2.2)
     if (Date.now() - stopTapAt < 700) return;  // 정류장 버튼을 누른 그 click (v2.1.3)
-    if (!pickMode) { closeCards(); return; }  // 지도 빈 곳을 누르면 카드를 닫는다
-    openAddr(e.latLng.getLat(), e.latLng.getLng());  // 고르기 모드: 한 번 눌러도 주소 카드 (v2.2 US-006)
+    closeCards();  // 지도 빈 곳을 누르면 카드를 닫는다 (v2.3.2 FR-18: 지도에서 고르기 없음 — 주소는 꾹 누르기·오른쪽 클릭)
   });
   kakao.maps.event.addListener(map, "rightclick", (e) => openAddr(e.latLng.getLat(), e.latLng.getLng()));  // PC 오른쪽 클릭
   bindLongPress();
@@ -867,7 +885,8 @@ function infoLines(items) {
   return out;
 }
 function lineNames(ls, L) {  // 칩·범례 글: "202번 제주버스터미널 → 서귀포버스터미널". 글이 같은 것끼리는 정류장 수를 붙인다
-  const base = ls.map((l) => (l.from ? t("map_line_chip", { route: l.route, from: l.from, to: l.to }, L) : t("map_line_to", { route: l.route, to: l.to }, L)));
+  const base = ls.map((l) => (l.from ? t("map_line_chip", { route: l.route, from: nmShort(l.from, L), to: nmShort(l.to, L) }, L)
+                                     : t("map_line_to", { route: l.route, to: nmShort(l.to, L) }, L)));
   return base.map((s, i) => (base.filter((x) => x === s).length > 1 && ls[i].n ? `${s} (${t("line_stops", { n: ls[i].n }, L)})` : s));
 }
 function placeArrows() {  // 고른 선 위에 화면 기준 140px마다 방향 꺾쇠 (처음·끝 40px 빼고, 최대 40개)
@@ -956,7 +975,7 @@ const hit = (a, b, m = 1) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] +
 function noGoZones(W, H) {  // 이름표를 놓지 않는 자리: 지도 위 버튼·안내·범례·하단 카드·출처, 시트에 가린 아래 띠, PC 확대 단추
   const mr = $("map").getBoundingClientRect(), z = [];
   // v2.3.1 FR-44: 길찾기 버튼과 길찾기 칸(지도 영역 밖이지만 지도 위에 떠 있음), 꾹 누르기 안내도
-  for (const el of document.querySelectorAll(".fabs, #pickHint, #stopHint, #lpHint, #lineLegend, #stopSheet, .osmcredit, #fabRoute, #routePanel")) {
+  for (const el of document.querySelectorAll(".fabs, #stopHint, #lpHint, #lineLegend, #stopSheet, .osmcredit, #fabRoute, #routePanel, #mapClose")) {
     if (el.hidden || !el.offsetParent) continue;
     const r = el.getBoundingClientRect();
     if (r.width && r.height) z.push([r.left - mr.left, r.top - mr.top, r.right - mr.left, r.bottom - mr.top]);
@@ -1050,8 +1069,8 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
   const walkOnly = !v && items.find((x) => x.tool === "plan_trip" && x.result && x.result._geo && x.result._geo.walk_path);
   if (walkOnly) {  // 가까워서 걷기만: 출발·도착과 걷는 길 (v2.2)
     const g = walkOnly.result._geo, O = g.origin, D = g.destination;
-    pin(O, esc(t("start_tag", null, L)) + " · " + esc(O[2]), "start");
-    pin(D, esc(t("end_tag", null, L)) + " · " + esc(D[2]), "end");
+    pin(O, esc(t("start_tag", null, L)) + " · " + esc(nmShort(O[2], L)), "start");
+    pin(D, esc(t("end_tag", null, L)) + " · " + esc(nmShort(D[2], L)), "end");
     line(g.walk_path, WALK, true);
     pts.push(O, D); drawnOD = [O, D];
   } else if (v) {
@@ -1062,8 +1081,8 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
     // 600m 안이면 출발지·목적지는 이름표 없이 점만 (탑승·하차 이름표와 겹치지 않게)
     const closeStart = buses.length && near(O, buses[0].board, 600), closeEnd = buses.length && near(D, buses[buses.length - 1].alight, 600);
     const START = esc(t("start_tag", null, L)) + " · ", END = esc(t("end_tag", null, L)) + " · ";
-    if (!joinStart) pin(O, closeStart ? null : START + esc(O[2]), "start");
-    if (!joinEnd) pin(D, closeEnd ? null : END + esc(D[2]), "end");
+    if (!joinStart) pin(O, closeStart ? null : START + esc(nmShort(O[2], L)), "start");
+    if (!joinEnd) pin(D, closeEnd ? null : END + esc(nmShort(D[2], L)), "end");
     pts.push(O, D); drawnOD = [O, D];
     // 걷기 단계에 길 따라 잰 좌표 줄(2점 이상)이 있으면 그것을, 없으면 앞 점에서 직선 점선 (v2.2 FR-26)
     const walkPath = (leg) => ((leg.path || []).length >= 2 && leg.path.every(Boolean) ? leg.path : null);
@@ -1077,10 +1096,10 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
         line(pend || [prev, leg.board], WALK, true); pend = null;
         line(leg.path, c, false); leg.path.forEach((p) => pts.push(p));
         if (!(bi > 0 && joinX[bi - 1]))  // 앞 버스와 합친 환승이면 탑승은 환승 이름표에 있음
-          pin(leg.board, `${first && joinStart ? START : ""}${esc(t("map_board", { route: leg.route, time: leg.board[3] }, L))}<br><small>${esc(leg.board[2])}</small>`,
+          pin(leg.board, `${first && joinStart ? START : ""}${esc(t("map_board", { route: leg.route, time: leg.board[3] }, L))}<br><small>${esc(nmShort(leg.board[2], L))}</small>`,
               first && joinStart ? "start" : "board", first && joinStart ? null : c);
         if (joinX[bi]) pin(leg.alight, xferLabel(opt, leg, buses[bi + 1], L), "xfer", color(bi + 1), { c1: c, c2: color(bi + 1) });
-        else pin(leg.alight, `${last && joinEnd ? END : ""}${esc(t("map_alight", { time: leg.alight[3] }, L))}<br><small>${esc(leg.alight[2])}</small>`,
+        else pin(leg.alight, `${last && joinEnd ? END : ""}${esc(t("map_alight", { time: leg.alight[3] }, L))}<br><small>${esc(nmShort(leg.alight[2], L))}</small>`,
                  last && joinEnd ? "end" : "alight", last && joinEnd ? null : c);
         prev = leg.alight;
       }
@@ -1088,10 +1107,10 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
     line(pend || [prev, D], WALK, true);
   } else {
     const named = new Set();  // 같은 이름 정류장(길 양쪽)은 이름표를 한 번만
-    const label = (name) => { if (named.has(name)) return null; named.add(name); return esc(name); };
+    const label = (name) => { if (named.has(name)) return null; named.add(name); return esc(nmShort(name, L)); };
     for (const it of items) {
       const r = it.result || {}, g = r._geo || {};
-      if (it.tool === "search_place") (r.places || []).slice(0, 5).forEach((p) => { pin([p.lat, p.lon], esc(p.name), "place"); pts.push([p.lat, p.lon]); });
+      if (it.tool === "search_place") (r.places || []).slice(0, 5).forEach((p) => { pin([p.lat, p.lon], esc(nmShort(p.name, L)), "place"); pts.push([p.lat, p.lon]); });
       if (it.tool === "find_stations") (r.stations || []).slice(0, 5).forEach((s) => { pin([s.lat, s.lon], label(s.name), "stop"); pts.push([s.lat, s.lon]); });
       (g.points || []).forEach((p) => { pin(p, label(p[2]), "stop"); pts.push(p); });
       if (g.center) pts.push(g.center);
@@ -1104,8 +1123,8 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
       line(S.path, "#ffffff", false, { w: 10, op: 0.9, z: 2 });
       line(S.path, c, false, { w: 6, op: 1, z: 3 });
       if (S.path.length) {
-        if (S.from) pin(S.path[0], esc(t("map_line_from", { route: S.route, from: S.from }, L)), "line", c);
-        pin(S.path[S.path.length - 1], esc(t("map_line_to", { route: S.route, to: S.to }, L)), "line", c);
+        if (S.from) pin(S.path[0], esc(t("map_line_from", { route: S.route, from: nmShort(S.from, L) }, L)), "line", c);
+        pin(S.path[S.path.length - 1], esc(t("map_line_to", { route: S.route, to: nmShort(S.to, L) }, L)), "line", c);
       }
       arrowLine = { path: S.path, color: c };
       (fitSel ? [S] : ls).forEach((l) => l.path.forEach((p) => pts.push(p)));
@@ -1119,12 +1138,46 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false) {
 function xferLabel(opt, a, b, L) {  // 환승 이름표: "환승 · 11:23 내림 → 212번 11:31" + 정류장 (다르면 "A → B · 걸어서 n분")
   const head = esc(t("map_transfer", { t1: a.alight[3], route: b.route, t2: b.board[3] }, L));
   const from = a.alight[2], to = b.board[2];
-  if (from === to) return `${head}<br><small>${esc(from)}</small>`;
+  if (from === to) return `${head}<br><small>${esc(nmShort(from, L))}</small>`;
   const w = (opt._legs || []).find((x) => x.kind === "walk_transfer" && x.from === from && x.to === to);
-  // 앞부분이 같은 정류장(길 건너편 등)은 뒤 정류장을 괄호 부분만: "제주여자중고등학교(광양방면) → (아라방면)"
-  const m1 = /^(.+?)(\(.+\))$/.exec(from), m2 = /^(.+?)(\(.+\))$/.exec(to), to2 = m1 && m2 && m1[1] === m2[1] ? m2[2] : to;
-  const sub = w && w.min ? t("map_transfer_walk", { from, to: to2, min: w.min }, L) : t("map_transfer_stops", { from, to: to2 }, L);
+  // 앞부분이 같은 정류장(길 건너편 등)은 뒤 정류장을 괄호 부분만: "제주여자중고등학교(광양방면) → (아라방면)". 외국어는 이름 그대로 (v2.3.2)
+  const m1 = /^(.+?)(\(.+\))$/.exec(from), m2 = /^(.+?)(\(.+\))$/.exec(to), to2 = L === "ko" && m1 && m2 && m1[1] === m2[1] ? m2[2] : nmShort(to, L);
+  const vars = { from: nmShort(from, L), to: to2 };
+  const sub = w && w.min ? t("map_transfer_walk", { ...vars, min: w.min }, L) : t("map_transfer_stops", vars, L);
   return `${head}<br><small>${esc(sub)}</small>`;
+}
+
+/* ---------- v2.3.2 외국어 이름 (tasks/prd-nearest-stop-lang-v2.3.2.md 4-8) ----------
+   NAMES[lang] = {한국어 정류장 이름: [t, k, d]} (/api/names, 언어마다 한 번). XNAMES: 정류장 표에 없는 이름(카카오 장소·출발·도착)의
+   {en|zh|ja: {t, k, d}} — 검색 후보의 names, 답·길찾기 결과의 _names에서 모은다. 서버로 보내는 이름은 한국어 그대로 (FR-44) */
+const NAMES = {}, XNAMES = new Map(), namesLoading = new Set();
+async function loadNames(L) {
+  if (L === "ko" || NAMES[L] || namesLoading.has(L)) return;
+  namesLoading.add(L);
+  try {
+    const r = await fetch(`/api/names?lang=${L}&v=${encodeURIComponent(NAMES_V)}`);
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    NAMES[L] = (await r.json()).names || {};
+  } catch (e) { console.warn("이름 표를 받지 못함", e); }
+  namesLoading.delete(L);
+  if (NAMES[L] && LANG === L) setLang(L, false);  // 받으면 한국어로 그려 둔 이름을 다시 그린다 (FR-39, FR-43)
+}
+function keepNames(obj) {  // {한국어 이름: {en, zh, ja}} 모으기
+  if (obj && typeof obj === "object") for (const [k, v] of Object.entries(obj)) if (v && v.en) XNAMES.set(k, v);
+}
+function keepItemNames(items) { for (const it of items || []) if (it && it.result) keepNames(it.result._names); }
+function nmRec(ko, L) {
+  if (!ko || L === "ko") return null;
+  const tb = NAMES[L];
+  if (tb && tb[ko]) return tb[ko];
+  const x = XNAMES.get(ko);
+  return x && x[L] ? [x[L].t, x[L].k, x[L].d] : null;
+}
+function nmShort(ko, L = LANG) { const r = nmRec(ko, L); return r ? r[0] : ko || ""; }  // 좁은 곳: 지도 이름표·카드 제목
+function nmDir(ko, L = LANG) { const r = nmRec(ko, L); return r ? r[0] + (r[2] ? ` (${r[2]})` : "") : ko || ""; }  // 출발·도착 칸: 방면까지 (같은 이름 정류장 구분)
+function nmFull(ko, L = LANG) {  // 단계 글: "Jeju City Hall (toward Gwangyang · 제주시청)" — 뒤에 시각이 붙어도 읽히게 방면은 괄호 안
+  const r = nmRec(ko, L);
+  return r ? `${r[0]} (${r[2] ? r[2] + " · " : ""}${r[1]})` : ko || "";
 }
 
 /* ---------- 출발·도착 (v2.2, tasks/prd-origin-dest-walk-v2.2.md 4-7) ----------
@@ -1132,7 +1185,7 @@ function xferLabel(opt, a, b, L) {  // 환승 이름표: "환승 · 11:23 내림
 const ep = { from: null, to: null }, SIDES = ["from", "to"];
 let epOv = { from: null, to: null }, drawnOD = null, routeBusy = false, lastRouteKey = null;
 const epIn = (side) => $(side === "from" ? "epFrom" : "epTo");
-function epPlain(e, L) { return !e ? "" : e.how === "gps" ? t("ep_gps", null, L) : (e.label || t("addr_picked", null, L)); }
+function epPlain(e, L = LANG) { return !e ? "" : e.how === "gps" ? t("ep_gps", null, L) : (e.label ? nmDir(e.label, L) : t("addr_picked", null, L)); }
 function epName(e) { return !e ? "" : (e.how === "stop" ? "🚏 " : "") + epPlain(e); }
 function renderEp() {
   for (const side of SIDES) {
@@ -1179,7 +1232,6 @@ function epKey() {  // 같은 끝점이라도 정한 시각이 바뀌면 다시 
 }
 function setEp(side, e, move = true) {
   ep[side] = e;
-  if (pickMode) setPick(false);
   renderEp(); refreshSheet(); drawEps();
   if (e && move && map) { map.setCenter(LL([e.lat, e.lon])); if (map.getLevel() > 5) map.setLevel(5); }
   autoRoute();
@@ -1200,7 +1252,7 @@ document.addEventListener("pointerdown", (e) => {
   if (sugKeep && !(e.target.closest && e.target.closest("#epSug, .epin"))) closeSugKeep();
 }, true);
 async function searchPlaces(side, q) {
-  const seq = ++sugSeq, body = { q };
+  const seq = ++sugSeq, body = { q, lang: LANG };  // v2.3.2 FR-31: 화면 언어 (서버는 검색어 글자로 판정)
   if (map) { const c = map.getCenter(); body.lat = c.getLat(); body.lon = c.getLng(); }
   let d = null, err = null;
   try {
@@ -1216,13 +1268,19 @@ function renderSug(side, d, err) {
   sugSide = side;
   box.style.top = (epIn(side).getBoundingClientRect().bottom - $("epBar").getBoundingClientRect().top + 4) + "px";
   const stops = ((d && d.stops) || []).map((x) => ({ kind: "stop", x })), places = ((d && d.places) || []).map((x) => ({ kind: "place", x }));
-  sugItems = stops.length && stops[0].x.score >= 0.9 ? [...stops, ...places] : [...places, ...stops];  // FR-47
+  // FR-47: 정류장 이름이 잘 맞으면 정류장 먼저. v2.3.2: 외국어 검색의 사전 장소가 정류장보다 더 잘 맞으면 장소 먼저 (済州空港 → 공항)
+  const ps = places.length && places[0].x.score;
+  sugItems = stops.length && stops[0].x.score >= 0.9 && !(ps > stops[0].x.score) ? [...stops, ...places] : [...places, ...stops];
+  sugItems.forEach((it) => { if (it.x.names) XNAMES.set(it.x.name, it.x.names); });
+  // v2.3.2 FR-41 ①: 외국어 화면은 큰 글 = 그 언어 이름, 작은 글 = 한국어 이름 · 종류/노선 · 주소 (주소는 한국어 그대로)
+  const big = (x) => { const n = LANG !== "ko" && x.names && x.names[LANG]; return n ? n.t + (n.d ? ` (${n.d})` : "") : x.name; };  // 방면까지
+  const ko = (x) => (big(x) !== x.name ? x.name + " · " : "");
   let h = sugItems.map((it, i) => it.kind === "stop"
-    ? `<button type="button" class="sugitem" role="option" data-i="${i}">🚏 <b>${esc(it.x.name)}</b><small>${esc(t("places_stop"))} · ${esc(it.x.routes.join(", "))}</small></button>`
-    : `<button type="button" class="sugitem" role="option" data-i="${i}"><b>${esc(it.x.name)}</b><small>${esc(it.x.address || it.x.category || "")}</small></button>`).join("");
+    ? `<button type="button" class="sugitem" role="option" data-i="${i}">🚏 <b>${esc(big(it.x))}</b><small>${esc(ko(it.x))}${esc(t("places_stop"))} · ${esc(it.x.routes.join(", "))}</small></button>`
+    : `<button type="button" class="sugitem" role="option" data-i="${i}"><b>${esc(big(it.x))}</b><small>${esc(ko(it.x))}${esc(it.x.address || it.x.category || "")}</small></button>`).join("");
   if (err) h = `<div class="sugmsg">${esc(t(err === "too_fast" ? "tap_too_fast" : "places_none"))}</div>`;
   else {
-    if (!sugItems.length) h = `<div class="sugmsg">${esc(t("places_none"))}</div>`;
+    if (!sugItems.length) h = `<div class="sugmsg">${esc(t(d && d.hint === "foreign_none" ? "ep_none_foreign" : "places_none"))}</div>`;
     if (d && !d.kakao_ok) h += `<div class="sugmsg">${esc(t("places_kakao_fail"))}</div>`;
   }
   box.innerHTML = h; box.hidden = false;
@@ -1274,17 +1332,6 @@ for (const side of SIDES) {
   });
   x.onclick = () => { ep[side] = null; inp.value = ""; lastRouteKey = null; hideSug(); renderEp(); drawEps(); refreshSheet(); };
 }
-function setPick(on) {
-  const was = pickMode;
-  pickMode = on; $("btnPick").classList.toggle("on", on); $("fabPick").classList.toggle("on", on);
-  $("fabPick").setAttribute("aria-pressed", String(on));
-  $("pickHint").style.display = on ? "block" : "none";
-  app.classList.toggle("picking", on);  // 고르는 동안 지도 '길찾기' 버튼을 숨김 (v2.3.1 FR-4)
-  if (on) $("lpHint").hidden = true;
-  updateStopHint();  // 같은 자리에 뜨는 확대 안내는 고르는 동안 숨김
-  if (on) setSheet("peek"); else if (was) setSheet(VIEW === "map" ? "peek" : "half");  // 고르는 동안 지도를 크게
-}
-$("btnPick").onclick = $("fabPick").onclick = () => setPick(!pickMode);
 function gpsBusy(on) { $("btnGps").textContent = t(on ? "gps_busy" : "gps"); $("fabGps").classList.toggle("busy", on); }
 $("btnGps").onclick = $("fabGps").onclick = () => {
   if (!navigator.geolocation) { alert(t("no_geo")); return; }
@@ -1396,7 +1443,7 @@ let stopList = null, stopLoading = false, stopArmed = true, stopHintDone = false
 function updateStopHint() {
   const lv = map ? map.getLevel() : 99;
   // 꾹 누르기 안내가 떠 있으면 그것이 먼저 (v2.3.1 FR-49)
-  $("stopHint").hidden = !(map && lv > STOP_LEVEL && lv <= HINT_MAX_LEVEL && !stopHintDone && !pickMode && $("lpHint").hidden);
+  $("stopHint").hidden = !(map && lv > STOP_LEVEL && lv <= HINT_MAX_LEVEL && !stopHintDone && $("lpHint").hidden);
 }
 async function loadStops() {  // 처음 4단계 이하가 될 때 한 번. 실패하면 다음에 4단계 이하로 다시 확대할 때 한 번 더
   if (stopLoading || !stopArmed) return;
@@ -1435,7 +1482,7 @@ function refreshStops() {  // 지도가 멈출 때마다: 화면(+20% 여유) �
 function stopButton(x) {
   const el = document.createElement("button");
   el.type = "button"; el.className = "stopbtn"; el.dataset.name = x[1]; el.title = x[1];
-  el.setAttribute("aria-label", t("stop_label", { name: x[1] }));
+  el.setAttribute("aria-label", t("stop_label", { name: nmShort(x[1]) }));
   el.innerHTML = `<span class="sb">${BUS_SVG}</span>`;
   // 지도가 터치를 막아 click이 오지 않는 기기도 있어 pointerup으로 '누름'을 직접 본다 (10px 넘게 움직이면 지도 끌기).
   // 키보드(Enter·Space)는 click으로. 지도를 끄는 손짓은 버튼 위에서 시작해도 지도로 간다 (clickable 아님)
@@ -1460,7 +1507,7 @@ function markStop(id, on) {
   const ov = stopBtns.get(id);
   if (ov) { ov.getContent().classList.toggle("sel", on); ov.setZIndex(on ? 3 : 1); }
 }
-function onStopTap(x) {  // 고르기 모드에서도 정류장 카드 (출발/도착을 골라야 하므로, v2.2 US-009)
+function onStopTap(x) {
   if (stopCard && stopCard.st[0] === x[0]) return;
   openStop(x);
 }
@@ -1516,13 +1563,14 @@ function dayLabel(day) {  // 오늘이면 요일 무리만, 다른 날(로컬 �
 function stopRowHTML(r) {
   const tm = (n) => (n.est ? t("about_time", { t: n.time }) : n.time);
   const [a, b] = r.next;
-  return `<div class="sc-row"><span class="sc-rt">${esc(r.route)}</span><span class="sc-dest">→ ${esc(r.dest || "")}</span>`
+  return `<div class="sc-row"><span class="sc-rt">${esc(r.route)}</span><span class="sc-dest">→ ${esc(nmShort(r.dest || ""))}</span>`
     + `<span class="sc-times">${esc(tm(a))}${b ? ` <small>· ${esc(tm(b))}</small>` : ""}</span></div>`
     + (r.notes ? `<div class="sc-note">${r.notes.map(esc).join(" · ")}</div>` : "");
 }
 function stopCardHTML(c) {
   const x = c.st, d = c.data;
-  let top = `<div class="sc-head"><div class="sc-name">${esc(x[1])}</div>`
+  const nmx = nmDir(x[1]);  // v2.3.2: 외국어 이름(방면까지, 한국어 제목처럼), 아래 작은 회색 한국어 이름
+  let top = `<div class="sc-head"><div class="sc-name">${esc(nmx)}${nmx !== x[1] ? `<div class="sc-ko" lang="ko">${esc(x[1])}</div>` : ""}</div>`
     + `<button type="button" class="sc-x" aria-label="${esc(t("stop_close"))}" title="${esc(t("stop_close"))}">✕</button></div>`;
   let body;
   if (c.err) {  // 없는 번호는 다시 해도 같으므로 다시 시도 버튼 없이
@@ -1531,7 +1579,7 @@ function stopCardHTML(c) {
   } else if (!d) {
     body = `<div class="sc-msg">${esc(t("stop_loading"))}</div>`;
   } else {
-    top += `<div class="sc-toward">${esc(d.toward ? t("stop_toward", { name: d.toward }) : t("stop_terminal"))}</div>`
+    top += `<div class="sc-toward">${esc(d.toward ? t("stop_toward", { name: nmShort(d.toward) }) : t("stop_terminal"))}</div>`
       + `<div class="sc-basis">${esc(t("stop_basis", { day: dayLabel(d.day), time: d.after }))}</div>`;
     const rows = d.routes || [], shown = c.more ? rows : rows.slice(0, STOP_ROWS);
     body = shown.map(stopRowHTML).join("");
@@ -1540,7 +1588,7 @@ function stopCardHTML(c) {
     for (const [k, key] of groups) if ((d[k] || []).length) body += `<div class="sc-grp"><b>${esc(t(key))}</b> ${d[k].map(esc).join(", ")}</div>`;
     if (!body) body = `<div class="sc-msg">${esc(t("stop_none"))}</div>`;
   }
-  return `<div class="stopcard" role="dialog" aria-label="${esc(t("stop_label", { name: x[1] }))}">`
+  return `<div class="stopcard" role="dialog" aria-label="${esc(t("stop_label", { name: nmx }))}">`
     + `<div class="sc-top">${top}</div><div class="sc-body">${body}</div>`
     + `<div class="sc-acts"><button type="button" class="sc-from">${esc(t("stop_from"))}</button>`
     + `<button type="button" class="sc-to">${esc(t("stop_to"))}</button>`
@@ -1726,6 +1774,7 @@ async function findRoute() {
   } catch (e) { err = "net"; }
   routeBusy = false; renderEp();
   Object.assign(rec, { busy: false, d, err, items: err ? [] : [{ tool: "plan_trip", result: d.result }] });
+  keepItemNames(rec.items);  // v2.3.2 FR-42: 카카오 출발·도착 이름의 외국어
   if (mob) { searchDone(rec); return; }
   if (!MSGS.has(el)) return;  // 그사이 대화를 지웠음
   renderRoute(el, rec);  // 응답이 온 때의 화면 언어로 (FR: 요청 중에 언어를 바꾼 경우)
@@ -1837,9 +1886,11 @@ function stepsFor(o, L) {
   if (L === "ko" || !o._legs) return o.steps;
   const e = t("est", null, L);
   return o._legs.map((g) => {
-    if (g.kind === "bus") return t("leg_bus", { ...g, bt: g.board_time + (g.board_est ? e : ""), at: g.alight_time + (g.alight_est ? e : "") }, L) + (g.note ? " · " + g.note : "");
-    // 직선으로 어림한 걷기(est)는 '약 N분' (v2.2 FR-24, 한국어는 서버 steps에 '약 '이 이미 있음)
-    return t("leg_" + g.kind, g.est ? { ...g, min: t("about_n", { n: g.min }, L) } : g, L);
+    if (g.kind === "bus") return t("leg_bus", { ...g, board: nmFull(g.board, L), alight: nmFull(g.alight, L), next: nmShort(g.next, L), last: nmShort(g.last, L),
+                                                bt: g.board_time + (g.board_est ? e : ""), at: g.alight_time + (g.alight_est ? e : "") }, L) + (g.note ? " · " + g.note : "");
+    // 직선으로 어림한 걷기(est)는 '약 N분' (v2.2 FR-24, 한국어는 서버 steps에 '약 '이 이미 있음). 정류장 이름은 외국어 (v2.3.2)
+    const w = { ...g, from: nmShort(g.from, L), to: nmShort(g.to, L) };
+    return t("leg_" + g.kind, g.est ? { ...w, min: t("about_n", { n: g.min }, L) } : w, L);
   });
 }
 function fareLine(f, L) {
@@ -2034,7 +2085,6 @@ $("rpMini").onclick = () => setPanel("open");
 function openRoutePanel() {  // 지도 '길찾기' 버튼·위치 칩·카드의 출발/도착 (FR-5, FR-10, FR-14, FR-15)
   if (!isMobile()) return;
   closeCards(); closeMenu();
-  if (pickMode) setPick(false);
   const same = !!(lastSearch && ep.from && ep.to && lastSearch.key === epKey());
   rv = { src: "search", rec: same ? lastSearch : null, el: null };
   setView("map");
@@ -2048,7 +2098,6 @@ $("fabRoute").onclick = openRoutePanel;
 function openRouteView(src, rec, el = null) {  // 질문 답·길찾기 결과를 지도 보기로 (FR-24, FR-31)
   if (!isMobile()) return;
   closeCards(); closeMenu();
-  if (pickMode) setPick(false);
   rv = { src, rec, el };
   if (src === "answer" && panel !== "closed") setPanel("closed");  // 값은 남김
   setView("map");
@@ -2069,7 +2118,7 @@ function searchDone(rec) {  // 휴대폰 길찾기 결과가 옴 (FR-7, FR-35)
   if (panel === "open") setPanel("mini");  // 입력 중이면 setPanel이 열어 둔다
   setSheet("peek");
 }
-function backToChat(scroll = true) {  // '← 대화', 답 요약: 질문 모드(시트 반), 질문 답이면 그 답으로 (FR-23, FR-25). 지도 그림은 그대로
+function backToChat(scroll = true) {  // ✕, 답 요약: 질문 모드(시트 반), 질문 답이면 그 답으로 (FR-23, FR-25). 지도 그림은 그대로
   const r = rv;
   setPanel("closed"); setView("chat"); setSheet("half");
   if (scroll && r && r.el && MSGS.has(r.el)) {
@@ -2078,13 +2127,13 @@ function backToChat(scroll = true) {  // '← 대화', 답 요약: 질문 모드
     requestAnimationFrame(go); setTimeout(go, 260);
   }
 }
-$("rvBack").onclick = () => backToChat(true);
+$("mapClose").onclick = () => backToChat(true);  // v2.3.2 FR-13: 오른쪽 위 ✕ ('← 대화'를 대신함)
 function epHintText(L) { return ep.from && ep.to ? "" : !ep.from && !ep.to ? t("ep_tip", null, L) : !ep.from ? t("ep_need_from", null, L) : t("ep_need_to", null, L); }
 function rvTitle(L) {
   const { src, rec } = rv;
   if (src === "search") return rec ? t("rv_title", { from: epPlain(rec.ctx.from, L), to: epPlain(rec.ctx.to, L) }, L) : t("rv_title_search", null, L);
   const v = tripView(rec.items), w = walkItem(rec.items), g = v ? v.r._geo : w ? w.result._geo : null;
-  if (g && g.origin && g.destination && g.origin[2] && g.destination[2]) return t("rv_title", { from: g.origin[2], to: g.destination[2] }, L);
+  if (g && g.origin && g.destination && g.origin[2] && g.destination[2]) return t("rv_title", { from: nmShort(g.origin[2], L), to: nmShort(g.destination[2], L) }, L);
   return rec.q || t("rv_title_map", null, L);  // 노선·정류장 답은 내 질문
 }
 function walkText(r, L) {
@@ -2139,7 +2188,7 @@ function renderRouteView(L = LANG) {
       c.setAttribute("aria-label", t("rv_card_label", { i: i + 1, n }, L));
       if (i === sel) c.setAttribute("aria-current", "true");
       c.innerHTML = `<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
-      c.onclick = () => rvSelect(i, true);
+      c.onclick = () => rvCardTap(i);
       cards.appendChild(c);
     });
     if (n > 1) v.opts.forEach((o, i) => {
@@ -2151,12 +2200,34 @@ function renderRouteView(L = LANG) {
     requestAnimationFrame(() => centerCard(false));
   } else if (k === "walk") {  // 가까워 걷기만: 카드 한 장 (FR-28)
     const r = src === "search" ? rec.d.result : walkItem(items).result;
-    cards.innerHTML = `<div class="rv-card sel"><div class="t">🚶 ${esc(walkText(r, L) || t("rv_open_walk", null, L).replace(/^\S+\s/, ""))}</div></div>`;
+    cards.innerHTML = `<button type="button" class="rv-card sel"><div class="t">🚶 ${esc(walkText(r, L) || t("rv_open_walk", null, L).replace(/^\S+\s/, ""))}</div></button>`;
+    cards.firstElementChild.onclick = () => rvCardTap(0);
   } else if (k === "lines") {  // 노선 답: 카드 자리에 선 고르기 칩 (FR-28). 칩은 기록(rec.lineEl)을 이 칸으로
     cards.classList.add("lines");
     lineChips(rec, cards, L);
   }
   renderRvDetail(L);
+  paintRvMore(L);
+}
+/* v2.3.2 FR-10 ~ 11: 경로 카드를 누르면 자세히. 다른 카드 → 그 경로 + 시트 반, 고른 카드 → 접힘 ↔ 반 */
+function rvCardTap(i) {
+  if (!isMobile() || !rv) return;
+  const rec = rv.rec, sel = rec ? rec.sel || 0 : 0;
+  if (i !== sel) { rvSelect(i, true); setSheet("half"); }
+  else setSheet(SHEET === "peek" ? "half" : "peek");
+  if (SHEET !== "peek") $("rvDetail").scrollTop = 0;
+}
+function paintRvMore(L = LANG) {  // 고른 카드 오른쪽 아래 '자세히 ▾ / 접기 ▴' (시트 접힘 / 반·전체)
+  if (!isMobile() || VIEW !== "map") return;
+  const open = SHEET !== "peek";
+  $("rvCards").querySelectorAll(".rv-card:not(.busy)").forEach((c) => {
+    let m = c.querySelector(".rv-mo");
+    if (c.classList.contains("sel")) {
+      if (!m) { m = document.createElement("span"); m.className = "rv-mo"; m.setAttribute("aria-hidden", "true"); c.appendChild(m); }
+      m.textContent = t(open ? "rv_less" : "rv_more", null, L);
+      c.setAttribute("aria-expanded", String(open));
+    } else { if (m) m.remove(); c.removeAttribute("aria-expanded"); }
+  });
 }
 function renderRvDetail(L = LANG) {  // 자세히 (FR-29): 단계·요금 / 답 전체 글, 기준 줄, 길찾기면 'AI에게 이 길 묻기'
   const det = $("rvDetail"), { src, rec } = rv, v = tripView(rec.items);
@@ -2193,6 +2264,7 @@ function paintRv() {
     if (i === sel) c.setAttribute("aria-current", "true"); else c.removeAttribute("aria-current");
   });
   $("rvDots").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", String(i === sel)));
+  paintRvMore();
 }
 function rvSelect(i, scroll) {
   const rec = rv && rv.rec, v = rec && !rec.busy && !rec.err && tripView(rec.items);
@@ -2258,9 +2330,8 @@ const TOUR = [["form", "tour_1"], ["fabRoute", "tour_2"], ["map", "tour_3"]];
 let tourI = -1, tourSeen = false;
 function tourDone() { if (tourSeen) return true; try { return localStorage.getItem("busTour") === "done"; } catch (e) { return false; } }
 function startTour(force) {
-  if (!isMobile() || tourI >= 0 || (!force && (tourDone() || MSGS.size || VIEW !== "chat" || stopCard || addrCard))) return;
+  if (!isMobile() || tourI >= 0 || langPicking || (!force && (tourDone() || MSGS.size || VIEW !== "chat" || stopCard || addrCard))) return;
   closeMenu(); closeCards();
-  if (pickMode) setPick(false);
   if (VIEW !== "chat") backToChat(false);
   blurField("tour");  // 화면 키보드 안 뜸
   setSheet("half", true);
@@ -2301,7 +2372,7 @@ $("tour").addEventListener("keydown", (e) => {
 let lpHintSeen = false;
 function lpHintMark() { lpHintSeen = true; try { localStorage.setItem("busLpHint", "done"); } catch (e) {} }
 function maybeLpHint() {
-  if (!isMobile() || lpHintSeen || tourI >= 0 || pickMode) return;
+  if (!isMobile() || lpHintSeen || tourI >= 0 || langPicking) return;
   try { if (localStorage.getItem("busLpHint") === "done") { lpHintSeen = true; return; } } catch (e) {}
   lpHintMark();
   $("lpHint").hidden = false; updateStopHint();
@@ -2332,6 +2403,7 @@ async function ask(text) {
     // 답의 언어 = 질문 언어 (서버가 판정). 화면 글도 마지막 질문의 언어로 바꾼다 → 앞의 카드도 모두 그 언어로 다시 그려짐 (FR-67)
     const L = LANGS.includes(d.lang) ? d.lang : LANG;
     if (L !== LANG) setLang(L);
+    keepItemNames(d.map);  // v2.3.2 FR-42
     const rec = { kind: "answer", L0: L, hasText: !!d.answer, items: d.map || [], sel: 0, open: 0, now: d.now, sec: d.sec, usage: d.usage,
                   tools: (d.tools || []).map((x) => x.tool), answerId: PUBLIC && d.answer_id ? d.answer_id : null,
                   rate: PUBLIC && d.answer_id ? "ask" : null, comment: "", text: d.answer || "", q: text };
@@ -2371,6 +2443,7 @@ function renderExamples() {
 function setLang(lang, save = true) {
   LANG = LANGS.includes(lang) ? lang : "en";
   if (save) try { localStorage.setItem("busLang", LANG); } catch (e) {}
+  loadNames(LANG);  // v2.3.2: 외국어면 정류장 이름 표 (받으면 다시 그림)
   document.documentElement.lang = LANG === "zh" ? "zh-CN" : LANG;
   document.title = t("title");
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
@@ -2381,7 +2454,7 @@ function setLang(lang, save = true) {
   $("langs").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.lang === LANG));
   $("menuLangs").querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === LANG)));
   renderEp(); drawEps(); renderExamples(); renderNotes();
-  stopBtns.forEach((ov) => { const el = ov.getContent(); el.setAttribute("aria-label", t("stop_label", { name: el.dataset.name })); });
+  stopBtns.forEach((ov) => { const el = ov.getContent(); el.setAttribute("aria-label", t("stop_label", { name: nmShort(el.dataset.name) })); });
   if (stopCard) renderStopCard();  // 받아 둔 카드 자료로 새 언어 글을 다시 그린다 (API를 다시 부르지 않음)
   if (addrCard) renderAddrCard();
   const box = $("msgs"), top = box.scrollTop;
@@ -2401,11 +2474,36 @@ LANGS.forEach((l) => {
   const m = document.createElement("button"); m.type = "button"; m.dataset.lang = l; m.lang = l; m.textContent = I18N[l].lang_name;
   m.onclick = () => { closeMenu(); setLang(l); refreshSheet(); }; $("menuLangs").appendChild(m);
 });
+/* v2.3.2 FR-20 ~ 23: 처음 언어 고르기. 브라우저 언어 버튼이 맨 위 (파란 테두리·초점). Tab·화살표는 버튼 사이에서만, Esc = 초점 둔 언어 */
+function openLangPick() {
+  const order = [LANG, ...LANGS.filter((l) => l !== LANG)];
+  $("lgpTitle").innerHTML = order.map((l) => `<div lang="${l}">${esc(t("lang_pick_title", null, l))}</div>`).join("");
+  $("lgpBtns").innerHTML = order.map((l, i) => `<button type="button" class="lgp-btn${i ? "" : " pref"}" lang="${l}" data-lang="${l}">${esc(I18N[l].lang_name)}</button>`).join("");
+  $("lgpBox").setAttribute("aria-label", t("lang_pick_label", null, LANG));
+  $("lgpBtns").querySelectorAll("button").forEach((b) => { b.onclick = () => chooseLang(b.dataset.lang); });
+  langPicking = true; $("langPick").hidden = false;
+  $("lgpBtns").firstElementChild.focus();
+}
+function chooseLang(l) {
+  langPicking = false; $("langPick").hidden = true;
+  setLang(l, true); refreshSheet();
+  if (map) setTimeout(() => startTour(false), 300);  // 휴대폰 말풍선 안내는 고른 언어로 (FR-22)
+}
+$("langPick").addEventListener("keydown", (e) => {
+  const bs = [...$("lgpBtns").querySelectorAll("button")], i = bs.indexOf(document.activeElement);
+  if (e.key === "Escape") { e.preventDefault(); chooseLang((bs[i] || bs[0]).dataset.lang); }
+  else if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "Tab") {
+    e.preventDefault();
+    const dir = e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey) ? -1 : 1;
+    bs[(Math.max(i, 0) + dir + bs.length) % bs.length].focus();
+  }
+});
 app.dataset.view = VIEW;
 placeEpBar();  // 휴대폰이면 출발·도착 칸을 화면 위 길찾기 칸으로 (v2.3.1 FR-5)
 setLang(LANG, false);
 syncViewport();
 setSheet("half", true);
+if (!LANG_SAVED) openLangPick();
 loadMap();
 setTimeout(() => { if (!map) startTour(false); }, 1500);  // 지도를 못 불렀으면 1.5초 뒤 (v2.3.1 FR-36)
 </script>

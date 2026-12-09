@@ -4,6 +4,7 @@
 - GET  /api/health    살아 있는지
 - GET  /api/config    저장 안내에 쓰는 값
 - GET  /api/stops     지도 정류장 버튼용 목록 (v2.1.3, 한 번 받아 브라우저 캐시)
+- GET  /api/names?lang=en|zh|ja  정류장 이름 표 (v2.3.2, 한 번 받아 브라우저 캐시)
 - GET  /api/stops/{번호}  정류장 카드: 방면·노선·노선별 다음 출발 (v2.1.3, Gemini·저장 없음)
 - POST /api/chat      {session, message, history, lat?, lon?, when?}
 - v2.2 (tasks/prd-origin-dest-walk-v2.2.md): POST /api/address {lat, lon}, POST /api/places {q, lat?, lon?},
@@ -111,11 +112,13 @@ async def lifespan(_app: FastAPI):
     stops = STATE["db"].stop_list()  # 지도 정류장 버튼용 (v2.1.3): 한 번 만들어 두고 그대로 준다
     STATE["stops"] = json.dumps(stops, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     STATE["db"]._stop_maps()
+    STATE["names_v"] = STATE["db"].names().v  # v2.3.2: 정류장 이름 표 × 3언어 (한 번 만듦)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     STATE["html"] = (html.replace("{{KAKAO_JS_KEY}}", env("KAKAO_JAVASCRIPT_KEY")).replace("{{PUBLIC}}", "true")
                      .replace("{{REALTIME}}", "false")  # 지금 시스템에는 실시간 도구가 없음
                      .replace("{{I18N}}", LG.i18n_js())  # 화면 글 4개 언어 (DESIGN_v2.1.1.md 3-6)
-                     .replace("{{STOPS_V}}", stops["v"]))  # 정류장 목록 캐시 구분 (DB를 다시 만들면 바뀜)
+                     .replace("{{STOPS_V}}", stops["v"])  # 정류장 목록 캐시 구분 (DB를 다시 만들면 바뀜)
+                     .replace("{{NAMES_V}}", STATE["names_v"]))  # v2.3.2: 이름 표 캐시 구분 (사전이 바뀌면 바뀜)
     print(f"준비 완료 {time.perf_counter() - t0:.1f}초 · 저장 {'Supabase' if STATE['store'].remote else '파일'} · "
           f"시간표 기준 · 하루 {DAILY_CAP}개", flush=True)
     yield
@@ -204,6 +207,7 @@ class PlacesIn(BaseModel):
     q: str = Field(min_length=1, max_length=50)
     lat: float | None = None
     lon: float | None = None
+    lang: str | None = Field(default=None, max_length=5)  # v2.3.2: 화면 언어 (FR-31)
 
 
 class EndpointIn(BaseModel):
@@ -246,6 +250,17 @@ def config():
 def stops():
     """지도 정류장 버튼용 목록 (tasks/prd-map-stops-v2.1.3.md 4-2). 화면은 ?v=<DB를 만든 시각>을 붙여 부르므로 오래 캐시해도 된다."""
     return Response(STATE["stops"], media_type="application/json",
+                    headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
+
+@app.get("/api/names")
+def names(lang: str = ""):
+    """v2.3.2 (FR-39): 정류장 이름 표 한 언어 {lang, v, names: {한국어: [t, k, d]}}. 화면은 ?v=<NAMES_V>를 붙여 부른다."""
+    try:
+        body = WA.names_table(STATE["db"], lang)
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+    return Response(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), media_type="application/json",
                     headers={"Cache-Control": "public, max-age=31536000, immutable"})
 
 
@@ -324,7 +339,7 @@ def places(body: PlacesIn, request: Request):
     if not check_rate(RATE_HITS["places"], client_ip(request), RATE_PER_MIN["places"]):
         return fail("too_fast", 429)
     try:
-        return WA.places(STATE["db"], body.q, body.lat, body.lon)
+        return WA.places(STATE["db"], body.q, body.lat, body.lon, body.lang)
     except WA.BadRequest as e:
         return fail(e.code, 400)
 

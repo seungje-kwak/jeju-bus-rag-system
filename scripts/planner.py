@@ -134,8 +134,9 @@ class Network:
         return None
 
     def plan(self, access: dict[str, tuple[int, int]], egress: dict[str, tuple[int, int]], t0: int,
-             max_rides: int = 3) -> list[dict]:
-        """access/egress: {정류소: (걷는 분, 걷는 m)}. 돌려주는 값: 탄 횟수별 가장 이른 도착 경로(파레토)."""
+             max_rides: int = 3, tidy: bool = True) -> list[dict]:
+        """access/egress: {정류소: (걷는 분, 걷는 m)}. 돌려주는 값: 탄 횟수별 가장 이른 도착 경로(파레토).
+        tidy: 같은 회차를 더 적게 걸어 타고 내리게 고친다 (v2.3.2). False는 시험·측정용."""
         tau = [defaultdict(lambda: INF) for _ in range(max_rides + 1)]
         best = defaultdict(lambda: INF)
         parent: list[dict] = [dict() for _ in range(max_rides + 1)]
@@ -187,8 +188,9 @@ class Network:
                     cand = (tau[k][s] + w, s, w, m)
             if cand and cand[0] < best_total:
                 best_total = cand[0]
-                results.append({"arrive": cand[0], "rides": k, "legs": self._legs(parent, k, cand[1]) +
-                                [{"type": "walk_egress", "minutes": cand[2], "meters": cand[3]}]})
+                j = {"arrive": cand[0], "rides": k, "legs": self._legs(parent, k, cand[1]) +
+                     [{"type": "walk_egress", "minutes": cand[2], "meters": cand[3]}]}
+                results.append(self._tidy(j, access, egress, t0) if tidy else j)
             if not marked:
                 break
         return results
@@ -207,12 +209,101 @@ class Network:
                 s = pr[1]
                 continue
             _, pi, trip, b, a = pr
-            p = self.patterns[pi]
-            legs.append({"type": "bus", "trip": trip, "board_stop": p.stops[b], "board_time": trip.times[b],
-                         "board_est": trip.est[b], "alight_stop": p.stops[a], "alight_time": trip.times[a],
-                         "alight_est": trip.est[a], "n_stops": a - b, "stops_seq": p.stops[b:a + 1],
-                         "next_stop": p.stops[b + 1] if b + 1 < len(p.stops) else None,
-                         "last_stop": p.stops[-1]})
-            s = p.stops[b]
+            leg = {"type": "bus", "trip": trip, "_pi": pi}
+            self._set_board(leg, b)
+            self._set_alight(leg, a)
+            legs.append(leg)
+            s = self.patterns[pi].stops[b]
             k -= 1
         return legs[::-1]
+
+    # ---------- v2.3.2: 같은 회차를 더 적게 걸어 타고 내리기 (tasks/prd-nearest-stop-lang-v2.3.2.md 4-1, 7-1) ----------
+    def _fill(self, leg: dict) -> None:
+        p, trip, b, a = self.patterns[leg["_pi"]], leg["trip"], leg["_b"], leg["_a"]
+        leg.update(board_stop=p.stops[b], board_time=trip.times[b], board_est=trip.est[b],
+                   alight_stop=p.stops[a], alight_time=trip.times[a], alight_est=trip.est[a],
+                   n_stops=a - b, stops_seq=p.stops[b:a + 1],
+                   next_stop=p.stops[b + 1] if b + 1 < len(p.stops) else None, last_stop=p.stops[-1])
+
+    def _set_board(self, leg: dict, b: int) -> None:
+        leg["_b"] = b
+        if "_a" in leg:
+            self._fill(leg)
+
+    def _set_alight(self, leg: dict, a: int) -> None:
+        leg["_a"] = a
+        self._fill(leg)
+
+    def _tidy(self, j: dict, access: dict, egress: dict, t0: int) -> dict:
+        """경로 j의 회차는 그대로 두고, 그 회차가 서는 다른 정류장에서 타거나 내리면 덜 걷는 경우 그곳으로 바꾼다.
+        도착 시각은 늦어지지 않는다 (FR-1 ~ FR-6). 차례: 첫 버스 타는 곳 → 환승(앞에서 뒤로) → 마지막 하차."""
+        legs = j["legs"]
+        buses = lambda: [n for n, l in enumerate(legs) if l["type"] == "bus"]  # noqa: E731
+        bi = buses()
+        if not bi or legs[0]["type"] != "walk_access":
+            return j
+        # 1) 첫 버스 타는 곳 (FR-2): 걷는 m가 가장 작은 곳, 같으면 버스가 늦게 오는 곳(덜 기다림)
+        f = legs[bi[0]]
+        p, tr = self.patterns[f["_pi"]], f["trip"]
+        best = (legs[0]["meters"], -tr.times[f["_b"]], f["_b"])
+        for i in range(f["_a"]):
+            s = p.stops[i]
+            if s in access:
+                w, m = access[s]
+                if t0 + w <= tr.times[i] and (m, -tr.times[i]) < best[:2]:
+                    best = (m, -tr.times[i], i)
+        if best[2] != f["_b"]:
+            i = best[2]
+            w, m = access[p.stops[i]]
+            legs[0] = {"type": "walk_access", "to": p.stops[i], "minutes": w, "meters": m}
+            self._set_board(f, i)
+        # 2) 환승 (FR-3): 앞 버스 A에서 내릴 곳 i × 다음 버스 B를 탈 곳 k, 환승 여유 TRANSFER_SLACK을 지킨다
+        for n in range(len(bi) - 1):
+            bi = buses()
+            x, y = bi[n], bi[n + 1]
+            A, B = legs[x], legs[y]
+            pa, pb = self.patterns[A["_pi"]], self.patterns[B["_pi"]]
+            cur = sum(l["meters"] for l in legs[x + 1:y])
+            at = {}  # B를 탈 수 있는 정류장 → B에서의 위치 (B 내리는 곳보다 앞)
+            for k in range(B["_a"]):
+                at.setdefault(pb.stops[k], []).append(k)
+            choice = None
+            for i in range(A["_b"] + 1, len(pa.stops)):
+                sa = pa.stops[i]
+                hops = [(sa, 0, 0, None)] + [(s2, w, m, basis) for s2, w, m, basis in self.foot.get(sa, [])]
+                for sb, w, m, basis in hops:
+                    for k in at.get(sb, ()):
+                        if A["trip"].times[i] + w + TRANSFER_SLACK <= B["trip"].times[k] and m < (choice[0] if choice else cur):
+                            choice = (m, i, k, w, basis)
+            if choice:
+                m, i, k, w, basis = choice
+                self._set_alight(A, i)
+                self._set_board(B, k)
+                legs[x + 1:y] = [] if pa.stops[i] == pb.stops[k] else [
+                    {"type": "walk_transfer", "from": pa.stops[i], "to": pb.stops[k], "minutes": w, "meters": m, "basis": basis}]
+        # 3) 마지막 하차 (FR-4): 바로 도착지로, 또는 옆 정류장까지 걸은 뒤 도착지로
+        bi = buses()
+        L = legs[bi[-1]]
+        p, tr = self.patterns[L["_pi"]], L["trip"]
+        cur = sum(l["meters"] for l in legs[bi[-1] + 1:])
+        choice = None
+        for i in range(L["_b"] + 1, len(p.stops)):
+            s = p.stops[i]
+            ways = [(egress[s][1], egress[s][0], None)] if s in egress else []
+            for s2, w, m, basis in self.foot.get(s, []):
+                if s2 in egress:
+                    ways.append((m + egress[s2][1], w + egress[s2][0], (s2, w, m, basis)))
+            for m, w, via in ways:
+                if tr.times[i] + w <= j["arrive"] and m < (choice[0] if choice else cur):
+                    choice = (m, i, w, via)
+        if choice:
+            m, i, w, via = choice
+            self._set_alight(L, i)
+            if via is None:
+                legs[bi[-1] + 1:] = [{"type": "walk_egress", "minutes": w, "meters": m}]
+            else:
+                s2, w1, m1, basis = via
+                legs[bi[-1] + 1:] = [{"type": "walk_transfer", "from": p.stops[i], "to": s2, "minutes": w1, "meters": m1, "basis": basis},
+                                     {"type": "walk_egress", "minutes": w - w1, "meters": m - m1}]
+            j["arrive"] = min(j["arrive"], tr.times[i] + w)
+        return j

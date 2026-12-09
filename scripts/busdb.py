@@ -33,6 +33,7 @@ import build_db as B  # noqa: E402  (이름 유사도·줄임말 사전을 같�
 import businfo  # noqa: E402
 import fares as F  # noqa: E402
 import kakao  # noqa: E402
+import names as N  # noqa: E402  (v2.3.2 외국어 이름)
 import planner as P  # noqa: E402
 import walknet as W  # noqa: E402
 
@@ -192,6 +193,21 @@ class BusDB:
             g["routes"] = sorted({r for s in g["station_ids"] for r in self.station_routes[s]}, key=_route_key)
         return out
 
+    def groups_named(self, names: list[str], limit: int = 3, scores: dict | None = None) -> list[dict]:
+        """정류장 이름(그대로) 차례대로 → _station_groups와 같은 모양의 묶음 (v2.3.2 외국어 검색). scores: 이름 → 검색 점수."""
+        out = []
+        for nm in names:
+            ids = [sid for sid, st in self.stations.items() if st["name"] == nm and self.station_routes.get(sid)]
+            if not ids:
+                continue
+            sts = [self.stations[x] for x in ids]
+            out.append({"name": nm, "score": round((scores or {}).get(nm, 1.0), 3), "station_ids": ids,
+                        "lat": round(sum(x["lat"] for x in sts) / len(sts), 6), "lon": round(sum(x["lon"] for x in sts) / len(sts), 6),
+                        "routes": sorted({r for x in ids for r in self.station_routes[x]}, key=_route_key)})
+            if len(out) >= limit:
+                break
+        return out
+
     def _resolve_station(self, station: str) -> tuple[list[str], str, list[dict]]:
         """(정류소 ID들, 해석한 이름, 후보) — 이름이 같은 정류소(길 건너편 포함)는 함께 쓴다."""
         if re.fullmatch(r"\d{9}", str(station).strip()):
@@ -279,6 +295,8 @@ class BusDB:
                 f = self.find_place(query)
                 if f["place"]:
                     out["places"], out["match"] = f["places"], f["match"]
+                    nm = self.names()  # v2.3.2 FR-42: 화면이 카드 이름을 외국어로
+                    out["_names"] = {p["name"]: nm.names_of(p["name"]) for p in f["places"] if p.get("name")}
                     if f["via"] == "address":
                         out["via"] = "주소 검색"
                     if f.get("typo_fixed"):
@@ -847,7 +865,7 @@ class BusDB:
             res["_geo"] = {"origin": [o["lat"], o["lon"], o.get("label", "출발")],
                            "destination": [d["lat"], d["lon"], d.get("label", "도착")],
                            "walk_path": path or [[o["lat"], o["lon"]], [d["lat"], d["lon"]]]}
-            return res
+            return self._with_names(res, o, d)
         net = day["net"]
         if T is None:
             res["options"] = self._depart_options(net, acc, egr, t0, o, d)
@@ -876,6 +894,20 @@ class BusDB:
             res["note"] = ("이 시각까지 닿는 경로를 찾지 못함" if T is not None else
                            "이 시각 이후 탈 수 있는 경로를 찾지 못함 (막차 이후, 시간표 없는 노선, 또는 2회 환승으로도 닿지 않음)")
             res["no_route"] = self._no_route(net, acc, egr, ref, di, o, d)
+        return self._with_names(res, o, d)
+
+    # ---------- v2.3.2 외국어 이름 (tasks/prd-nearest-stop-lang-v2.3.2.md 4-8, FR-42) ----------
+    def names(self) -> "N.Names":
+        """정류장 이름 표 × 3언어 + 외국어 장소 검색 (서버 하나에 하나)."""
+        return N.shared([st["name"] for sid, st in self.stations.items() if self.station_routes.get(sid)])
+
+    def _with_names(self, res: dict, o: dict, d: dict) -> dict:
+        """출발·도착 이름 중 정류장 이름 표에 없는 것(카카오 장소·주소)의 외국어 이름 → res['_names'] (화면만 씀)."""
+        nm = self.names()
+        labels = [e.get("label") for e in (o, d) if e.get("label") and e.get("how") != "사용자 위치"]
+        extra = {x: nm.names_of(x) for x in labels if x not in nm.table["en"]}
+        if extra:
+            res["_names"] = extra
         return res
 
     def _finish(self, opts: list[dict], key, dominated) -> list[dict]:

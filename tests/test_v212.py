@@ -39,7 +39,8 @@ def test_aria_keys_exist():
     used = set(re.findall(r'data-i18n-aria="(\w+)"', PAGE))
     # v2.2: 위치 칩의 지우기(loc_clear) → 출발·도착 칸의 지우기(ep_clear)
     # v2.3.1: 휴대폰 머리 줄의 ↻(reset)와 언어 고르기는 ⋯ 메뉴(menu)로. 메뉴 안 언어 버튼 묶음이 lang_label
-    assert {"sheet_handle", "lang_label", "ep_clear", "map_show", "menu", "gps_title", "pick_title"} <= used
+    # v2.3.2: 내 위치 버튼은 아이콘만(이름 fab_gps), 지도에서 고르기 없음, 지도 화면 ✕(map_close)
+    assert {"sheet_handle", "lang_label", "ep_clear", "map_show", "menu", "fab_gps", "map_close"} <= used
     assert not used - set(I18N["ko"])
 
 

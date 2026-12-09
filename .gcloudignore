@@ -18,6 +18,7 @@ scripts/*
 !scripts/ttparse.py
 !scripts/walknet.py
 !scripts/webapi.py
+!scripts/names.py
 !web/
 web/*
 !web/index.html
@@ -26,6 +27,8 @@ web/*
 data/*
 !data/bus.db
 !data/walk.db
+!data/names_dict.json
+!data/names_tour.json
 !data/info/
 data/info/*
 !data/info/docs.json

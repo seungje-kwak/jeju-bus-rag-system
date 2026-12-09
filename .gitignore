@@ -27,6 +27,7 @@
 !/scripts/ttparse.py
 !/scripts/walknet.py
 !/scripts/webapi.py
+!/scripts/names.py
 !/scripts/build_walk.py
 
 !/web/
@@ -38,6 +39,8 @@
 /data/*
 !/data/bus.db
 !/data/walk.db
+!/data/names_dict.json
+!/data/names_tour.json
 !/data/info/
 /data/info/*
 !/data/info/docs.json
@@ -58,6 +61,7 @@
 !/tests/test_v222.py
 !/tests/test_v223.py
 !/tests/test_v231.py
+!/tests/test_v232.py
 !/tests/fixtures/
 /tests/fixtures/*
 !/tests/fixtures/record_kakao_v222.py
