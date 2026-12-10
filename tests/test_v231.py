@@ -105,7 +105,8 @@ def test_mobile_css():
     assert "max-width: calc(100% - 140px)" in MOBILE_CSS[MOBILE_CSS.index(".linelegend {"):]  # FR-45
     # PC에서는 휴대폰 것들을 숨긴다
     base = PAGE[:PAGE.index("@media (max-width: 820px)")]
-    assert ".routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose { display: none; }" in base
+    # v2.4.2: 길찾기 버튼·칸·저장 안내 닫기는 PC 규칙(@media min-width: 821px)이 다시 보인다 (test_v242)
+    assert ".routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose, .rp-close, .saveshort-x { display: none; }" in base
     # 누르는 높이 44px (점 표시는 44×28)
     assert ".side button:not(.handle), .side select, .fab, .mapclose { min-height: 44px; }" in MOBILE_CSS
     assert re.search(r"\.rv-dots button \{ width: 44px; min-height: 28px", MOBILE_CSS)
@@ -123,7 +124,7 @@ def test_route_search_rules():
     assert "/api/chat" not in fr
     # 내 위치(질문 모드)는 길찾기를 하지 않는다 (FR-15)
     ar = _fn("function autoRoute()", "\n}")
-    assert '(!isMobile() || VIEW === "map")' in ar
+    assert '(isMobile() ? VIEW === "map" : panel !== "closed")' in ar  # v2.4.2 FR-13: PC는 길찾기 칸이 열려 있을 때만
     assert "autoRoute();" in _fn("function setEp(", "\n}") and "autoRoute();" in _fn("function applyWhen(", "\n}")
     # 같은 끝점·시각이면 다시 찾지 않고 지난 결과 (FR-10)
     orp = _fn("function openRoutePanel()", "\n}")

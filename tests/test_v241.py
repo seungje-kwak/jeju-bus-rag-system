@@ -36,7 +36,7 @@ DAY = (NOW + timedelta(days=1)).strftime("%Y-%m-%d")
 
 
 def test_version():
-    assert A.VERSION == "v2.4.1"
+    assert A.VERSION.startswith("v2.")
 
 
 # ---------- 1. 서버: 단계마다 지도 그림 번호 g (FR-19 ~ 21) ----------

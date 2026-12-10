@@ -253,7 +253,7 @@ def test_korean_dictionary_keeps_v21_wording():
 
 def test_page_gets_dictionary(client):
     html = client.get("/").text
-    assert "{{I18N" not in html and '"en": {' in html and "Jeju Bus Route Finder" in html
+    assert "{{I18N" not in html and '"en": {' in html and "Bus RAG System" in html  # v2.4.2: 제목을 '버스 RAG 시스템'으로
     m = re.search(r"const I18N = (\{.*?\});\s*// 서버가 채움", html, re.S)
     assert json.loads(m.group(1))["ja"]["send"] == "送信"  # '<\/'는 JSON에서도 '</'로 읽힘
 

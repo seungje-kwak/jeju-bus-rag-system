@@ -110,7 +110,8 @@ def test_route_line_rules():
 # ---------- 화면: 키보드 (US-008 ~ US-011) ----------
 def test_keyboard_rules():
     # 지도 영역은 잡기 단계에서 듣고, 마우스는 그대로
-    assert re.search(r'\$\("mapwrap"\)\.addEventListener\("pointerdown", \(e\) => \{ if \(e\.pointerType !== "mouse"\) blurField\("map"\); \}, true\);', PAGE)
+    # v2.4.2: PC 길찾기 칸은 지도 영역 안이라 칸을 만지는 것은 빼고 (tasks/prd-pc-route-save-transfer-v2.4.2.md 4-2)
+    assert re.search(r'\$\("mapwrap"\)\.addEventListener\("pointerdown", \(e\) => \{ if \(e\.pointerType !== "mouse" && !e\.target\.closest\("#routePanel"\)\) blurField\("map"\); \}, true\);', PAGE)
     assert 'if (r.closed) blurField("kb")' in PAGE
     assert 'blurField("drag")' in PAGE
     assert re.search(r"lift = null;\s+// 질문을 보내면 시트는 반", PAGE)

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>제주 버스 길찾기</title>
+<title>버스 RAG 시스템</title>
 <style>
   :root {
     --bg: #f4f6f9; --panel: #ffffff; --ink: #172033; --muted: #64708a; --line: #e3e7ee;
@@ -98,8 +98,9 @@
   .maperr code { background: #f1f3f7; padding: 1px 5px; border-radius: 4px; }
   /* 모바일에서만 쓰는 것: 데스크톱에서는 숨김 */
   .handle, .sheethead, .peekroute, .locchip, .fabs, .mapstrip { display: none; }
-  /* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md): 휴대폰에서만 쓰는 것 — 지도 모드 시트, 길찾기 버튼·칸, 메뉴, 말풍선 안내, 환영 글 머리, 저장 안내 닫기 */
-  .routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose { display: none; }
+  /* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md): 휴대폰에서만 쓰는 것 — 지도 모드 시트, 메뉴, 말풍선 안내, 환영 글 머리.
+     길찾기 버튼·칸과 저장 안내 닫기는 v2.4.2부터 PC에서도 보인다 (아래 PC 규칙, tasks/prd-pc-route-save-transfer-v2.4.2.md) */
+  .routeview, .fab-route, .rpanel, .menu, .tour, .hello-head, .save-x, .save-hide, .rv-open, .mapclose, .rp-close, .saveshort-x { display: none; }
   /* v2.3.2 FR-20 ~ 22 (tasks/prd-nearest-stop-lang-v2.3.2.md): 처음 언어 고르기 — 휴대폰·PC 모두 */
   .langpick:not([hidden]) { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center;
                             background: rgba(0,0,0,.45); }
@@ -291,6 +292,57 @@
   /* 키보드 진단 표시 (?kbdebug=1, v2.2.3 US-008): 누르기를 가로채지 않음 */
   .kbdebug { position: fixed; left: 4px; top: 4px; z-index: 9999; max-width: calc(100% - 8px); padding: 4px 6px; border-radius: 6px;
              background: rgba(23,32,51,.8); color: #fff; font: 11px/1.35 ui-monospace, Consolas, monospace; white-space: pre; pointer-events: none; }
+
+  /* ---------- v2.4.2 PC (tasks/prd-pc-route-save-transfer-v2.4.2.md): 길찾기 버튼·칸, 저장 안내 닫기 ---------- */
+  @media (min-width: 821px) {
+    /* 길찾기 버튼 (FR-7): 지도 오른쪽 아래. 칸이 열려 있으면(펼침·줄임) 숨김 */
+    .fab-route { display: flex; align-items: center; gap: 6px; position: absolute; right: 12px; bottom: 40px; z-index: 6; height: 44px;
+                 padding: 0 16px 0 12px; border: 0; border-radius: 22px; background: #fff; color: var(--accent); font-size: 14.5px; font-weight: 700;
+                 box-shadow: 0 2px 8px rgba(0,0,0,.28); }
+    .fab-route:hover { background: #f1f5ff; }
+    .fab-route svg { width: 20px; height: 20px; }
+    .app[data-panel="open"] .fab-route, .app[data-panel="mini"] .fab-route { display: none; }
+    /* 길찾기 칸 (FR-9): 지도 영역 왼쪽 위 (#routePanel은 PC에서 #mapwrap 안으로 옮겨짐) */
+    .rpanel:not([hidden]) { display: block; position: absolute; left: 12px; top: 12px; z-index: 12; width: min(400px, calc(100% - 24px));
+                            background: #fff; border-radius: 12px; box-shadow: 0 2px 14px rgba(23,32,51,.25); }
+    .rpanel .epbar { border-bottom: 0; padding: 10px 44px 10px 12px; }
+    .rpanel .epsug { left: 8px; right: 8px; }
+    .rpanel.mini .epbar { display: none; }
+    .rp-mini { display: block; width: 100%; height: 40px; text-align: left; border: 0; border-radius: 12px; background: none; padding: 0 44px 0 14px;
+               font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .rp-mini:hover { background: #f8f9fb; }
+    .rp-mini[hidden] { display: none; }
+    .rp-mini .car { color: var(--muted); font-weight: 400; }
+    .rp-close { display: flex; align-items: center; justify-content: center; position: absolute; right: 4px; top: 4px; z-index: 1;
+                width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 15px; }
+    .rp-close:hover { background: #f1f3f7; color: var(--ink); }
+    /* 지도 위 한 줄 안내는 칸 아래로, 범례는 길찾기 버튼을 비켜 (FR-17, FR-18) */
+    .stophint { top: calc(12px + var(--panel-h, 0px)); }
+    .linelegend { max-width: min(380px, calc(100% - 160px)); }
+    /* 위치 칩 (FR-16): 입력칸 바로 위. 누르면 길찾기 칸 */
+    .epchip:not([hidden]) { display: block; align-self: flex-start; max-width: calc(100% - 32px); height: 30px; margin: 0 16px 8px; padding: 0 12px;
+      border: 1px solid var(--line); border-radius: 999px; background: #fff; font-size: 13px; font-weight: 600; color: var(--ink); text-align: left;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 저장 안내 (FR-20 ~ 26): ✕ = 이번 페이지만, '다시 보지 않기' = 브라우저에 기억(.hid), 숨긴 뒤에는 머리글 ⓘ로 다시 */
+    .consent { position: relative; margin-bottom: 8px; }
+    .consent.gone:not(.open) { display: none; }
+    .savefull { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
+    .consent .savehead { flex: 0 0 100%; padding-right: 26px; }
+    .savefull details { flex: 1 1 0; min-width: 0; }
+    .savefull details[open] { flex-basis: 100%; }
+    .save-x { display: flex; align-items: center; justify-content: center; position: absolute; right: -6px; top: -6px; width: 30px; height: 30px;
+              padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); font-size: 14px; }
+    .save-x:hover, .saveshort-x:hover { background: #eef1f6; color: var(--ink); }
+    .save-hide { display: block; flex: none; margin: 4px 0 0 auto; padding: 2px 10px; font-size: 12px; border-radius: 8px; }
+    .consent.hid .save-hide { display: none; }
+    .consent.short .saveshort { padding-right: 32px; }
+    .consent.short:not(.open) .saveshort-x { display: flex; align-items: center; justify-content: center; position: absolute; right: 0; top: 0;
+      width: 28px; height: 100%; min-height: 26px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); font-size: 13px; }
+    header { position: relative; }
+    header h1 { padding-right: 110px; }
+    .savebtn { position: absolute; right: 12px; top: 13px; padding: 2px 10px; font-size: 12px; color: var(--muted); }
+    .savebtn[aria-expanded="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+  }
 
   /* ---------- 모바일: 지도 + 아래에서 끌어올리는 대화 시트 (tasks/prd-mobile-ui-v2.1.2.md) ----------
      시트 높이 --sheet-h, 지도 높이 --map-h는 JS가 정한다. 화면 높이는 보이는 높이(--vvh, 화면 키보드 제외) */
@@ -493,7 +545,7 @@
   <section class="side" id="side">
     <button class="handle" id="handle" type="button" aria-expanded="false" data-i18n-aria="sheet_handle" data-i18n-title="sheet_handle"><span></span></button>
     <div class="sheethead" id="sheetHead">
-      <div class="sh-title"><div class="sh-name" data-i18n="title">제주 버스 길찾기</div><div class="sh-rt rtnote">시각은 시간표 기준(실시간 아님)</div></div>
+      <div class="sh-title"><div class="sh-name" data-i18n="title">버스 RAG 시스템</div><div class="sh-rt rtnote">시각은 시간표 기준(실시간 아님)</div></div>
       <!-- v2.3.1 FR-17: 언어 고르기·새 대화(↻)는 ⋯ 메뉴로 -->
       <button id="btnMenu" class="iconbtn menubtn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menu" data-i18n-aria="menu" data-i18n-title="menu">
         <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>
@@ -508,7 +560,9 @@
     </div>
     <button class="peekroute" id="peekRoute" type="button" hidden></button>
     <header>
-      <h1 data-i18n="title">제주 버스 길찾기</h1>
+      <h1 data-i18n="title">버스 RAG 시스템</h1>
+      <!-- v2.4.2 FR-24: PC 저장 안내 다시 열기 (공개용 화면만. 휴대폰은 머리글이 없고 ⋯ 메뉴) -->
+      <button type="button" class="savebtn" id="btnSave" aria-expanded="false" aria-controls="consentBox" hidden>ⓘ <span data-i18n="menu_save">저장 안내</span></button>
       <div class="sub"><span data-i18n="sub">시간표 199개 노선 묶음 · 공공 정류소 정보 · 카카오 장소 검색 · </span><span id="rtNote" class="rtnote">시각은 시간표 기준(실시간 아님)</span></div>
     </header>
     <div class="epbar" id="epBar">
@@ -560,6 +614,7 @@
     </div>
     <div class="consent" id="consentBox" hidden>
       <button class="saveshort" id="saveShort" type="button" aria-expanded="false">ⓘ <span data-i18n="save_short">질문은 연구용으로 저장됩니다</span> · <u data-i18n="save_short_more">자세히</u></button>
+      <button type="button" class="saveshort-x" id="saveShortX" data-i18n-aria="save_close" data-i18n-title="save_close">✕</button><!-- v2.4.2 FR-21: PC 한 줄 안내 닫기 -->
       <div class="savefull">
         <button type="button" class="save-x" id="saveX" data-i18n-aria="save_close" data-i18n-title="save_close">✕</button>
         <div class="savehead" data-i18n="save_head">질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.</div>
@@ -598,8 +653,10 @@
     <div class="maperr" id="mapErr"></div>
   </section>
   <!-- v2.3.1 FR-5: 휴대폰 길찾기 칸. #epBar를 여기로 옮겨 온다 (지도 영역 밖이라 칸을 눌러도 '지도를 만지면 초점 빼기'가 일어나지 않음) -->
+  <!-- v2.4.2 FR-9: PC에서는 이 칸을 #mapwrap 안(지도 왼쪽 위)으로 옮긴다 (placeEpBar). ✕(#rpClose)는 PC만 -->
   <div class="rpanel" id="routePanel" hidden>
     <button type="button" class="rp-mini" id="rpMini" hidden></button>
+    <button type="button" class="rp-close" id="rpClose" data-i18n-aria="rp_close" data-i18n-title="rp_close">✕</button>
   </div>
   <!-- v2.3.2 FR-13: 휴대폰 지도 화면 나가기 (길찾기 칸보다 위, 화면 오른쪽 위) -->
   <button type="button" class="mapclose" id="mapClose" data-i18n-aria="map_close" data-i18n-title="map_close">
@@ -678,7 +735,7 @@ let SHEET = "half", sheetH = 0, mapH = 0, mapTimer = null, relayoutPending = fal
 const isMobile = () => MOBILE.matches;
 const viewH = () => app.clientHeight;
 /* v2.3.1 (tasks/prd-mobile-ux-v2.3.1.md 4-1): 휴대폰은 질문 모드(chat)와 지도 모드(map). PC는 늘 chat.
-   panel: 지도 모드 위쪽 길찾기 칸 closed | open | mini. rv: 지도 보기에 그린 것 {src: answer|search, rec, el}. lastSearch: 휴대폰 마지막 길찾기 기록 (FR-35) */
+   panel: 지도 모드 위쪽 길찾기 칸 closed | open | mini. rv: 지도 보기에 그린 것 {src: answer|search, rec, el}. lastSearch: 마지막 길찾기 기록 (FR-35. v2.4.2부터 PC도) */
 let VIEW = "chat", panel = "closed", rv = null, lastSearch = null;
 function panelBottom() { const p = $("routePanel"); return p.hidden ? 0 : p.offsetTop + p.offsetHeight; }
 function sheetHeights() {
@@ -729,7 +786,8 @@ function setSheet(state, instant = false) {
   else mapTimer = setTimeout(() => setMapH(target), 220);
   kbShow();
 }
-function refreshSheet() { if (isMobile()) { syncPanelH(); setSheet(SHEET); } }  // 시트 안 내용(안내·위치 칩·길찾기 칸)이 바뀐 뒤 높이 다시 계산
+// 시트 안 내용(안내·위치 칩·길찾기 칸)이 바뀐 뒤 높이 다시 계산. PC는 길찾기 칸 높이만 (v2.4.2 FR-17)
+function refreshSheet() { syncPanelH(); if (isMobile()) setSheet(SHEET); }
 /* 끌기: 손잡이와 시트 머리 줄에서만. 손을 떼면 가까운 단계로, 빠르게 튕기면 그 방향 다음 단계로 */
 let drag = null, eatClick = false;
 function dragStart(e) {
@@ -780,7 +838,8 @@ $("handle").onclick = () => {
 $("mapStrip").onclick = () => setSheet("half");
 /* 지도 영역(지도·둥근 버튼·정류장 버튼·지도 띠)에 손가락이 닿으면 입력을 끝낸다 (v2.2.3 FR-25, 안전망: 화면 높이가 바뀌지 않는 떠 있는 키보드).
    잡기 단계에서 들어서 카카오 지도가 터치를 막아도 먼저 실행된다. 마우스(PC)는 그대로 */
-$("mapwrap").addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse") blurField("map"); }, true);
+// PC 길찾기 칸은 지도 영역 안에 있다 (v2.4.2): 칸을 만지는 것은 '지도를 만짐'이 아님
+$("mapwrap").addEventListener("pointerdown", (e) => { if (e.pointerType !== "mouse" && !e.target.closest("#routePanel")) blurField("map"); }, true);
 $("peekRoute").onclick = () => {  // 그 경로를 그린 기록의 지도 보기 (v2.3.1 FR-34)
   const rec = lastSearch && lastItems && lastSearch.items === lastItems.items ? lastSearch : lineRec();
   if (rec && isMobile()) openRouteView(rec.kind === "route" ? "search" : "answer", rec, msgEl(rec));
@@ -866,7 +925,8 @@ window.addEventListener("resize", onViewportResize);
 MOBILE.addEventListener("change", () => {
   closeCards();  // 말풍선 ↔ 하단 카드는 화면 폭에 따라 다르므로 닫는다
   closeMenu();
-  if (!isMobile()) { endTour(false); setPanel("closed"); setView("chat"); }  // PC에는 모드가 없다 (v2.3.1 FR-3)
+  setPanel("closed");  // 길찾기 칸은 자리가 바뀌므로 닫는다 (값은 그대로, v2.4.2)
+  if (!isMobile()) { endTour(false); setView("chat"); }  // PC에는 모드가 없다 (v2.3.1 FR-3)
   placeEpBar();
   rerenderMsgs();  // 휴대폰은 말풍선에 '지도에서 보기' 버튼, PC는 카드 (FR-41)
   if (isMobile()) { syncPanelH(); setSheet(SHEET, true); }
@@ -915,8 +975,9 @@ function near(a, b, m = 250) {  // 두 점이 m미터 안인지 (대략값)
   const dy = (a[0] - b[0]) * 110540, dx = (a[1] - b[1]) * 111320 * Math.cos(a[0] * Math.PI / 180);
   return Math.hypot(dx, dy) <= m;
 }
+let stepStops = null;  // v2.4.2: 고른 단계의 정류장 [[lat, lon, 이름, 시각], …]. null이면 정류장 버튼을 거르지 않음
 function clearMap() {
-  overlays.forEach((o) => o.setMap(null)); overlays = []; labels = []; drawnOD = null;
+  overlays.forEach((o) => o.setMap(null)); overlays = []; labels = []; drawnOD = null; stepStops = null;
   arrowOvs.forEach((o) => o.setMap(null)); arrowOvs = []; arrowLine = null;
   $("lineLegend").hidden = true;
 }
@@ -1088,7 +1149,7 @@ function fit(points) {
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
   const lg = $("lineLegend"), below = lg.hidden || !lg.offsetParent ? 0 : lg.offsetHeight + 12;  // 노선 범례가 있으면 그 높이만큼 아래를 더 비움 (v2.2.3)
   // v2.3.1 FR-44: 길찾기 칸이 보이면 위를 칸 아래까지, 길찾기 버튼이 보이면 아래를 56px 더
-  const top = isMobile() && panel !== "closed" ? panelBottom() + 12 : 60, fab = $("fabRoute").offsetParent ? 56 : 0;
+  const top = panel !== "closed" ? panelBottom() + 12 : 60, fab = $("fabRoute").offsetParent ? 56 : 0;  // v2.4.2 FR-19: PC 칸도
   map.setBounds(b, top, isMobile() ? 64 : 40, 40 + below + fab, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
   if (points.minLv && map.getLevel() < points.minLv) map.setLevel(points.minLv);  // v2.4.1 FR-30: 단계는 레벨 3보다 더 확대하지 않음
 }
@@ -1108,7 +1169,10 @@ function tripView(items) {
 function stepParts(geo, sg) {
   const busG = geo.map((l, i) => (l.kind === "bus" ? i : -1)).filter((i) => i >= 0);
   const walk = (i) => !!geo[i] && geo[i].kind === "walk";
+  // v2.4.2 FR-32: 환승 걷기(앞뒤가 버스인 걷기)를 골랐다는 표시. 내린 곳·탈 곳은 둘 다 (사용자 요청 2026-12-10)
+  const xfer = sg >= 0 && walk(sg) && busG.includes(sg - 1) && busG.includes(sg + 1);
   return {
+    xfer,
     board: busG.map((g, k) => (sg < 0 || g === sg || (g - 1 === sg && walk(sg)) ? k : -1)).filter((k) => k >= 0),
     alight: busG.map((g, k) => (sg < 0 || g === sg || (g + 1 === sg && walk(sg)) ? k : -1)).filter((k) => k >= 0),
     start: sg < 0 || (walk(sg) && busG.length > 0 && sg < busG[0]),
@@ -1163,7 +1227,10 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step =
       else line(path, WALK, true, sg >= 0 ? { op: 0.3 } : {});
     };
     // 환승 (v2.2.3 US-002): 내린 곳과 다시 탈 곳이 200m 안이면 하차·탑승 이름표 대신 환승 이름표 하나
-    const color = (i) => COLORS[i % COLORS.length], joinX = buses.map((b, i) => i < buses.length - 1 && near(b.alight, buses[i + 1].board, XFER_JOIN_M));
+    // v2.4.2 FR-32: 환승 걷기 단계를 골랐으면 합친 환승 이름표 대신 내린 곳(하차)·탈 곳(탑승) 이름표를 따로
+    const color = (i) => COLORS[i % COLORS.length], joinX = buses.map((b, i) => !P.xfer && i < buses.length - 1 && near(b.alight, buses[i + 1].board, XFER_JOIN_M));
+    // v2.4.2 FR-27, FR-28: 고른 단계의 정류장 (이름표를 그리는 탄 곳·내린 곳) → 정류장 버튼을 이것만
+    if (sg >= 0) stepStops = [...P.board.map((k) => buses[k].board), ...P.alight.map((k) => buses[k].alight)].filter(Boolean);
     let prev = O, k = 0, pend = null, pendG = -1;
     geo.forEach((leg, gi) => {
       if (leg.kind === "walk") { pend = walkPath(leg); pendG = gi; return; }
@@ -1216,9 +1283,11 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step =
     }
     renderLegend(ls, Math.min(idx, Math.max(0, ls.length - 1)), L);
   }
-  if (ep.from && !pts.minLv) pts.push([ep.from.lat, ep.from.lon]);  // 단계에 맞출 때는 그 구간만 (v2.4.1)
+  // 단계에 맞출 때는 그 구간만 (v2.4.1). 칸의 출발은 지도에 보일 때만 (v2.4.2 FR-4: 답 지도는 답에만 맞춤)
+  if (epShown("from") && !pts.minLv) pts.push([ep.from.lat, ep.from.lon]);
   if (!keepView) fit(pts);
   drawEps();  // 이름표 자리도 정한다 (지도가 움직이면 idle에서 다시)
+  refreshStops();  // v2.4.2 FR-27: 고른 단계의 정류장만 (지도가 안 움직여도 바로)
 }
 function xferLabel(opt, a, b, L) {  // 환승 이름표: "환승 · 11:23 내림 → 212번 11:31" + 정류장 (다르면 "A → B · 걸어서 n분")
   const head = esc(t("map_transfer", { t1: a.alight[3], route: b.route, t2: b.board[3] }, L));
@@ -1292,13 +1361,16 @@ function renderEp() {
   if (panel === "mini") renderPanelMini();
   if (VIEW === "map" && rv && rv.src === "search" && !rv.rec) { renderRouteView(); refreshSheet(); }  // 빈 지도 보기의 안내 줄 (FR-28 끝)
 }
+/* v2.4.2 FR-1, FR-2: 칸의 출발·도착 핀은 길찾기 칸이 열려 있을 때(펼침·줄임)만. 닫혀 있으면(질문 답 지도 등) 그리지 않는다.
+   '내 위치' 파란 점은 늘 (질문의 '여기') */
+const epShown = (side) => { const e = ep[side]; return !!e && (panel !== "closed" || (side === "from" && e.how === "gps")); };
 function drawEps() {  // 칸에 정한 출발(초록)·도착(빨강) 핀. 그린 경로의 출발·도착 표시와 겹치면 숨긴다
   for (const side of SIDES) if (epOv[side]) { epOv[side].setMap(null); epOv[side] = null; }
   epLabels = [];
   if (!map) return;
   for (const side of SIDES) {
     const e = ep[side];
-    if (!e || (drawnOD && near([e.lat, e.lon], drawnOD[side === "from" ? 0 : 1], 20))) continue;
+    if (!epShown(side) || (drawnOD && near([e.lat, e.lon], drawnOD[side === "from" ? 0 : 1], 20))) continue;
     if (side === "from" && e.how === "gps") {  // 내 위치: 이름표 없는 파란 점 (이름표 자리 정하기에서는 비켜 갈 점)
       const el = document.createElement("div"); el.className = "me-dot"; el.title = t("ep_gps");
       epOv[side] = new kakao.maps.CustomOverlay({ position: LL([e.lat, e.lon]), content: el, yAnchor: 0.5, zIndex: 6 });
@@ -1321,13 +1393,15 @@ function setEp(side, e, move = true) {
   if (e && move && map) { map.setCenter(LL([e.lat, e.lon])); if (map.getLevel() > 5) map.setLevel(5); }
   autoRoute();
 }
-function autoRoute() {  // 둘 다 차면 바로 한 번 (v2.2 FR-43). 휴대폰 질문 모드에서는 찾지 않는다 (v2.3.1 FR-15: 내 위치는 위치 칩만)
-  if (ep.from && ep.to && epKey() !== lastRouteKey && (!isMobile() || VIEW === "map")) findRoute();
+// 둘 다 차면 바로 한 번 (v2.2 FR-43). 휴대폰 질문 모드에서는 찾지 않는다 (v2.3.1 FR-15: 내 위치는 위치 칩만).
+// v2.4.2 FR-13: PC는 길찾기 칸이 열려 있을 때만 (칸이 닫힌 채 위치가 잡혀도 찾지 않음)
+function autoRoute() {
+  if (ep.from && ep.to && epKey() !== lastRouteKey && (isMobile() ? VIEW === "map" : panel !== "closed")) findRoute();
 }
 const stopEp = (x) => ({ lat: x[2], lon: x[3], label: x[1], how: "stop", stations: [x[0]] });
 $("epSwap").onclick = () => { [ep.from, ep.to] = [ep.to, ep.from]; renderEp(); drawEps(); if (ep.from && ep.to) findRoute(); };
 $("epGo").onclick = () => findRoute();
-$("epChip").onclick = () => (isMobile() ? openRoutePanel() : setSheet("half"));  // 위치 칩: 지도 모드 + 길찾기 칸 (v2.3.1 FR-14)
+$("epChip").onclick = () => openRoutePanel();  // 위치 칩: 길찾기 칸 (휴대폰은 지도 모드로, v2.3.1 FR-14. PC도 v2.4.2 FR-16)
 /* 이름 검색: 2글자 이상 치고 300ms 멈추면 정류장 + 카카오 장소 후보 (FR-46~49). 검색어는 POST로 (URL·서버 기록에 남지 않게) */
 let sugSide = null, sugSeq = 0, sugTimer = null, sugItems = [];
 let sugKeep = null;  // 키보드만 내렸을 때(초점은 뺌) 남겨 둔 후보 목록의 칸 (v2.2.3 FR-28)
@@ -1627,6 +1701,8 @@ function refreshStops() {  // 지도가 멈출 때마다: 화면(+20% 여유) �
   const dy = (ne.getLat() - sw.getLat()) * 0.2, dx = (ne.getLng() - sw.getLng()) * 0.2;
   const S = sw.getLat() - dy, N = ne.getLat() + dy, W = sw.getLng() - dx, E = ne.getLng() + dx;
   let shown = stopList.filter((x) => x[2] >= S && x[2] <= N && x[3] >= W && x[3] <= E);
+  // v2.4.2 FR-27, FR-31: 단계를 고른 동안은 그 단계의 정류장만 (이름이 같고 15m 안. 둘 다 같은 정류장 표의 좌표)
+  if (stepStops) shown = shown.filter((x) => stepStops.some((p) => p[2] === x[1] && near([x[2], x[3]], p, 15)));
   if (shown.length > STOP_MAX) {  // 큰 화면: 가운데에서 가까운 것부터
     const c = map.getCenter(), cy = c.getLat(), cx = c.getLng(), k = Math.cos(cy * Math.PI / 180);
     const d2 = (x) => (x[2] - cy) ** 2 + ((x[3] - cx) * k) ** 2;
@@ -1923,9 +1999,10 @@ async function findRoute() {
   if (ws.w) body.when = ws.w;
   if (!PUBLIC && $("nowInput").value) body.now = $("nowInput").value.replace("T", " ");
   // v2.3.1 FR-35: 휴대폰은 대화에 넣지 않고 지도 보기에만 (찾는 중 → 결과). 기억하는 결과는 마지막 하나
+  // v2.4.2 FR-15: PC도 마지막 찾기를 기억 (대화에 넣은 그 기록) → 길찾기 칸을 다시 열면 같은 값이면 다시 그림
   const mob = isMobile(), el = mob ? null : addRec("bot route", rec);
-  if (mob) { lastSearch = rec; openRouteView("search", rec); }
-  else if (isMobile() && SHEET === "peek") setSheet("half");
+  lastSearch = rec;
+  if (mob) openRouteView("search", rec);
   let d = null, err = null;
   try {
     const r = await fetch("/api/route", { method: "POST", headers: { "Content-Type": "application/json", "X-Bus-Session": session }, body: JSON.stringify(body) });
@@ -1942,7 +2019,11 @@ async function findRoute() {
   const v = tripView(rec.items);
   setPeekRoute(v ? v.opts[0] : null, LANG);
   draw(rec.items, 0, LANG);
-  if (isMobile() && SHEET === "peek") setSheet("half");
+  if (lastSearch === rec && panel === "open") {  // v2.4.2 FR-12: 결과가 오면 PC 칸도 한 줄로 (입력 중이면 setPanel이 펼쳐 둠)
+    const inPanel = $("routePanel").contains(document.activeElement);
+    setPanel("mini");
+    if (inPanel && panel === "mini") $("rpMini").focus();
+  }
   refreshSheet();
   $("msgs").scrollTop = Math.max(0, el.offsetTop - 8);
 }
@@ -2268,20 +2349,22 @@ function setView(v) {
   if (v === "chat") rv = null;
   closeMenu();
 }
-/* 길찾기 칸 (FR-5 ~ 10): #epBar를 휴대폰에서는 화면 위 #routePanel로, PC에서는 원래 자리로 옮긴다 (처리기는 그대로) */
+/* 길찾기 칸 (FR-5 ~ 10): #epBar는 늘 #routePanel 안 (처리기는 그대로).
+   v2.4.2 FR-6, FR-9: 칸은 휴대폰에서는 화면 위(.app 바로 아래 — 지도 영역 밖이라 칸을 눌러도 '지도를 만지면 초점 빼기'가 없음),
+   PC에서는 지도 영역(#mapwrap) 안 왼쪽 위 */
 function placeEpBar() {
   const bar = $("epBar"), p = $("routePanel");
-  if (isMobile()) { if (bar.parentElement !== p) p.prepend(bar); }
-  else if (bar.parentElement !== $("side")) $("side").insertBefore(bar, $("side").querySelector(".controls"));
+  if (bar.parentElement !== p) p.prepend(bar);
+  if (isMobile()) { if (p.parentElement !== app) app.insertBefore(p, $("mapClose")); }
+  else if (p.parentElement !== $("mapwrap")) $("mapwrap").appendChild(p);
 }
 function panelBusy() {  // 입력 중이거나 시각 칸·후보 목록이 열려 있으면 칸을 줄이지 않는다 (FR-7)
   const a = document.activeElement;
   return (!!a && $("routePanel").contains(a) && isTextField(a)) || !!whenDraft || !$("epSug").hidden;
 }
 function setPanel(st) {
-  if (!isMobile()) st = "closed";
   if (st === "mini" && panelBusy()) st = "open";
-  panel = st;
+  panel = st; app.dataset.panel = st;  // v2.4.2: PC '길찾기' 버튼은 칸이 열려 있으면 숨김 (CSS)
   const p = $("routePanel");
   p.hidden = st === "closed";
   p.classList.toggle("mini", st === "mini");
@@ -2289,11 +2372,25 @@ function setPanel(st) {
   if (st === "closed") { hideSug(); if (whenDraft) closeWhen(); }
   renderPanelMini();
   refreshSheet();
-  schedulePlace();
+  drawEps();  // v2.4.2 FR-5: 칸을 열면 칸의 출발·도착 핀, 닫으면 없음
 }
-function syncPanelH() {  // 지도 위 버튼·안내를 칸 아래로 (FR-6)
-  app.style.setProperty("--panel-h", panel === "closed" || !isMobile() ? "0px" : ($("routePanel").offsetHeight + 8) + "px");
+function syncPanelH() {  // 지도 위 버튼·안내를 칸 아래로 (FR-6, v2.4.2 FR-17: PC도)
+  app.style.setProperty("--panel-h", panel === "closed" ? "0px" : ($("routePanel").offsetHeight + 8) + "px");
 }
+function panelFocus() {  // v2.4.2 FR-10 (PC만): 펼침 → 첫 빈 칸, 둘 다 찼으면 '길찾기' 버튼 / 줄임 → 한 줄 버튼
+  if (isMobile() || panel === "closed") return;
+  if (panel === "mini") { $("rpMini").focus(); return; }
+  (!ep.from ? $("epFrom") : !ep.to ? $("epTo") : $("epGo").disabled ? $("epFrom") : $("epGo")).focus();
+}
+function closeRoutePanel() {  // v2.4.2 FR-11: ✕·Esc (PC). 값은 그대로, 초점은 '길찾기' 버튼으로
+  setPanel("closed");
+  if (!isMobile()) $("fabRoute").focus();
+}
+$("rpClose").onclick = closeRoutePanel;
+$("routePanel").addEventListener("keydown", (e) => {  // 캡처: 후보 목록·시각 칸의 Esc 처리보다 먼저 본다 (그것들이 열려 있으면 그쪽이 닫음)
+  if (e.key !== "Escape" || isMobile() || panel === "closed" || !$("epSug").hidden || whenDraft) return;
+  e.preventDefault(); closeRoutePanel();
+}, true);
 function renderPanelMini(L = LANG) {  // 줄인 칸 한 줄: "출발 → 도착 · 시각 ▾"
   const b = $("rpMini");
   const s = ep.from && ep.to ? t("ep_summary", { from: epPlain(ep.from, L), to: epPlain(ep.to, L) }, L)
@@ -2301,17 +2398,17 @@ function renderPanelMini(L = LANG) {  // 줄인 칸 한 줄: "출발 → 도착 
   b.innerHTML = esc(s + (when.mode === "now" ? "" : " · " + whenText(when, L))) + '<span class="car" aria-hidden="true"> ▾</span>';
   b.setAttribute("aria-expanded", "false");
 }
-$("rpMini").onclick = () => setPanel("open");
-function openRoutePanel() {  // 지도 '길찾기' 버튼·위치 칩·카드의 출발/도착 (FR-5, FR-10, FR-14, FR-15)
-  if (!isMobile()) return;
+$("rpMini").onclick = () => { setPanel("open"); panelFocus(); };
+/* 지도 '길찾기' 버튼·위치 칩·카드의 출발/도착 (FR-5, FR-10, FR-14, FR-15). v2.4.2 FR-8, FR-15: PC도 — 보기 모드·시트 없이 칸만 */
+function openRoutePanel() {
   closeCards(); closeMenu();
   const same = !!(lastSearch && ep.from && ep.to && lastSearch.key === epKey());
-  rv = { src: "search", rec: same ? lastSearch : null, el: null };
-  setView("map");
+  const mob = isMobile();
+  if (mob) { rv = { src: "search", rec: same ? lastSearch : null, el: null }; setView("map"); }
   setPanel(same && !lastSearch.busy ? "mini" : "open");
-  renderRouteView();
+  if (mob) renderRouteView();
   if (same && !lastSearch.busy && !lastSearch.err) draw(lastSearch.items, lastSearch.sel || 0, LANG, false, false, stepOf(lastSearch));
-  setSheet("peek");
+  if (mob) setSheet("peek"); else panelFocus();
   if (ep.from && ep.to && !same) findRoute();  // 둘 다 찼는데 지난 결과와 다르면 바로 찾기
 }
 $("fabRoute").onclick = openRoutePanel;
@@ -2528,23 +2625,29 @@ $("menuReset").onclick = () => { closeMenu(); resetChat(); };
 $("menuTour").onclick = () => { closeMenu(); startTour(true); };
 $("menuSave").hidden = !PUBLIC;
 $("menuSave").onclick = () => { closeMenu(); setSaveOpen(!$("consentBox").classList.contains("open")); };
+$("btnSave").hidden = !PUBLIC;  // v2.4.2 FR-24, FR-25: PC 머리글 'ⓘ 저장 안내' = 휴대폰 메뉴의 '저장 안내'
+$("btnSave").onclick = () => setSaveOpen(!$("consentBox").classList.contains("open"));
 
 /* 저장 안내 닫기 (FR-50): ✕는 이번 페이지만, '다시 보지 않기'는 브라우저에 기억. 메뉴로 다시 열 수 있음 (그때는 ✕만) */
 function setSaveOpen(open) {
   const box = $("consentBox");
   box.classList.toggle("open", open); $("saveShort").setAttribute("aria-expanded", String(open));
+  $("btnSave").setAttribute("aria-expanded", String(open));
   $("saveDetails").open = open;
   refreshSheet();
 }
-try { if (localStorage.getItem("busSaveHide") === "1") $("consentBox").classList.add("gone"); } catch (e) {}
+// hid = '다시 보지 않기'를 고름: PC는 펼친 안내에 ✕만 (v2.4.2 FR-26). 휴대폰은 .open 규칙 그대로
+try { if (localStorage.getItem("busSaveHide") === "1") $("consentBox").classList.add("gone", "hid"); } catch (e) {}
 $("saveX").onclick = () => {
   const box = $("consentBox");
   if (box.classList.contains("open")) setSaveOpen(false); else { box.classList.add("gone"); refreshSheet(); }
 };
 $("saveHide").onclick = () => {
   try { localStorage.setItem("busSaveHide", "1"); } catch (e) {}
-  $("consentBox").classList.add("gone"); refreshSheet();
+  $("consentBox").classList.add("gone", "hid");
+  setSaveOpen(false);  // PC는 한 줄에서 펼친 안내에서도 누를 수 있다 (v2.4.2): 펼침도 접어야 다 숨겨짐
 };
+$("saveShortX").onclick = () => { $("consentBox").classList.add("gone"); refreshSheet(); };  // v2.4.2 FR-21: PC 한 줄 안내 ✕ (이번 페이지만)
 
 /* 말풍선 안내 (FR-36 ~ 38): 처음 한 번 3단계. 저장소 busTour = done. 서버에 아무것도 보내지 않음 */
 const TOUR = [["form", "tour_1"], ["fabRoute", "tour_2"], ["map", "tour_3"]];
@@ -2604,6 +2707,7 @@ let turns = [];  // 공개용: 서버가 대화를 기억하지 않으므로 최
 async function ask(text) {
   // 처음 질문하면 저장 안내를 한 줄로 (페이지를 새로 열면 다시 전체 안내부터)
   if (PUBLIC && !$("consentBox").classList.contains("short")) { $("consentBox").classList.add("short"); $("saveDetails").open = false; }
+  if (panel !== "closed") setPanel("closed");  // v2.4.2 FR-3: 질문하면 길찾기 칸을 닫는다 (값은 그대로) → 답 지도에 칸의 핀 없음
   lift = null;  // 질문을 보내면 시트는 반 (입력칸 blur의 되돌리기보다 먼저, v2.2.3 FR-27)
   if (isMobile()) { if (TOUCH.matches) $("q").blur(); setSheet("half"); }  // 화면 키보드를 닫고 답 볼 자리를 만든다
   addMsg("me", esc(text));
@@ -2651,8 +2755,10 @@ async function resetChat() {
   await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ session }) });
   $("msgs").querySelectorAll(".msg").forEach((x) => x.remove()); MSGS.clear(); if (map) clearMap(); lastItems = null; lastPts = null; turns = [];
   closeCards();  // 정류장 버튼과 출발·도착 칸은 그대로, 열린 카드만 닫는다
-  lastRouteKey = null; lastSearch = null; drawEps();  // 휴대폰 마지막 길찾기 결과도 지운다 (v2.3.1 FR-35)
-  if (VIEW === "map") { setPanel("closed"); setView("chat"); }
+  lastRouteKey = null; lastSearch = null;  // 마지막 길찾기 결과도 지운다 (v2.3.1 FR-35)
+  setPanel("closed");  // 길찾기 칸도 닫는다, 값은 그대로 (v2.4.2: PC도). 칸의 핀은 setPanel이 다시 그림
+  if (VIEW === "map") setView("chat");
+  if (map) refreshStops();  // 고른 단계의 정류장 거르기를 푼다 (v2.4.2 FR-30)
   setPeekRoute(null); setSheet("half");
 }
 $("btnReset").onclick = resetChat;
