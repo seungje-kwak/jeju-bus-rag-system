@@ -38,7 +38,7 @@ NOW = datetime(2026, 12, 9, 13, 55)  # 수요일
 
 
 def test_version():
-    assert A.VERSION == "v2.3.2"
+    assert A.VERSION.startswith("v2.")  # v2.4.1부터 버전마다 바꾸지 않게 (지금 버전은 test_v241.py)
 
 
 # ---------- 1. 같은 회차를 덜 걸어 타고 내리기 (FR-1 ~ 6, 가짜 노선망) ----------

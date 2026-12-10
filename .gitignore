@@ -62,6 +62,7 @@
 !/tests/test_v223.py
 !/tests/test_v231.py
 !/tests/test_v232.py
+!/tests/test_v241.py
 !/tests/fixtures/
 /tests/fixtures/*
 !/tests/fixtures/record_kakao_v222.py

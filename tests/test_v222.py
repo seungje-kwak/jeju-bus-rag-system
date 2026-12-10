@@ -498,7 +498,8 @@ def test_page_rules():
     assert 'when.mode === "now" ? "now" : [when.mode, when.date, when.time]' in PAGE
     # 언어를 바꾸면: 기록으로 다시 그리고, 지도는 위치를 그대로, API를 다시 부르지 않음
     sl = PAGE[PAGE.index("function setLang(lang"):PAGE.index("LANGS.forEach((l) =>")]
-    assert "MSGS.forEach((rec, el) => RENDER[rec.kind](el, rec, LANG))" in sl and "draw(lastItems.items, lastItems.idx, LANG, true)" in sl
+    # v2.4.1: 고른 단계(lastItems.step)도 함께 넘김 — keepView=true는 그대로
+    assert "MSGS.forEach((rec, el) => RENDER[rec.kind](el, rec, LANG))" in sl and "draw(lastItems.items, lastItems.idx, LANG, true, false, lastItems.step)" in sl
     assert "fetch(" not in sl
     assert "if (!keepView) fit(pts);" in PAGE and "MSGS.clear()" in PAGE
     # Gemini 답 글은 다시 그리지 않는다 (.ans는 처음 한 번만)

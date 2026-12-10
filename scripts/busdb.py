@@ -1049,31 +1049,32 @@ class BusDB:
         legs, buses = [], [l for l in j["legs"] if l["type"] == "bus"]
         card = []  # 화면이 언어마다 그리는 구조화된 단계 (DESIGN_v2.1.1.md 3-4). 한국어 steps는 LLM용으로 그대로
         leave = buses[0]["board_time"] - (j["legs"][0]["minutes"] if j["legs"][0]["type"] == "walk_access" else 0)
-        for l in j["legs"]:
+        # g: 이 단계의 지도 그림 번호. _geo는 아래에서 j["legs"] 하나에 하나씩 같은 순서로 만든다 (v2.4.1 FR-19)
+        for gi, l in enumerate(j["legs"]):
             about = "약 " if l.get("est") else ""  # 직선으로 어림한 걷기 (v2.2 FR-24)
             if l["type"] == "walk_access":
                 if l["minutes"]:
                     legs.append(f"걷기 {about}{l['minutes']}분({l['meters']}m) → {nm(l['to'])} 정류장")
                     card.append({"kind": "walk_access", "min": l["minutes"], "m": l["meters"], "to": nm(l["to"]),
-                                 "est": bool(l.get("est"))})
+                                 "est": bool(l.get("est")), "g": gi})
             elif l["type"] == "walk_transfer":
                 legs.append(f"환승 걷기 {about}{l['minutes']}분({l['meters']}m): {nm(l['from'])} → {nm(l['to'])}")
                 card.append({"kind": "walk_transfer", "min": l["minutes"], "m": l["meters"],
-                             "from": nm(l["from"]), "to": nm(l["to"]), "est": bool(l.get("est"))})
+                             "from": nm(l["from"]), "to": nm(l["to"]), "est": bool(l.get("est")), "g": gi})
             elif l["type"] == "bus":
                 tr = l["trip"]
                 card.append({"kind": "bus", "route": tr.route_num, "board": nm(l["board_stop"]),
                              "board_time": hhmm(l["board_time"]), "board_est": bool(l["board_est"]),
                              "next": nm(l["next_stop"]), "last": nm(l["last_stop"]), "alight": nm(l["alight_stop"]),
                              "alight_time": hhmm(l["alight_time"]), "alight_est": bool(l["alight_est"]),
-                             "stops": l["n_stops"], "note": tr.notes or ""})
+                             "stops": l["n_stops"], "note": tr.notes or "", "g": gi})
                 legs.append(f"{tr.route_num}번 탑승 {nm(l['board_stop'])} {hhmm(l['board_time'])}"
                             f"{'(추정)' if l['board_est'] else ''} (다음 정류장 {nm(l['next_stop'])}, 종점 {nm(l['last_stop'])} 방면)"
                             f" → {nm(l['alight_stop'])} {hhmm(l['alight_time'])}{'(추정)' if l['alight_est'] else ''} 하차"
                             f", {l['n_stops']}개 정류장{(' · ' + tr.notes) if tr.notes else ''}")
             elif l["type"] == "walk_egress" and l["minutes"]:
                 legs.append(f"걷기 {about}{l['minutes']}분({l['meters']}m) → 목적지")
-                card.append({"kind": "walk_egress", "min": l["minutes"], "m": l["meters"], "est": bool(l.get("est"))})
+                card.append({"kind": "walk_egress", "min": l["minutes"], "m": l["meters"], "est": bool(l.get("est")), "g": gi})
         # 지도용 좌표 (LLM에는 보내지 않음: '_'로 시작하는 키는 agent가 뺀다)
         pt = lambda sid: [self.stations[sid]["lat"], self.stations[sid]["lon"]] if sid in self.stations else None  # noqa: E731
         geo = []
