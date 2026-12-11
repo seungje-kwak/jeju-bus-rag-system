@@ -225,4 +225,5 @@ def test_page_rules():
     ask = PAGE[PAGE.index("function askStop"):PAGE.index("function keepStopVisible")]
     assert '$("q").value =' in ask and "ask(" not in ask.replace("function askStop(", "") and "requestSubmit" not in ask
     # v2.2: [여기서 출발]·[여기로 도착]은 출발·도착 칸을 채운다 (예전 위치 칩 대신)
-    assert 'setEp("from", stopEp(c.st))' in PAGE and 'setEp("to", stopEp(c.st))' in PAGE
+    # v2.5.1: 정한 곳을 최근 목록에도 (const e = stopEp(c.st); saveRecent(e); setEp(…, e))
+    assert 'const e = stopEp(c.st); saveRecent(e); setEp("from", e)' in PAGE and 'const e = stopEp(c.st); saveRecent(e); setEp("to", e)' in PAGE

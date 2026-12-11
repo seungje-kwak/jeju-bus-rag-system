@@ -40,7 +40,7 @@ def _css_block(start):
 
 
 def test_version():
-    assert A.VERSION == "v2.4.2"
+    assert A.VERSION.startswith("v2.")  # v2.5.1부터 판마다 바뀜 (test_v251.py가 정확한 값)
 
 
 def test_title_is_bus_rag_system():
@@ -62,7 +62,7 @@ def test_answer_map_hides_route_pins():
     assert "if (!epShown(side) ||" in eps  # FR-1, FR-2
     assert 'if (epShown("from") && !pts.minLv) pts.push' in _src("function draw(items")  # FR-4
     assert "if (ep.from && !pts.minLv)" not in PAGE
-    assert 'if (panel !== "closed") setPanel("closed");' in _src("async function ask(text)")  # FR-3
+    assert 'if (panel !== "closed") setPanel("closed");' in _src("async function ask(text")  # FR-3
     assert "drawEps();" in _src("function setPanel(st)")  # FR-5
 
 
@@ -125,7 +125,7 @@ def test_pc_save_notice():
 
 def test_storage_keys_unchanged():
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}
+    assert keys - {"busRecent"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳)
 
 
 # ---------- D. 고른 단계의 정류장 · 환승 단계 (FR-27 ~ 34) ----------

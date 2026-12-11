@@ -138,7 +138,7 @@ def test_route_search_rules():
 
 
 def test_answer_rules():
-    ak = _fn("async function ask(text)", '$("form").onsubmit')
+    ak = _fn("async function ask(text", '$("form").onsubmit')
     # 지도에 그릴 것이 있으면 지도 먼저 (FR-31)
     assert 'if (isMobile() && mapKind(rec.items)) openRouteView("answer", rec, el);' in ak
     assert 'text: d.answer || ""' in ak and "q: text" in ak

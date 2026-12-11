@@ -493,7 +493,7 @@ def test_page_rules():
     assert not re.search(r"localStorage\.setItem\(\"\w*[Ww]hen", PAGE), "정한 시각은 저장하지 않음"
     # 길찾기와 질문 모두 when을 보내고, 시각도 길찾기 판단 키에 들어간다
     fr = PAGE[PAGE.index("async function findRoute"):PAGE.index("function routeLines")]
-    ak = PAGE[PAGE.index("async function ask(text)"):PAGE.index('$("form").onsubmit')]
+    ak = PAGE[PAGE.index("async function ask(text"):PAGE.index('$("form").onsubmit')]
     assert "whenForSend()" in fr and "body.when = ws.w" in fr and "whenForSend()" in ak and "body.when = ws.w" in ak
     assert 'when.mode === "now" ? "now" : [when.mode, when.date, when.time]' in PAGE
     # 언어를 바꾸면: 기록으로 다시 그리고, 지도는 위치를 그대로, API를 다시 부르지 않음

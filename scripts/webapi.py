@@ -24,6 +24,7 @@ JEJU = (32.9, 34.0, 125.9, 127.2)        # in_jeju와 같은 범위 (위도 최�
 ADDR_CACHE_MAX = 2000
 LABEL_MAX = 60
 HOWS = {"gps", "map", "stop", "search"}  # 화면에서 끝점을 정한 방법
+PICKS = {"recent", "fav"}  # v2.5.1: 최근·자주 가는 곳 목록에서 골랐음 (사용 기록에만)
 WHEN_DAYS = 7        # v2.2.2: 오늘부터 7일 뒤까지
 WHEN_PAST_MIN = 10   # 이보다 더 지난 시각이면 past_time
 _ADDR: OrderedDict = OrderedDict()
@@ -190,9 +191,9 @@ def endpoint(x) -> dict:
     sts = x.get("stations") or []
     if not isinstance(sts, list) or len(sts) > 20 or any(not re.fullmatch(r"\d{9}", str(s)) for s in sts):
         raise BadRequest("bad_request")
-    how = str(x.get("how") or "")
+    how, pick = str(x.get("how") or ""), str(x.get("pick") or "")
     return {"lat": la, "lon": lo, "label": _clean(x.get("label"), LABEL_MAX) or None, "how": how if how in HOWS else "map",
-            "stations": [str(s) for s in sts]}
+            "stations": [str(s) for s in sts], "pick": pick if pick in PICKS else None}
 
 
 def route(db, body: dict) -> tuple[dict, dict, dict]:
@@ -203,7 +204,9 @@ def route(db, body: dict) -> tuple[dict, dict, dict]:
     o, d = endpoint(body.get("origin")), endpoint(body.get("destination"))
     w = when_of(body.get("when"), db.now)
     t0 = time.perf_counter()
-    oo, dd = {**o, "label": o["label"] or "출발"}, {**d, "label": d["label"] or "도착"}
+    # pick은 기록에만 (plan_trip에 섞지 않음, v2.5.1 FR-33)
+    oo = {k: v for k, v in {**o, "label": o["label"] or "출발"}.items() if k != "pick"}
+    dd = {k: v for k, v in {**d, "label": d["label"] or "도착"}.items() if k != "pick"}
     if w is None:
         res = db.plan_trip(oo, dd, depart_at=f"{db.now:%H:%M}", date=db.now.date().isoformat())
     elif w["mode"] == "depart":
@@ -221,7 +224,10 @@ def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = ""
     def ep(e):
         if not e:
             return None
-        return {"how": e["how"], "name": e["label"] if e["how"] in ("stop", "search") else None, "stations": len(e["stations"])}
+        x = {"how": e["how"], "name": e["label"] if e["how"] in ("stop", "search") else None, "stations": len(e["stations"])}
+        if e.get("pick"):  # v2.5.1 FR-33: 최근·자주 목록에서 고른 곳
+            x["pick"] = e["pick"]
+        return x
     ev = {"from": ep(o), "to": ep(d), "lang": lang if lang in ("ko", "en", "zh", "ja") else None, "error": error,
           "when": when_event(when)}
     if out:

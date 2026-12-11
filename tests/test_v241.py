@@ -163,17 +163,17 @@ def test_geo_flow_rules():
 def test_storage_keys():
     """FR-38: 새로 쓰는 브라우저 저장 값은 busGeo·busStepHint뿐, 좌표는 저장하지 않음."""
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}
+    assert keys - {"busRecent"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳, 좌표는 고른 장소의 것)
     assert not re.search(r"setItem\([^)]*(lat|lon|coords)", PAGE)
 
 
 def test_step_list_and_draw():
-    assert "function stepList(o, L, cur = -1, i = 0)" in PAGE and "function pickStep(rec, i, n)" in PAGE
+    assert "function stepList(o, L, cur = -1, i = 0, r = null)" in PAGE and "function pickStep(rec, i, n)" in PAGE  # v2.5.1: r = 출발·도착 이름
     assert "function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step = -1)" in PAGE
     assert "lastItems = { items, idx, lang: L, step };" in PAGE
     # 휴대폰 자세히 칸·PC 카드가 같은 목록
-    assert "stepList(o, L, stepOf(rec), sel)" in _src("function renderRvDetail(")
-    assert "stepList(o, L, i === sel ? stepOf(rec) : -1, i)" in _src("function optCards(")
+    assert "stepList(o, L, stepOf(rec), sel, v.r)" in _src("function renderRvDetail(")
+    assert "stepList(o, L, i === sel ? stepOf(rec) : -1, i, v.r)" in _src("function optCards(")
     # FR-33: 다른 카드를 고르면 풀고, 언어를 바꾸거나 ✕로 갔다 오면 그대로
     assert "rec.step = -1;" in _src("function rvSelect(i, scroll)")
     assert "draw(lastItems.items, lastItems.idx, LANG, true, false, lastItems.step)" in _src("function setLang(")

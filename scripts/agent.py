@@ -38,7 +38,7 @@ LOG = ROOT / "data" / "logs" / "agent_runs.jsonl"
 PRICE = {"input": 0.25, "output": 1.50}  # 달러 / 100만 토큰 (v1 DESIGN.md 2-2)
 MAX_ROUNDS = 6
 RESULT_CHARS = 6000
-VERSION = "v2.4.2"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
+VERSION = "v2.5.1"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
 # 도구 없이 말하면 지어낸 것으로 보는 사실: 시각, 노선 번호, 요금 (v2.1: 영어·중국어·일본어 표기와 요금 추가)
 FACT_RE = re.compile(r"\d{1,2}:\d{2}|\d{2,4}(?:-\d{1,2})?번|\d[\d,]*\s*(?:원|won\b|KRW)|₩\s*\d"
                      r"|\b(?:bus|route|line|no\.)\s*#?\d{2,4}\b|\d{2,4}(?:-\d{1,2})?\s*(?:路|番|號|号)", re.I)

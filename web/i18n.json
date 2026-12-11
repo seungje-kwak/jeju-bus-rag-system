@@ -1,5 +1,5 @@
 {
-  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서, when_now~ans_lang_note는 v2.2.2 시각 정하기·도착 기준·언어 다시 그리기(tasks/prd-questions-time-lang-v2.2.2.md 4-14)에서 더함. fab_route~tool_bus_info는 v2.3.1 휴대폰 첫 사용 경험(tasks/prd-mobile-ux-v2.3.1.md 6-3)에서 더함.",
+  "_about": "화면 글 사전 (DESIGN_v2.1.1.md 3-6). 서버가 index.html의 {{I18N}} 자리에 넣는다. {이름}은 자리표시자. 중·일 번역은 배포 전에 사람이 확인한다(L9). sheet_handle~loc_clear는 v2.1.2 모바일 화면(tasks/prd-mobile-ui-v2.1.2.md 4-5)에서, stop_label~err_no_stop은 v2.1.3 지도 정류장(tasks/prd-map-stops-v2.1.3.md 4-6)에서, ep_from~tap_too_fast는 v2.2 출발·도착·주소(tasks/prd-origin-dest-walk-v2.2.md 4-11)에서, when_now~ans_lang_note는 v2.2.2 시각 정하기·도착 기준·언어 다시 그리기(tasks/prd-questions-time-lang-v2.2.2.md 4-14)에서 더함. fab_route~tool_bus_info는 v2.3.1 휴대폰 첫 사용 경험(tasks/prd-mobile-ux-v2.3.1.md 6-3)에서 더함. typing_slow~stop_alight_only는 v2.5.1 기다림·꼬리표·단계 줄 그림·최근 곳(tasks/prd-ux-wait-cards-steps-places-v2.5.1.md 6-3)에서 더함.",
   "ko": {
     "lang_name": "한국어",
     "title": "버스 RAG 시스템",
@@ -25,7 +25,7 @@
     "save_p3": "서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.",
     "gemini_free": "지금은 Gemini 무료 등급이라 Google이 보낸 내용을 제품 개선에 쓸 수 있습니다.",
     "contact": "문의·삭제 요청: {c}",
-    "typing": "버스 시간표를 확인하는 중…",
+    "typing": "버스 시간표를 확인하는 중",
     "err_prefix": "오류: ", "no_answer": "(답 없음)", "conn_fail": "서버에 연결하지 못했습니다: {msg}",
     "meta": "기준 {now} · {sec}초",
     "rate_q": "이 답이 맞았나요?", "rate_good": "👍 맞아요", "rate_bad": "👎 틀려요",
@@ -159,7 +159,15 @@
     "tour_step": "{i}/{n}", "tour_next": "다음", "tour_skip": "건너뛰기", "tour_done": "시작하기", "meta_pub": "{now} 기준", "meta_when_pub": "{when} 기준",
     "lp_hint": "지도를 꾹 누르면 그곳 주소가 나와요", "tool_search_place": "장소 검색", "tool_find_stations": "정류장 찾기", "tool_nearby_stations": "가까운 정류장",
     "tool_station_departures": "정류장 출발 시각", "tool_route_info": "노선 정보", "tool_route_times": "노선 시간표", "tool_plan_trip": "시간표 길찾기",
-    "tool_bus_fare": "요금표", "tool_bus_info": "공식 이용 안내"
+    "tool_bus_fare": "요금표", "tool_bus_info": "공식 이용 안내",
+    "typing_slow": "조금 더 걸리고 있어요", "typing_long": "평소보다 오래 걸려요. 기다리거나 취소할 수 있어요.", "typing_sec": "{n}초", "wait_cancel": "취소",
+    "wait_cancelled": "질문을 취소했어요.", "wait_timeout": "답이 너무 오래 걸려 멈췄어요.", "retry": "다시 보내기", "tag_fast": "가장 빨리 도착", "tag_late_leave": "가장 늦게 출발",
+    "tag_no_xfer": "환승 없음", "tag_few_xfer": "환승 적음", "tag_cheap": "가장 쌈", "leave_soon": "곧 출발", "leave_in": "{n}분 뒤 출발",
+    "leave_in_h": "{h}시간 {m}분 뒤 출발", "leave_past": "출발 시각 지남", "time_est": "약 {t}", "est_note": "약: 시간표에 그 정류장 시각이 없어 앞뒤 정류장 시각으로 어림한 시각입니다.",
+    "tl_board": "탑승", "tl_alight": "하차", "tl_toward": "{last} 방면", "tl_next": "다음 정류장 {next}", "tl_stops": "{n}개 정류장 · {min}분",
+    "tl_walk": "걷기 {min}분 ({m}m)", "tl_to_stop": "→ {to} 정류장", "tl_xfer_walk": "환승 · {from} → {to}", "tl_to_dest": "→ 목적지", "tl_wait": "환승 · {n}분 기다림",
+    "tl_wait_only": "{n}분 기다림", "recent_head": "최근", "recent_clear": "지우기", "fav_head": "자주 가는 곳", "fav_airport": "제주국제공항", "fav_jeju_term": "제주버스터미널",
+    "fav_sgp_term": "서귀포버스터미널", "fav_port": "제주항 연안여객터미널", "stop_alight_only": "내리는 곳만"
   },
   "en": {
     "lang_name": "English",
@@ -186,7 +194,7 @@
     "save_p3": "The server provider's access logs may keep your IP address. Please don't write your name, phone number or other personal details.",
     "gemini_free": "Gemini is on the free tier for now, so Google may use what is sent to improve its products.",
     "contact": "Questions or deletion requests: {c}",
-    "typing": "Checking bus timetables…",
+    "typing": "Checking bus timetables",
     "err_prefix": "Error: ", "no_answer": "(no answer)", "conn_fail": "Could not reach the server: {msg}",
     "meta": "As of {now} · {sec}s",
     "rate_q": "Was this answer right?", "rate_good": "👍 Yes", "rate_bad": "👎 No",
@@ -322,7 +330,18 @@
     "tour_skip": "Skip", "tour_done": "Start", "meta_pub": "As of {now}", "meta_when_pub": "{when}", "lp_hint": "Long-press the map to see the address there",
     "tool_search_place": "place search", "tool_find_stations": "stop search", "tool_nearby_stations": "nearby stops", "tool_station_departures": "stop departures",
     "tool_route_info": "route info", "tool_route_times": "route timetable", "tool_plan_trip": "timetable trip planner", "tool_bus_fare": "fare table",
-    "tool_bus_info": "official bus guide"
+    "tool_bus_info": "official bus guide",
+    "typing_slow": "Taking a little longer", "typing_long": "This is taking longer than usual. You can wait or cancel.", "typing_sec": "{n}s",
+    "wait_cancel": "Cancel", "wait_cancelled": "You cancelled the question.", "wait_timeout": "It took too long, so it was stopped.",
+    "retry": "Send again", "tag_fast": "Arrives first", "tag_late_leave": "Leave latest", "tag_no_xfer": "No transfers",
+    "tag_few_xfer": "Fewest transfers", "tag_cheap": "Cheapest", "leave_soon": "Leave now", "leave_in": "Leave in {n} min",
+    "leave_in_h": "Leave in {h} h {m} min", "leave_past": "Departure time passed", "time_est": "~{t}",
+    "est_note": "~: estimated from the times of nearby stops (this stop has no time in the timetable).", "tl_board": "board", "tl_alight": "get off",
+    "tl_toward": "toward {last}", "tl_next": "next stop {next}", "tl_stops": "{n} stops · {min} min", "tl_walk": "Walk {min} min ({m} m)",
+    "tl_to_stop": "→ {to} stop", "tl_xfer_walk": "Transfer · {from} → {to}", "tl_to_dest": "→ destination", "tl_wait": "Transfer · wait {n} min",
+    "tl_wait_only": "wait {n} min", "recent_head": "Recent", "recent_clear": "Clear", "fav_head": "Popular places",
+    "fav_airport": "Jeju International Airport", "fav_jeju_term": "Jeju Bus Terminal", "fav_sgp_term": "Seogwipo Bus Terminal",
+    "fav_port": "Jeju Port Coastal Ferry Terminal", "stop_alight_only": "Drop-off only"
   },
   "zh": {
     "lang_name": "中文",
@@ -349,7 +368,7 @@
     "save_p3": "服务器运营商的访问记录可能会保留 IP 地址。请不要填写姓名、电话号码等个人信息。",
     "gemini_free": "目前使用的是 Gemini 免费版，Google 可能会将发送的内容用于改进产品。",
     "contact": "咨询·删除请求：{c}",
-    "typing": "正在查询公交时刻表…",
+    "typing": "正在查看公交时刻表",
     "err_prefix": "错误：", "no_answer": "（无回答）", "conn_fail": "无法连接服务器：{msg}",
     "meta": "基准时间 {now} · {sec}秒",
     "rate_q": "这个回答正确吗？", "rate_good": "👍 正确", "rate_bad": "👎 不对",
@@ -482,7 +501,14 @@
     "tour_1": "关于济州公交，随便问吧。问路线时，会在地图上画出路线。", "tour_2": "想自己选择出发地和目的地，请点这里。", "tour_3": "长按地图可查看该处地址，放大地图会出现公交站按钮。", "tour_step": "{i}/{n}",
     "tour_next": "下一步", "tour_skip": "跳过", "tour_done": "开始", "meta_pub": "截至 {now}", "meta_when_pub": "按{when}", "lp_hint": "长按地图可查看该处地址",
     "tool_search_place": "地点搜索", "tool_find_stations": "车站搜索", "tool_nearby_stations": "附近车站", "tool_station_departures": "车站发车时间",
-    "tool_route_info": "线路信息", "tool_route_times": "线路时刻表", "tool_plan_trip": "时刻表路线查询", "tool_bus_fare": "票价表", "tool_bus_info": "官方乘车指南"
+    "tool_route_info": "线路信息", "tool_route_times": "线路时刻表", "tool_plan_trip": "时刻表路线查询", "tool_bus_fare": "票价表", "tool_bus_info": "官方乘车指南",
+    "typing_slow": "还需要一点时间", "typing_long": "比平时慢。可以继续等待或取消。", "typing_sec": "{n}秒", "wait_cancel": "取消", "wait_cancelled": "已取消提问。",
+    "wait_timeout": "等待时间过长，已停止。", "retry": "重新发送", "tag_fast": "最早到达", "tag_late_leave": "最晚出发", "tag_no_xfer": "无需换乘", "tag_few_xfer": "换乘最少",
+    "tag_cheap": "最便宜", "leave_soon": "即将出发", "leave_in": "{n}分钟后出发", "leave_in_h": "{h}小时{m}分钟后出发", "leave_past": "已过出发时间", "time_est": "约{t}",
+    "est_note": "约：时刻表中没有该站时间，按前后站时间估算。", "tl_board": "上车", "tl_alight": "下车", "tl_toward": "开往{last}", "tl_next": "下一站 {next}",
+    "tl_stops": "{n}站 · {min}分钟", "tl_walk": "步行{min}分钟（{m}米）", "tl_to_stop": "→ {to}站", "tl_xfer_walk": "换乘 · {from} → {to}", "tl_to_dest": "→ 目的地",
+    "tl_wait": "换乘 · 等候{n}分钟", "tl_wait_only": "等候{n}分钟", "recent_head": "最近", "recent_clear": "清除", "fav_head": "常去地点", "fav_airport": "济州国际机场",
+    "fav_jeju_term": "济州巴士客运站", "fav_sgp_term": "西归浦巴士客运站", "fav_port": "济州港沿岸客运码头", "stop_alight_only": "仅下车"
   },
   "ja": {
     "lang_name": "日本語",
@@ -509,7 +535,7 @@
     "save_p3": "サーバー運営会社のアクセス記録には IP アドレスが残ることがあります。名前や電話番号などの個人情報は書かないでください。",
     "gemini_free": "現在は Gemini の無料枠のため、送信した内容を Google が製品改善に使うことがあります。",
     "contact": "お問い合わせ・削除依頼：{c}",
-    "typing": "バスの時刻表を確認しています…",
+    "typing": "バスの時刻表を確認中",
     "err_prefix": "エラー：", "no_answer": "（回答なし）", "conn_fail": "サーバーに接続できませんでした：{msg}",
     "meta": "基準 {now} · {sec}秒",
     "rate_q": "この回答は合っていましたか？", "rate_good": "👍 合っている", "rate_bad": "👎 間違っている",
@@ -643,6 +669,14 @@
     "tour_step": "{i}/{n}", "tour_next": "次へ", "tour_skip": "スキップ", "tour_done": "はじめる", "meta_pub": "{now} 時点", "meta_when_pub": "{when}基準",
     "lp_hint": "地図を長押しすると住所が表示されます", "tool_search_place": "場所検索", "tool_find_stations": "バス停検索", "tool_nearby_stations": "近くのバス停",
     "tool_station_departures": "バス停の発車時刻", "tool_route_info": "路線情報", "tool_route_times": "路線時刻表", "tool_plan_trip": "時刻表の経路検索",
-    "tool_bus_fare": "運賃表", "tool_bus_info": "公式利用案内"
+    "tool_bus_fare": "運賃表", "tool_bus_info": "公式利用案内",
+    "typing_slow": "もう少しかかっています", "typing_long": "いつもより時間がかかっています。待つかキャンセルできます。", "typing_sec": "{n}秒", "wait_cancel": "キャンセル",
+    "wait_cancelled": "質問をキャンセルしました。", "wait_timeout": "時間がかかりすぎたため止めました。", "retry": "もう一度送る", "tag_fast": "最も早く到着", "tag_late_leave": "最も遅く出発",
+    "tag_no_xfer": "乗り換えなし", "tag_few_xfer": "乗り換え最少", "tag_cheap": "最安", "leave_soon": "まもなく出発", "leave_in": "{n}分後に出発",
+    "leave_in_h": "{h}時間{m}分後に出発", "leave_past": "出発時刻を過ぎました", "time_est": "約{t}", "est_note": "約：時刻表にこの停留所の時刻がないため、前後の停留所から推定した時刻です。",
+    "tl_board": "乗車", "tl_alight": "降車", "tl_toward": "{last}方面", "tl_next": "次は{next}", "tl_stops": "{n}停留所 · {min}分", "tl_walk": "徒歩{min}分（{m}m）",
+    "tl_to_stop": "→ {to}停留所", "tl_xfer_walk": "乗り換え · {from} → {to}", "tl_to_dest": "→ 目的地", "tl_wait": "乗り換え · {n}分待ち", "tl_wait_only": "{n}分待ち",
+    "recent_head": "最近", "recent_clear": "消去", "fav_head": "よく行く場所", "fav_airport": "済州国際空港", "fav_jeju_term": "済州バスターミナル",
+    "fav_sgp_term": "西帰浦バスターミナル", "fav_port": "済州港沿岸旅客ターミナル", "stop_alight_only": "降車専用"
   }
 }
