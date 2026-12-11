@@ -39,12 +39,13 @@ def _node(js):
     node = shutil.which("node")
     if not node:
         pytest.skip("node 없음")
-    return json.loads(subprocess.run([node, "-e", js], capture_output=True, text=True, check=True, timeout=30,
+    # v2.5.2: 글은 표준 입력으로 (페이지 함수가 늘어 Windows 명령 줄 길이를 넘음)
+    return json.loads(subprocess.run([node], input=js, capture_output=True, text=True, check=True, timeout=30,
                                      encoding="utf-8").stdout)
 
 
 def test_version():
-    assert A.VERSION == "v2.5.1"
+    assert A.VERSION.startswith("v2.")  # v2.5.2부터 정확한 값은 test_v252.py
 
 
 # ---------- 화면 글 (6-3) ----------
@@ -136,7 +137,7 @@ def test_tags_on_both_cards_and_aria():
     assert "tagRow(tags[i], leaveOf(o, v), L)" in rv
     assert 't("rv_card_label", { i: i + 1, n }, L), ...tags[i].map((k) => t(k, null, L))' in rv  # FR-11
     assert "tagRow" not in _src("function setPeekRoute(o, L)")       # 접힌 시트 한 줄에는 없음
-    assert "setInterval(() => { if (!document.hidden) paintLeaveIn(); }, 30000);" in PAGE
+    assert "setInterval(() => { if (!document.hidden) { paintLeaveIn(); paintGo(); } }, 30000);" in PAGE  # v2.5.2: '다음 할 일'도 같은 타이머
 
 
 # ---------- C. 단계 줄 그림 (FR-15 ~ 25) ----------
@@ -189,7 +190,7 @@ def test_timeline_wiring():
 # ---------- D. 최근·자주 가는 곳 (FR-26 ~ 33) ----------
 def test_storage_keys():
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint", "busRecent"}
+    assert keys - {"busAlertIntro"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint", "busRecent"}  # v2.5.2: busAlertIntro
     assert not re.search(r"localStorage\.setItem\([^\"]", PAGE)  # 키는 모두 글 그대로 (위 목록에서 빠지지 않게)
 
 

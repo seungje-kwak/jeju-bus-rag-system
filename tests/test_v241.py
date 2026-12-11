@@ -163,7 +163,7 @@ def test_geo_flow_rules():
 def test_storage_keys():
     """FR-38: 새로 쓰는 브라우저 저장 값은 busGeo·busStepHint뿐, 좌표는 저장하지 않음."""
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys - {"busRecent"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳, 좌표는 고른 장소의 것)
+    assert keys - {"busRecent", "busAlertIntro"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳, 좌표는 고른 장소의 것), v2.5.2: busAlertIntro (알림 설명을 봤음)
     assert not re.search(r"setItem\([^)]*(lat|lon|coords)", PAGE)
 
 

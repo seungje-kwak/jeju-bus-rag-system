@@ -34,11 +34,15 @@ create table if not exists public.events (
   id         bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   person     text not null check (char_length(person) <= 16),      -- qa.person과 같은 방법 (한 사람의 질문과 이어 보기)
-  kind       text not null check (kind in ('route', 'stop', 'address')),
+  kind       text not null check (kind in ('route', 'stop', 'address', 'alert')),
   data       jsonb not null default '{}'::jsonb,
   version    text,                                                  -- agent.VERSION
   revision   text                                                   -- Cloud Run 리비전
 );
+-- v2.5.2 (tasks/prd-next-card-alight-alert-v2.5.2.md FR-47): kind 'alert' = 내릴 곳 알림 켬·울림·끔 (위치 없이).
+-- 이미 만든 표에는 (제약 이름은 select conname from pg_constraint where conrelid = 'public.events'::regclass; 로 확인):
+--   alter table public.events drop constraint if exists events_kind_check;
+--   alter table public.events add constraint events_kind_check check (kind in ('route', 'stop', 'address', 'alert'));
 
 alter table public.qa          enable row level security;
 alter table public.feedback    enable row level security;

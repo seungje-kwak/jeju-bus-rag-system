@@ -53,7 +53,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import BackgroundTasks, FastAPI, Request
+from fastapi import BackgroundTasks, Body, FastAPI, Request
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -80,7 +80,7 @@ def env(name: str, default: str = "") -> str:
 DAILY_CAP = int(env("BUS_DAILY_CAP", "150"))   # 하루 전체 질문 수 (비용 상한)
 PER_MIN, PER_DAY = 6, 40                       # 한 사람
 STOP_PER_MIN = 60                              # 한 사람이 1분에 여는 정류장 카드 수 (질문 수와 따로, v2.1.3)
-RATE_PER_MIN = {"address": 30, "places": 30, "route": 20}  # v2.2 화면 기능 (질문 수와 따로, 종류별로)
+RATE_PER_MIN = {"address": 30, "places": 30, "route": 20, "alert": 30}  # v2.2 화면 기능 (질문 수와 따로, 종류별로). v2.5.2: 내릴 곳 알림 기록
 MAX_PARALLEL = 8                               # 동시에 처리하는 질문 수
 MAX_BODY = 40_000
 MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
@@ -331,6 +331,20 @@ def address(body: PointIn, request: Request, background: BackgroundTasks):
         return fail("no_address", 503)
     background.add_task(save_event, person_of(request), "address", WA.address_event(res))
     return res
+
+
+@app.post("/api/alert")
+def alert_log(request: Request, background: BackgroundTasks, body: dict = Body(...)):
+    """v2.5.2 내릴 곳 알림 기록 (tasks/prd-next-card-alight-alert-v2.5.2.md FR-46): 켬·울림·끔만, 위치 없이.
+    webapi.alert_event가 허용 목록의 칸만 남긴다 (좌표·정류장 이름·노선 번호는 버림). Gemini·DB를 부르지 않는다."""
+    if not check_rate(RATE_HITS["alert"], client_ip(request), RATE_PER_MIN["alert"]):
+        return fail("too_fast", 429)
+    try:
+        data = WA.alert_event(body)
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+    background.add_task(save_event, person_of(request), "alert", data)
+    return {"ok": True}
 
 
 @app.post("/api/places")

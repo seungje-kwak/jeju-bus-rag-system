@@ -6,6 +6,7 @@
 - route(db, body)          출발·도착 끝점 (+ v2.2.2 when: 출발/도착 시각) → plan_trip 결과 (Gemini 없음)
 - when_of(x, now)          화면에서 정한 시각 검사 (v2.2.2 tasks/prd-questions-time-lang-v2.2.2.md 4-10절)
 - *_event(...)             events 표에 남길 값 (좌표·주소·검색어 없이)
+- alert_event(x)           v2.5.2 내릴 곳 알림 기록 검사 (허용 칸만, 위치 없이)
 모두 Gemini를 부르지 않는다. 좌표·검색어는 찍지 않는다.
 """
 
@@ -25,6 +26,10 @@ ADDR_CACHE_MAX = 2000
 LABEL_MAX = 60
 HOWS = {"gps", "map", "stop", "search"}  # 화면에서 끝점을 정한 방법
 PICKS = {"recent", "fav"}  # v2.5.1: 최근·자주 가는 곳 목록에서 골랐음 (사용 기록에만)
+ALERT_ACTS = {"on", "fire", "off"}  # v2.5.2: 내릴 곳 알림 기록 (위치 없이)
+ALERT_STAGES = {"prev", "at"}
+ALERT_WHY = {"user", "route", "denied", "done", "long"}
+LANGS = ("ko", "en", "zh", "ja")
 WHEN_DAYS = 7        # v2.2.2: 오늘부터 7일 뒤까지
 WHEN_PAST_MIN = 10   # 이보다 더 지난 시각이면 past_time
 _ADDR: OrderedDict = OrderedDict()
@@ -249,3 +254,40 @@ def route_event(o: dict | None, d: dict | None, out: dict | None, lang: str = ""
 
 def stop_event(card: dict) -> dict:
     return {"station_id": card.get("station_id"), "n_routes": len(card.get("routes") or [])}
+
+
+# ---------- v2.5.2 내릴 곳 알림 기록 (tasks/prd-next-card-alight-alert-v2.5.2.md FR-46) ----------
+def _int_in(v, lo: int, hi: int) -> int:
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise BadRequest("bad_request")
+    return v
+
+
+def _bool(v) -> bool:
+    if not isinstance(v, bool):
+        raise BadRequest("bad_request")
+    return v
+
+
+def alert_event(x) -> dict:
+    """화면의 알림 기록 → events.data. 허용 목록의 칸만 새로 만든다: 좌표·정류장 이름·노선 번호는 받아도 버린다.
+    on: n·vib·wake / fire: k·n·stage·late / off: why·fired. lang은 네 언어가 아니면 None."""
+    if not isinstance(x, dict):
+        raise BadRequest("bad_request")
+    act = x.get("act")
+    if act not in ALERT_ACTS:
+        raise BadRequest("bad_request")
+    lang = x.get("lang")
+    out = {"act": act, "lang": lang if lang in LANGS else None}
+    if act == "on":
+        out.update(n=_int_in(x.get("n"), 1, 9), vib=_bool(x.get("vib")), wake=_bool(x.get("wake")))
+    elif act == "fire":
+        n = _int_in(x.get("n"), 1, 9)
+        if x.get("stage") not in ALERT_STAGES:
+            raise BadRequest("bad_request")
+        out.update(k=_int_in(x.get("k"), 1, n), n=n, stage=x["stage"], late=_bool(x.get("late", False)))
+    else:
+        if x.get("why") not in ALERT_WHY:
+            raise BadRequest("bad_request")
+        out.update(why=x["why"], fired=_int_in(x.get("fired", 0), 0, 99))
+    return out

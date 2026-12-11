@@ -1080,10 +1080,13 @@ class BusDB:
         geo = []
         for l in j["legs"]:
             if l["type"] == "bus":
+                # v2.5.2 FR-40: 내리기 1정거장 전 정류장 (내릴 곳 바로 앞부터 거꾸로 보아 좌표가 있는 첫 정류장, 한 정거장만 타면 탄 곳)
+                prev = next((s for s in reversed(l["stops_seq"][:-1]) if pt(s)), l["board_stop"])
                 geo.append({"kind": "bus", "route": l["trip"].route_num,
                             "path": [p for p in (pt(s) for s in l["stops_seq"]) if p],
                             "board": [*pt(l["board_stop"]), nm(l["board_stop"]), hhmm(l["board_time"])],
-                            "alight": [*pt(l["alight_stop"]), nm(l["alight_stop"]), hhmm(l["alight_time"])]})
+                            "alight": [*pt(l["alight_stop"]), nm(l["alight_stop"]), hhmm(l["alight_time"])],
+                            "prev": [*pt(prev), nm(prev)]})
             elif l["type"] == "walk_transfer":  # v2.2: 길을 따라 그린 좌표 줄 (보행망이 없으면 두 정류장 직선)
                 geo.append({"kind": "walk", "path": self._walk_between(l["from"], l["to"]) or [pt(l["from"]), pt(l["to"])]})
             elif l["type"] == "walk_access":

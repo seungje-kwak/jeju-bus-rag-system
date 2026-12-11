@@ -125,7 +125,7 @@ def test_pc_save_notice():
 
 def test_storage_keys_unchanged():
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys - {"busRecent"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳)
+    assert keys - {"busRecent", "busAlertIntro"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint"}  # v2.5.1: busRecent (최근 곳), v2.5.2: busAlertIntro
 
 
 # ---------- D. 고른 단계의 정류장 · 환승 단계 (FR-27 ~ 34) ----------
