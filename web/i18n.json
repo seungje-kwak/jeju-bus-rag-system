@@ -20,7 +20,7 @@
     "send": "보내기",
     "save_head": "질문과 답은 연구와 서비스 개선을 위해 저장됩니다. 이름·전화번호 같은 개인정보는 적지 마세요.",
     "save_more": "무엇을 저장하고 어디로 보내나요?",
-    "save_p1": "대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다. 질문 없이 쓴 길찾기(출발·도착을 정한 방법, 정류장·장소 이름, 찾은 경로), 열어 본 정류장, 주소를 본 동네 이름, 내릴 곳 알림을 켜고 끄고 울린 것(위치 없이)도 저장합니다.",
+    "save_p1": "대학원 수업의 버스 안내 시스템 실험입니다. 질문·답·👍👎 의견과, 이어진 질문을 묶는 임의 번호를 저장합니다. 이름·IP·좌표는 저장하지 않고, 글에 적힌 전화번호·이메일은 가려서 저장합니다. 질문 없이 쓴 길찾기(출발·도착을 정한 방법, 정류장·장소 이름, 찾은 경로), 열어 본 정류장, 주소를 본 동네 이름, 내릴 곳 알림을 켜고 끄고 울린 것(위치 없이), 경로 카드에서 실시간 도착을 몇 개 찾았는지(개수만)도 저장합니다.",
     "save_p2": "답을 만들기 위해 질문과 최근 대화(위치를 켰다면 좌표도)는 Google Gemini에, 장소 이름은 카카오에 보내집니다. 지도를 꾹 누른 곳의 좌표와 검색어는 주소·장소를 찾으려고 카카오에 보내지며 저장하지 않습니다. 내릴 곳 알림에 쓰는 휴대폰 위치는 이 휴대폰 안에서만 쓰고 어디에도 보내지 않습니다.",
     "save_p3": "서버 운영사의 접속 기록에는 IP 주소가 남을 수 있습니다. 이름·전화번호 같은 개인정보는 적지 마세요.",
     "gemini_free": "지금은 Gemini 무료 등급이라 Google이 보낸 내용을 제품 개선에 쓸 수 있습니다.",
@@ -178,7 +178,15 @@
     "al_at_title": "이번 정류장에서 내리세요", "al_ko_name": "한국어 이름: {name}", "al_sub": "{route}번 · {t} 하차 예정 (시간표 기준)", "al_bell": "내리기 전에 버스 안의 하차 벨을 누르세요", "al_ok": "확인",
     "al_done": "마지막 정류장까지 알렸어요. 알림을 껐어요.", "al_off_route": "다른 경로를 골라 알림을 껐어요", "al_long": "켠 지 3시간이 지나 알림을 껐어요", "al_chip": "🔔 내릴 곳 알림 켜짐 · {stop}", "al_intro_title": "내릴 곳 알림",
     "al_intro_body": "내릴 정류장 1정거장 전에 진동·소리·화면으로 알려 드려요. 환승 정류장도 알려요.", "al_intro_gps": "휴대폰 위치(GPS)는 이 휴대폰 안에서만 쓰고, 서버로 보내거나 저장하지 않아요.", "al_intro_limit": "화면이 꺼지거나 다른 앱으로 가면 위치를 받지 못해 알림이 오지 않아요. 아이폰은 진동 없이 소리와 화면으로 알려요.",
-    "al_intro_yes": "알림 켜기", "al_intro_no": "취소"
+    "al_intro_yes": "알림 켜기", "al_intro_no": "취소",
+    "lv_wait": "실시간 확인 중…", "lv_bus": "실시간 {route}번 {n}분 뒤 · {left}정류장 전", "lv_bus_soon": "실시간 {route}번 곧 도착", "lv_late": "{n}분 늦음", "lv_early": "{n}분 빠름",
+    "lv_ontime": "제시간", "lv_none": "시간표 기준 · 실시간 정보 없음", "lv_gone": "지금 나서도 못 타요 · 다음 {route}번 {time}", "lv_gone_none": "지금 나서도 못 타요 · 오늘 다음 버스 없음",
+    "lv_earlier": "앞차가 늦어 {n}분 뒤에도 와요", "lv_tight": "환승 빠듯함 · {n}분", "lv_miss": "환승을 놓칠 수 있어요 · 다음 {route}번 {time}",
+    "lv_miss_none": "환승을 놓칠 수 있어요 · 오늘 이어 탈 버스 없음", "lv_reordered": "실시간으로 순서를 바꿨어요", "go_pill": "{route}번 · {dir} 방면", "nx_from_to": "{from} → {to}",
+    "nx_soon": "곧", "nx_h_m": "{h}시간 {m}분", "lv_coming": "{route}번 버스 도착 · {n}정류장 전", "lv_where": "{stop} 가는 중",
+    "lv_basis": "실시간 · {s}초 전", "lv_basis_min": "실시간 · {m}분 전", "lv_lost": "실시간이 잠시 끊겼어요 · {m}분 전",
+    "lv_low": "저상버스", "lv_missed": "못 탔어요", "lv_stop": "{n}분 · {left}정류장 전", "lv_stop_soon": "곧 도착",
+    "stop_basis_live": "{day} {time} 이후 · 초록은 실시간, 나머지는 시간표", "tool_live_arrivals": "실시간 도착", "tool_live_buses": "실시간 버스 위치"
   },
   "en": {
     "lang_name": "English",
@@ -200,7 +208,7 @@
     "send": "Send",
     "save_head": "Questions and answers are saved for research and to improve the service. Please don't write your name, phone number or other personal details.",
     "save_more": "What is saved, and where is it sent?",
-    "save_p1": "This is a bus-guide experiment for a graduate course. We save questions, answers, 👍👎 feedback and a random number that links follow-up questions. We do not save names, IP addresses or coordinates, and phone numbers or emails written in a question are masked before saving. We also save route searches made without a question (how the start and destination were chosen, bus-stop and place names, the routes found), the bus stops you open, the neighborhood name of addresses you look up, and when you turn the stop alert on or off and when it goes off (without your location).",
+    "save_p1": "This is a bus-guide experiment for a graduate course. We save questions, answers, 👍👎 feedback and a random number that links follow-up questions. We do not save names, IP addresses or coordinates, and phone numbers or emails written in a question are masked before saving. We also save route searches made without a question (how the start and destination were chosen, bus-stop and place names, the routes found), the bus stops you open, the neighborhood name of addresses you look up, when you turn the stop alert on or off and when it goes off (without your location), and how many live arrivals were found for route cards (counts only).",
     "save_p2": "To make the answer, your question and recent conversation (and coordinates, if you turned location on) are sent to Google Gemini, and place names are sent to Kakao. Coordinates of points you long-press on the map and the words you search are sent to Kakao to find addresses and places, and are not saved. The phone location used by the stop alert stays on this phone and is not sent anywhere.",
     "save_p3": "The server provider's access logs may keep your IP address. Please don't write your name, phone number or other personal details.",
     "gemini_free": "Gemini is on the free tier for now, so Google may use what is sent to improve its products.",
@@ -366,7 +374,18 @@
     "al_ok": "OK", "al_done": "All stops alerted. The alert is now off.", "al_off_route": "You picked another route, so the alert was turned off", "al_long": "The alert was turned off after 3 hours",
     "al_chip": "🔔 Stop alert on · {stop}", "al_intro_title": "Stop alert", "al_intro_body": "We'll alert you one stop before where you get off, with vibration, sound and the screen. Transfer stops too.",
     "al_intro_gps": "Your phone's location (GPS) is used only on this phone. It is not sent to our server or saved.", "al_intro_limit": "If the screen turns off or you switch apps, location stops and the alert won't come. On iPhone there's no vibration, only sound and the screen.",
-    "al_intro_yes": "Turn on", "al_intro_no": "Cancel"
+    "al_intro_yes": "Turn on", "al_intro_no": "Cancel",
+    "lv_wait": "Checking live times…", "lv_bus": "Live: bus {route} in {n} min · {left} stops away", "lv_bus_soon": "Live: bus {route} arriving now",
+    "lv_late": "{n} min late", "lv_early": "{n} min early", "lv_ontime": "on time", "lv_none": "Timetable only · no live data",
+    "lv_gone": "Can't reach this bus in time · next bus {route} at {time}", "lv_gone_none": "Can't reach this bus in time · no later bus today",
+    "lv_earlier": "A delayed earlier bus comes in {n} min", "lv_tight": "Tight transfer · {n} min",
+    "lv_miss": "You may miss the transfer · next bus {route} at {time}", "lv_miss_none": "You may miss the transfer · no later bus today",
+    "lv_reordered": "Reordered using live times", "go_pill": "Bus {route} · to {dir}", "nx_from_to": "{from} → {to}", "nx_soon": "Now",
+    "nx_h_m": "{h} h {m} min", "lv_coming": "Bus {route} arrives · {n} stops away", "lv_where": "Heading to {stop}",
+    "lv_basis": "Live · {s}s ago", "lv_basis_min": "Live · {m} min ago", "lv_lost": "Live data paused · {m} min ago",
+    "lv_low": "Low-floor", "lv_missed": "I missed it", "lv_stop": "{n} min · {left} stops",
+    "lv_stop_soon": "Arriving", "stop_basis_live": "After {time} ({day}) · green is live, the rest timetable", "tool_live_arrivals": "live arrivals",
+    "tool_live_buses": "live bus positions"
   },
   "zh": {
     "lang_name": "中文",
@@ -388,7 +407,7 @@
     "send": "发送",
     "save_head": "为了研究和改进服务，问题和回答会被保存。请不要填写姓名、电话号码等个人信息。",
     "save_more": "保存哪些内容？发送到哪里？",
-    "save_p1": "这是研究生课程的公交指南实验。我们保存问题、回答、👍👎 反馈，以及把连续提问关联起来的随机编号。不保存姓名、IP 地址和坐标；问题中写的电话号码和电子邮箱会被遮盖后再保存。不提问而进行的路线查找（选择出发地和目的地的方式、车站和地点名称、找到的路线）、打开的车站、查看地址的街区名称，以及下车提醒的开启、关闭和响起记录（不含位置）也会保存。",
+    "save_p1": "这是研究生课程的公交指南实验。我们保存问题、回答、👍👎 反馈，以及把连续提问关联起来的随机编号。不保存姓名、IP 地址和坐标；问题中写的电话号码和电子邮箱会被遮盖后再保存。不提问而进行的路线查找（选择出发地和目的地的方式、车站和地点名称、找到的路线）、打开的车站、查看地址的街区名称，下车提醒的开启、关闭和响起记录（不含位置），以及路线卡片找到的实时到站数量（仅数量）也会保存。",
     "save_p2": "为了生成回答，问题和最近的对话（如果开启了定位，也包括坐标）会发送给 Google Gemini，地点名称会发送给 Kakao。在地图上长按的位置坐标和搜索词会发送给 Kakao 以查找地址和地点，但不会保存。下车提醒使用的手机位置只在本机使用，不会发送到任何地方。",
     "save_p3": "服务器运营商的访问记录可能会保留 IP 地址。请不要填写姓名、电话号码等个人信息。",
     "gemini_free": "目前使用的是 Gemini 免费版，Google 可能会将发送的内容用于改进产品。",
@@ -543,7 +562,14 @@
     "al_wait_gps": "正在获取位置…", "al_rough": "位置不准确（±{m}米）", "al_prev_title": "请在下一站下车", "al_at_title": "请在本站下车", "al_ko_name": "韩文站名：{name}", "al_sub": "{route}路 · 预计{t}下车（按时刻表）",
     "al_bell": "下车前请按车内的下车铃", "al_ok": "知道了", "al_done": "已提醒到最后一站，提醒已关闭。", "al_off_route": "已选择其他路线，提醒已关闭", "al_long": "提醒已开启3小时，已自动关闭", "al_chip": "🔔 下车提醒已开启 · {stop}",
     "al_intro_title": "下车提醒", "al_intro_body": "在您下车站的前一站，用振动、声音和画面提醒您。换乘站也会提醒。", "al_intro_gps": "手机位置（GPS）只在本机使用，不会发送到服务器，也不会保存。", "al_intro_limit": "屏幕关闭或切换到其他应用时无法获取位置，将不会提醒。iPhone没有振动，只用声音和画面提醒。",
-    "al_intro_yes": "开启提醒", "al_intro_no": "取消"
+    "al_intro_yes": "开启提醒", "al_intro_no": "取消",
+    "lv_wait": "正在查询实时信息…", "lv_bus": "实时 {route}路 {n}分钟后 · 还有{left}站", "lv_bus_soon": "实时 {route}路 即将到站", "lv_late": "晚{n}分钟", "lv_early": "早{n}分钟",
+    "lv_ontime": "准点", "lv_none": "按时刻表 · 无实时信息", "lv_gone": "现在出发也赶不上 · 下一班{route}路 {time}", "lv_gone_none": "现在出发也赶不上 · 今天没有后续班次",
+    "lv_earlier": "前一班晚点，{n}分钟后也会到", "lv_tight": "换乘时间紧 · {n}分钟", "lv_miss": "可能赶不上换乘 · 下一班{route}路 {time}", "lv_miss_none": "可能赶不上换乘 · 今天没有后续班次",
+    "lv_reordered": "已按实时信息重新排序", "go_pill": "{route}路 · 往{dir}", "nx_from_to": "{from} → {to}", "nx_soon": "即将", "nx_h_m": "{h}小时{m}分",
+    "lv_coming": "{route}路公交到站 · 还有{n}站", "lv_where": "正开往{stop}", "lv_basis": "实时 · {s}秒前", "lv_basis_min": "实时 · {m}分钟前",
+    "lv_lost": "实时信息暂时中断 · {m}分钟前", "lv_low": "低地板", "lv_missed": "没赶上", "lv_stop": "{n}分钟 · {left}站", "lv_stop_soon": "即将到站",
+    "stop_basis_live": "{day} {time} 以后 · 绿色为实时，其余按时刻表", "tool_live_arrivals": "实时到站", "tool_live_buses": "实时车辆位置"
   },
   "ja": {
     "lang_name": "日本語",
@@ -565,7 +591,7 @@
     "send": "送信",
     "save_head": "質問と回答は研究とサービス改善のために保存されます。名前や電話番号などの個人情報は書かないでください。",
     "save_more": "何を保存し、どこへ送りますか？",
-    "save_p1": "大学院の授業で行うバス案内システムの実験です。質問・回答・👍👎 の意見と、続けて行った質問をまとめる乱数の番号を保存します。名前・IPアドレス・座標は保存せず、質問に書かれた電話番号やメールアドレスは伏せて保存します。質問せずに行ったルート検索（出発地・目的地の選び方、バス停・場所の名前、見つかったルート）、開いたバス停、住所を見た地区名、降車通知のオン・オフと鳴ったこと（位置なし）も保存します。",
+    "save_p1": "大学院の授業で行うバス案内システムの実験です。質問・回答・👍👎 の意見と、続けて行った質問をまとめる乱数の番号を保存します。名前・IPアドレス・座標は保存せず、質問に書かれた電話番号やメールアドレスは伏せて保存します。質問せずに行ったルート検索（出発地・目的地の選び方、バス停・場所の名前、見つかったルート）、開いたバス停、住所を見た地区名、降車通知のオン・オフと鳴ったこと（位置なし）、経路カードで見つかったリアルタイム到着の数（数だけ）も保存します。",
     "save_p2": "回答を作るため、質問と最近の会話（位置情報をオンにした場合は座標も）は Google Gemini に、場所の名前は Kakao に送られます。地図で長押しした場所の座標と検索語は、住所・場所を探すために Kakao に送られますが、保存はしません。降車通知に使う端末の位置情報はこの端末の中でだけ使い、どこにも送りません。",
     "save_p3": "サーバー運営会社のアクセス記録には IP アドレスが残ることがあります。名前や電話番号などの個人情報は書かないでください。",
     "gemini_free": "現在は Gemini の無料枠のため、送信した内容を Google が製品改善に使うことがあります。",
@@ -723,6 +749,14 @@
     "al_at_title": "この停留所で降りてください", "al_ko_name": "韓国語名：{name}", "al_sub": "{route}番 · {t}降車予定（時刻表ベース）", "al_bell": "降りる前に車内の降車ボタンを押してください", "al_ok": "OK", "al_done": "最後の停留所まで通知しました。通知をオフにしました。",
     "al_off_route": "別の経路を選んだため通知をオフにしました", "al_long": "3時間たったため通知をオフにしました", "al_chip": "🔔 降車通知オン · {stop}", "al_intro_title": "降車通知", "al_intro_body": "降りる停留所の1つ前で、振動・音・画面でお知らせします。乗り換えの停留所も通知します。",
     "al_intro_gps": "端末の位置情報（GPS）はこの端末の中でだけ使い、サーバーに送ったり保存したりしません。", "al_intro_limit": "画面が消えたり他のアプリに切り替えたりすると位置を取得できず、通知されません。iPhoneは振動なしで音と画面で通知します。", "al_intro_yes": "通知をオン",
-    "al_intro_no": "キャンセル"
+    "al_intro_no": "キャンセル",
+    "lv_wait": "リアルタイム確認中…", "lv_bus": "リアルタイム {route}番 {n}分後 · {left}つ前", "lv_bus_soon": "リアルタイム {route}番 まもなく到着", "lv_late": "{n}分遅れ",
+    "lv_early": "{n}分早い", "lv_ontime": "定刻", "lv_none": "時刻表ベース · リアルタイム情報なし", "lv_gone": "今出ても間に合いません · 次の{route}番 {time}",
+    "lv_gone_none": "今出ても間に合いません · 今日は後の便なし", "lv_earlier": "前の便が遅れ、{n}分後にも来ます", "lv_tight": "乗換の余裕が少ない · {n}分",
+    "lv_miss": "乗換に間に合わない可能性 · 次の{route}番 {time}", "lv_miss_none": "乗換に間に合わない可能性 · 今日は後の便なし", "lv_reordered": "リアルタイムで並べ替えました",
+    "go_pill": "{route}番 · {dir}方面", "nx_from_to": "{from} → {to}", "nx_soon": "まもなく", "nx_h_m": "{h}時間{m}分",
+    "lv_coming": "{route}番バス到着 · {n}つ前", "lv_where": "{stop}へ走行中", "lv_basis": "リアルタイム · {s}秒前", "lv_basis_min": "リアルタイム · {m}分前",
+    "lv_lost": "リアルタイムが途切れています · {m}分前", "lv_low": "ノンステップ", "lv_missed": "乗れなかった", "lv_stop": "{n}分 · {left}つ前",
+    "lv_stop_soon": "まもなく", "stop_basis_live": "{day} {time} 以降 · 緑はリアルタイム、他は時刻表", "tool_live_arrivals": "リアルタイム到着", "tool_live_buses": "リアルタイム位置"
   }
 }

@@ -64,6 +64,15 @@
   .leavein { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
   .leavein.past { color: var(--warn); }
   .leavein[hidden] { display: none; }
+  /* v2.6.1 카드의 실시간 줄 (tasks/prd-realtime-bus-v2.6.1.md FR-14 ~ 18): 한 줄 자리를 미리 둔다. 초록 점 + '실시간' 글, 경고는 ⚠와 글 (색만으로 구별하지 않음) */
+  .lvs { margin-top: 3px; }
+  .lv { display: block; min-height: 20px; font-size: 12.5px; line-height: 20px; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .lv.live { color: var(--ok); }
+  .lv.live i, .nx-basis.live i { display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--ok); vertical-align: 1px; }
+  .lv.muted { color: var(--muted); font-weight: 400; }
+  .lv.warn, .lv b { color: var(--warn); font-weight: 600; }
+  .lv.miss { color: #c22f2f; }
+  .t s { color: var(--muted); font-weight: 400; font-size: .9em; }
   /* v2.5.1 단계 줄 그림 (4-4, 6-4): 시각 칸 · 선 칸 · 글 칸. 버스 = 그 버스 색 실선, 걷기·기다림 = 회색 점선 */
   ol.tl { list-style: none; margin: 0; padding: 0; font-size: 13px; color: #3b4560; }
   .opt ol.tl, .rv-detail ol.tl { margin: 0; padding: 0; }
@@ -185,12 +194,12 @@
   .pin .lbl { position: absolute; background: #fff; border: 2px solid var(--c, var(--ink)); color: var(--ink); border-radius: 8px; padding: 2px 7px;
               font: 600 12px/1.35 -apple-system, "Malgun Gothic", sans-serif; white-space: nowrap; box-shadow: 0 1px 4px rgba(0,0,0,.18); }
   .pin .lbl small { font-weight: 400; color: var(--muted); }
-  .pin.at-n .lbl { left: 0; bottom: 10px; transform: translateX(-50%); }
-  .pin.at-s .lbl { left: 0; top: 10px; transform: translateX(-50%); }
-  .pin.at-e .lbl { left: 10px; top: 0; transform: translateY(-50%); }
-  .pin.at-w .lbl { right: 10px; top: 0; transform: translateY(-50%); }
-  .pin.at-ne .lbl { left: 4px; bottom: 10px; } .pin.at-nw .lbl { right: 4px; bottom: 10px; }
-  .pin.at-se .lbl { left: 4px; top: 10px; } .pin.at-sw .lbl { right: 4px; top: 10px; }
+  .pin.at-n .lbl { left: 0; bottom: var(--g, 10px); transform: translateX(-50%); }
+  .pin.at-s .lbl { left: 0; top: var(--g, 10px); transform: translateX(-50%); }
+  .pin.at-e .lbl { left: var(--g, 10px); top: 0; transform: translateY(-50%); }
+  .pin.at-w .lbl { right: var(--g, 10px); top: 0; transform: translateY(-50%); }
+  .pin.at-ne .lbl { left: 4px; bottom: var(--g, 10px); } .pin.at-nw .lbl { right: 4px; bottom: var(--g, 10px); }
+  .pin.at-se .lbl { left: 4px; top: var(--g, 10px); } .pin.at-sw .lbl { right: 4px; top: var(--g, 10px); }
   .pin.mini .lbl { display: none; }
   .pin .dot { position: absolute; left: 0; top: 0; width: 12px; height: 12px; transform: translate(-50%, -50%); border-radius: 50%;
               background: var(--c, var(--ink)); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25); }
@@ -198,6 +207,12 @@
   .pin.xfer .dot { width: 14px; height: 14px; background: linear-gradient(90deg, var(--c1) 50%, var(--c2) 50%); }
   .pin.xfer .lbl small { display: inline-block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
   .pin.short .lbl br, .pin.short .lbl small { display: none; }  /* 자리가 모자라면 첫 줄만 (환승 규칙보다 뒤에) */
+  /* v2.6.1 FR-40, FR-41: 기다리는 동안 오고 있는 버스와 사이 정류장 */
+  .pin.bus { --g: 19px; } .pin.bus.old { opacity: .5; }
+  .pin.bus .dot { width: 30px; height: 30px; color: #fff; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+  .pin.bus .dot svg { width: 17px; height: 17px; }
+  .pin.bus .lbl { width: max-content; max-width: 190px; white-space: normal; word-break: keep-all; }
+  .busdot { width: 9px; height: 9px; box-sizing: border-box; border-radius: 50%; background: #fff; border: 2px solid var(--c); pointer-events: none; }
   /* 노선 선의 방향 꺾쇠, 선 고르기 칩·지도 범례 (v2.2.3 US-005 ~ US-007) */
   .arrow { position: relative; width: 0; height: 0; pointer-events: none; }
   .arrow svg { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; display: block; }
@@ -254,6 +269,9 @@
   .sc-dest { flex: 1; min-width: 0; color: #3b4560; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sc-times { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
   .sc-times small { font-size: 12px; font-weight: 400; color: var(--muted); }
+  .sc-lv { padding: 0 0 3px 42px; color: var(--ok); font-size: 12.5px; font-weight: 600; line-height: 1.3; }  /* v2.6.1 FR-32: 실시간은 종점 아랫줄에 (한 줄에 두면 종점이 잘림) */
+  .sc-row.live { padding-bottom: 0; }
+  .sc-row.live .sc-times { font-size: 12px; font-weight: 400; color: var(--muted); }
   .sc-note { margin: -2px 0 2px 46px; font-size: 11.5px; color: var(--warn); }
   .sc-grp { margin-top: 4px; font-size: 12px; color: var(--muted); }
   .sc-grp b { font-weight: 600; color: #3b4560; }
@@ -394,10 +412,27 @@
   .nx-alon small { display: block; font-size: 12px; font-weight: 400; color: #3b4560; }
   .nx-alon small.warn { color: var(--warn); }
   .nx-alon button { flex: none; height: 32px; padding: 0 12px; font-size: 12.5px; }
-  .nx-foot { display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 6px; }
+  .nx-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 22px; margin-top: 6px; }
+  .nx-btns { display: flex; gap: 8px; margin-left: auto; white-space: nowrap; }  /* v2.6.1: 좁으면 버튼 둘이 함께 아랫줄로 */
   .nx-basis { font-size: 11px; color: var(--muted); }
-  .nx-albtn { margin-left: auto; height: 36px; padding: 0 12px; border-color: var(--accent); color: var(--accent); font-size: 13px; font-weight: 600; }
+  .nx-albtn { height: 36px; padding: 0 12px; border-color: var(--accent); color: var(--accent); font-size: 13px; font-weight: 600; }
   .nx-albtn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  /* v2.6.1 실시간 카드 (FR-27, FR-28): 버스 그림 · 탈 곳 → 내릴 곳 · 다음 정류장 | 큰 분 · 시각 */
+  .gotop { display: none; }
+  .nx-top { display: flex; align-items: flex-start; gap: 10px; }
+  .nx-bus { flex: none; display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; margin-top: 2px; border-radius: 50%; background: var(--c); color: #fff; }
+  .nx-bus svg { width: 21px; height: 21px; }
+  .nx-tx { flex: 1; min-width: 0; }
+  .nx-num { flex: none; max-width: 46%; text-align: right; font-variant-numeric: tabular-nums; }
+  .nx-num b { display: block; font-size: 28px; line-height: 1.1; font-weight: 800; white-space: nowrap; }
+  .nx-num b.long { font-size: 19px; line-height: 1.5; }
+  .nx-num small { display: block; margin-top: 1px; font-size: 13px; line-height: 1.4; color: var(--muted); }
+  .nx-warn { margin-top: 8px; font-size: 12.5px; line-height: 1.4; font-weight: 600; color: var(--warn); }
+  .nx-warn.miss { color: #c22f2f; }
+  .nx-basis.live { color: var(--ok); font-weight: 600; }
+  .nx-basis.lost { color: var(--warn); }
+  .nx-low { font-size: 11px; color: #3b4560; white-space: nowrap; }
+  .nx-missed { height: 36px; padding: 0 12px; font-size: 13px; font-weight: 600; }
   .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
   /* 줄 그림의 '지금' (FR-27): 지난 단계는 흐리게, 지금 단계에 표 */
   ol.tl li.past { opacity: .55; }
@@ -688,9 +723,20 @@
     .go-head { touch-action: none; }
     .go-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
     .app[data-sheet="peek"]:not(.dragging) .go-body { display: none; }
-    /* FR-9: 카드는 지도 위쪽. 오른쪽 둥근 버튼 줄(✕·내 위치)을 비키고, 시트가 전체면 숨김. 위쪽 안내 한 줄은 카드 아래로 */
-    .app[data-go][data-view="map"]:not([data-sheet="full"]) .nextcard:not([hidden]) { display: block; position: absolute; left: 12px; right: 64px; z-index: 6;
-      top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px)); box-shadow: 0 2px 14px rgba(23,32,51,.25); }
+    /* v2.6.1 FR-26, FR-27: 지도 위쪽은 '‹' + 노선 이름표 한 줄 (✕와 같은 높이), 카드는 시트 맨 위 (시트를 끌 수 있음). 접힘에는 카드만.
+       시트가 전체면 지도 위 줄이 가리므로 시트의 '‹ 경로 목록'이 대신한다 */
+    .app[data-go][data-view="map"]:not([data-sheet="full"]) .gotop { display: flex; align-items: center; gap: 8px; position: absolute; left: 12px; right: 64px; z-index: 6;
+      top: calc(8px + env(safe-area-inset-top)); pointer-events: none; }
+    .gt-back { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0 2px 3px 0; border: 0; border-radius: 50%;
+      background: #fff; color: var(--ink); font-size: 26px; line-height: 1; box-shadow: 0 1px 6px rgba(0,0,0,.28); pointer-events: auto; }
+    .gt-pill { min-width: 0; padding: 8px 14px; border-radius: 18px; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.28); font-size: 14px; line-height: 20px; font-weight: 700;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .app[data-go][data-view="map"] .nextcard:not([hidden]) { display: block; flex: none; padding: 0 16px 8px; border-radius: 0; background: none; touch-action: none; }
+    .app[data-go][data-sheet="peek"] .nextcard:not([hidden]) { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+    .app[data-sheet="peek"]:not(.dragging) :is(.go-head, .go-sum) { display: none; }
+    .app:not([data-sheet="full"]) .go-back { display: none; }
+    .go-head { border-top: 1px solid var(--line); padding-left: 16px; }
+    .app[data-sheet="full"] .go-head { padding-left: 4px; }
     .app[data-go] .stophint { top: calc(max(12px, env(safe-area-inset-top)) + var(--panel-h, 0px) + var(--nx-h, 0px)); }
   }
   @keyframes pulse { 50% { opacity: .35; } }
@@ -765,7 +811,7 @@
       <button type="button" class="rv-go" id="rvGo" hidden><span data-i18n="go_btn">이 경로로 가기</span><span aria-hidden="true">›</span></button>
       <div class="rv-detail" id="rvDetail"></div>
     </div>
-    <!-- v2.5.2 '다음 할 일' 화면 (FR-7, FR-8, FR-10): 휴대폰은 지도 보기 시트 자리, PC는 왼쪽 칸. 카드(#nextCard)는 휴대폰은 지도 위, PC는 머리 줄 아래 -->
+    <!-- v2.5.2 '다음 할 일' 화면 (FR-7, FR-8, FR-10): 휴대폰은 지도 보기 시트 자리, PC는 왼쪽 칸. 카드(#nextCard)는 휴대폰은 시트 맨 위(v2.6.1), PC는 머리 줄 아래 -->
     <div class="goview" id="goView">
       <div class="go-head" id="goHead"><button type="button" class="go-back" id="goBack" data-i18n-aria="go_back_aria"><b aria-hidden="true">‹</b><span data-i18n="go_back">경로 목록</span></button><div class="go-title" id="goTitle"></div></div>
       <div class="go-sum" id="goSum"></div>
@@ -811,6 +857,8 @@
     <div class="stophint" id="stopHint" data-i18n="stop_zoom_hint" hidden>더 확대하면 정류장을 누를 수 있어요</div>
     <div class="stophint lphint" id="lpHint" role="status" data-i18n="lp_hint" hidden>지도를 꾹 누르면 그곳 주소가 나와요</div>
     <div class="stophint geohint" id="geoHint" role="status" hidden></div><!-- v2.4.1 FR-11: 위치 안내 한 줄 -->
+    <!-- v2.6.1 FR-26: 휴대폰 '이 경로로 가기' 화면의 지도 위 줄: 뒤로 · 지금 탈(탄) 버스 -->
+    <div class="gotop" id="goTop"><button type="button" class="gt-back" id="goTopBack" data-i18n-aria="go_back_aria" data-i18n-title="go_back_aria"><span aria-hidden="true">‹</span></button><div class="gt-pill" id="goPill"></div></div>
     <div class="nextcard" id="nextCard" role="region" data-i18n-aria="nx_label" hidden></div><!-- v2.5.2 '다음 할 일' 카드 (placeNextCard가 자리를 옮김) -->
     <div class="sr-only" id="nextLive" role="status" aria-live="polite"></div>
     <div class="stopsheet" id="stopSheet" hidden></div>
@@ -885,7 +933,10 @@
 </div>
 <script>
 const KAKAO_JS_KEY = "{{KAKAO_JS_KEY}}";
-const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 도구
+const PUBLIC = {{PUBLIC}}, REALTIME = {{REALTIME}};  // 서버가 채움: 공개용 모드, 실시간 (v2.6.1: true | false | 로컬 녹화 재생이면 {now: 녹화한 때})
+const RT_SKEW = REALTIME && REALTIME.now ? Date.parse(REALTIME.now) - Date.now() : 0;  // 녹화 재생: 화면의 '지금'도 녹화한 때로 흐른다
+const clockMs = () => Date.now() + RT_SKEW;
+const liveOn = () => !!REALTIME && (PUBLIC || !!RT_SKEW || !$("nowInput").value);  // 로컬 '기준 시각'을 정했으면 실시간을 쓰지 않는다 (v2.6.1 FR-6)
 const I18N = {{I18N}};  // 서버가 채움: 화면 글 사전 web/i18n.json (DESIGN_v2.1.1.md 3-6)
 const STOPS_V = "{{STOPS_V}}";  // 서버가 채움: 정류장 목록 판 (DB를 만든 시각, 브라우저 캐시 구분)
 const NAMES_V = "{{NAMES_V}}";  // 서버가 채움: 정류장 이름 표 판 (v2.3.2, 사전이 바뀌면 바뀜)
@@ -912,6 +963,7 @@ function t(key, vars, lang) {  // 사전 글. {이름} 자리를 vars로 채운�
   const d = I18N[lang || LANG] || I18N.ko;
   let s = d[key] ?? I18N.ko[key] ?? key;
   if (vars && typeof s === "string") s = s.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m));
+  if (vars && (lang || LANG) === "en" && typeof s === "string") s = s.replace(/\b1 stops\b/g, "1 stop");  // v2.6.1
   return s;
 }
 
@@ -940,8 +992,8 @@ function sheetHeights() {
   const full = Math.max(160, H - top);
   const hh = (id) => { const el = $(id); return el && !el.hidden && el.offsetParent ? el.offsetHeight : 0; };
   let peek;
-  if (VIEW === "map" && go) {  // v2.5.2 FR-8: 손잡이·머리 줄('‹ 경로 목록'·제목)·경로 요약 (줄 그림은 반·전체에서)
-    peek = $("handle").offsetHeight + hh("goHead") + hh("goSum") + 8 + 2;
+  if (VIEW === "map" && go) {  // v2.6.1 FR-27: 손잡이·'다음 할 일' 카드 (제목·요약·줄 그림은 반·전체에서)
+    peek = $("handle").offsetHeight + hh("nextCard") + 2;
   } else if (VIEW === "map") {  // 손잡이·머리 줄·요약·카드 한 장·점 (자세히는 반·전체에서, FR-24)
     const s = $("rvSum"), sm = s.textContent ? 8 : 0;  // 요약 아래 여백
     const g = hh("rvGo"), al = hh("alRv");  // v2.5.2 FR-1: '이 경로로 가기' (위 4 + 아래 8), FR-42: 알림 한 줄 (아래 6)
@@ -1032,7 +1084,7 @@ for (const el of [$("handle"), $("sheetHead"), $("rvHead")]) {  // 지도 보기
   el.addEventListener("pointerup", dragEnd);
   el.addEventListener("pointercancel", dragEnd);
 }
-for (const [ev, f] of [["pointerdown", dragStart], ["pointermove", dragMove], ["pointerup", dragEnd], ["pointercancel", dragEnd]]) $("goHead").addEventListener(ev, f);  // v2.5.2: '다음 할 일' 머리 줄도 끌기
+for (const [ev, f] of [["pointerdown", dragStart], ["pointermove", dragMove], ["pointerup", dragEnd], ["pointercancel", dragEnd]]) { $("goHead").addEventListener(ev, f); $("nextCard").addEventListener(ev, f); }  // v2.5.2: '다음 할 일' 머리 줄, v2.6.1: 카드도 끌기
 $("handle").onclick = () => {
   if (eatClick) { eatClick = false; return; }
   setSheet(SHEET === "peek" ? "half" : SHEET === "half" ? "full" : "half");
@@ -1290,7 +1342,7 @@ const hit = (a, b, m = 1) => a[0] < b[2] + m && b[0] < a[2] + m && a[1] < b[3] +
 function noGoZones(W, H) {  // 이름표를 놓지 않는 자리: 지도 위 버튼·안내·범례·하단 카드·출처, 시트에 가린 아래 띠, PC 확대 단추
   const mr = $("map").getBoundingClientRect(), z = [];
   // v2.3.1 FR-44: 길찾기 버튼과 길찾기 칸(지도 영역 밖이지만 지도 위에 떠 있음), 꾹 누르기 안내도
-  for (const el of document.querySelectorAll(".fabs, #stopHint, #lpHint, #lineLegend, #stopSheet, .osmcredit, #fabRoute, #routePanel, #mapClose")) {
+  for (const el of document.querySelectorAll(".fabs, #stopHint, #lpHint, #lineLegend, #stopSheet, .osmcredit, #fabRoute, #routePanel, #mapClose, #goTop")) {
     if (el.hidden || !el.offsetParent) continue;
     const r = el.getBoundingClientRect();
     if (r.width && r.height) z.push([r.left - mr.left, r.top - mr.top, r.right - mr.left, r.bottom - mr.top]);
@@ -1303,7 +1355,7 @@ function noGoZones(W, H) {  // 이름표를 놓지 않는 자리: 지도 위 버
 function placeLabels() {  // 중요도 순서로 위 → 오른쪽 → 왼쪽 → 아래 → 대각선 넷 중 겹치지 않는 첫 자리 → 첫 줄만 → 점만 (출발·도착은 위)
   if (!map) return;
   placeArrows();
-  const all = labels.concat(epLabels);
+  const all = labels.concat(epLabels, busOv ? [busOv.L] : []);
   if (!all.length) return;
   const t0 = performance.now(), W = $("map").clientWidth, H = $("map").clientHeight, proj = map.getProjection();
   if (!W || !H) return;
@@ -1311,7 +1363,8 @@ function placeLabels() {  // 중요도 순서로 위 → 오른쪽 → 왼쪽 �
   for (const L of all) {
     const pt = proj.containerPointFromCoords(L.ll);
     L.x = pt.x; L.y = pt.y;
-    busy.push({ r: [L.x - 8, L.y - 8, L.x + 8, L.y + 8], o: L });  // 점
+    const q = L.r || 8;
+    busy.push({ r: [L.x - q, L.y - q, L.x + q, L.y + q], o: L });  // 점 (버스는 L.r만큼 큼)
   }
   const todo = all.filter((L) => L.lbl).sort((a, b) => a.pri - b.pri || a.order - b.order);
   // 크기는 처음 한 번 잰다: 온전한 이름표(w·h)와 첫 줄만(sw·sh). 읽기·쓰기를 섞지 않게 단계별로
@@ -1321,9 +1374,8 @@ function placeLabels() {  // 중요도 순서로 위 → 오른쪽 → 왼쪽 �
   for (const L of fresh) if (L.two) L.el.classList.add("short");
   for (const L of fresh) if (L.two) { L.sw = L.lbl.offsetWidth; L.sh = L.lbl.offsetHeight; }
   for (const L of fresh) L.el.classList.remove("short");
-  const G = 10;  // 지점에서 이름표까지 (점 반지름 + 틈)
-  const D = 4;  // 대각선 자리: 이름표 모서리가 지점에서 옆으로 4px
-  const boxes = (x, y, w, h) => ({ n: [x - w / 2, y - G - h, x + w / 2, y - G], e: [x + G, y - h / 2, x + G + w, y + h / 2],
+  const D = 4;  // 대각선 자리: 이름표 모서리가 지점에서 옆으로 4px. G = 지점에서 이름표까지 (점 반지름 + 틈, 모양의 --g와 같은 값)
+  const boxes = (x, y, w, h, G = 10) => ({ n: [x - w / 2, y - G - h, x + w / 2, y - G], e: [x + G, y - h / 2, x + G + w, y + h / 2],
                                    w: [x - G - w, y - h / 2, x - G, y + h / 2], s: [x - w / 2, y + G, x + w / 2, y + G + h],
                                    ne: [x + D, y - G - h, x + D + w, y - G], nw: [x - D - w, y - G - h, x - D, y - G],
                                    se: [x + D, y + G, x + D + w, y + G + h], sw: [x - D - w, y + G, x - D, y + G + h] });
@@ -1332,7 +1384,7 @@ function placeLabels() {  // 중요도 순서로 위 → 오른쪽 → 왼쪽 �
     const { x, y } = L;
     if (!L.w || x < -40 || y < -40 || x > W + 40 || y > H + 40) { setAt(L, "n"); continue; }  // 화면 밖이거나 아직 못 잼
     const ok = (r) => r[0] >= 0 && r[1] >= 0 && r[2] <= W && r[3] <= H && !busy.some((b) => b.o !== L && hit(b.r, r));
-    const full = boxes(x, y, L.w, L.h), short = L.two ? boxes(x, y, L.sw, L.sh) : null;
+    const full = boxes(x, y, L.w, L.h, L.r ? L.r + 4 : 10), short = L.two ? boxes(x, y, L.sw, L.sh) : null;
     let k = AT.find((d) => ok(full[d])), sh = false;
     if (!k && short) { k = AT.find((d) => ok(short[d])); sh = !!k; }  // 온전히 못 놓으면 첫 줄만
     if (!k && L.pri === 0) { k = "n"; sh = !!short; }  // 출발·도착은 늘 보인다
@@ -1352,17 +1404,19 @@ function line(path, color, dashed, o = {}) {  // o: {w 굵기, op 진하기, z �
                                        strokeOpacity: o.op ?? (dashed ? 0.9 : 0.85), strokeStyle: dashed ? "shortdash" : "solid", zIndex: o.z ?? 0 });
   pl.setMap(map); overlays.push(pl);
 }
+let fitLv = 0;
 function fit(points) {
   lastPts = points; userPanned = false;
   if (!map || !points.length) return;
-  if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); return; }
+  if (points.length === 1) { map.setLevel(4); map.setCenter(LL(points[0])); fitLv = map.getLevel(); return; }
   const b = new kakao.maps.LatLngBounds(); points.forEach((p) => b.extend(LL(p)));
   const lg = $("lineLegend"), below = lg.hidden || !lg.offsetParent ? 0 : lg.offsetHeight + 12;  // 노선 범례가 있으면 그 높이만큼 아래를 더 비움 (v2.2.3)
   // v2.3.1 FR-44: 길찾기 칸이 보이면 위를 칸 아래까지, 길찾기 버튼이 보이면 아래를 56px 더
   const top = panel !== "closed" ? panelBottom() + 12 : 60, fab = $("fabRoute").offsetParent ? 56 : 0;  // v2.4.2 FR-19: PC 칸도
-  const nc = $("nextCard"), nx = go && isMobile() && nc.offsetHeight ? nc.offsetTop + nc.offsetHeight + 12 : 0;  // v2.5.2 FR-11: 떠 있는 카드 밑에 숨지 않게
+  const gt = $("goTop"), nx = go && gt.offsetHeight ? gt.offsetTop + gt.offsetHeight + 12 : 0;  // v2.6.1 FR-27: 지도 위 줄(‹·노선 이름표) 밑에 숨지 않게
   map.setBounds(b, Math.max(top, nx), isMobile() ? 64 : 40, 40 + below + fab, 40);  // 모바일: 오른쪽 위 둥근 버튼만큼 비움
   if (points.minLv && map.getLevel() < points.minLv) map.setLevel(points.minLv);  // v2.4.1 FR-30: 단계는 레벨 3보다 더 확대하지 않음
+  fitLv = map.getLevel();  // v2.6.1 FR-42: 그 뒤 사용자가 확대·축소했는지 알려고
 }
 /* 카드로 보일 경로 (v2.2.2): 찾은 경로 → 늦게 닿는 경로 하나(도착 기준) → 다음 날 첫 경로(경로 없음). 지도와 카드가 같은 것을 쓴다 */
 function tripView(items) {
@@ -1414,7 +1468,7 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step =
     pts.push(O, D); drawnOD = [O, D];
   } else if (v) {
     const r = v.r, O = r._geo.origin, D = r._geo.destination, opt = v.opts[Math.min(idx, v.opts.length - 1)];
-    const buses = (opt._geo || []).filter((l) => l.kind === "bus");
+    const geo = liveGeo(items, opt), buses = geo.filter((l) => l.kind === "bus");
     const sg = stepGeo(opt, step);
     // 출발지 바로 옆에서 타거나 목적지 바로 옆에서 내리면 표시를 하나로 합친다 (글씨 겹침 방지).
     // 단계를 골라 크게 볼 때는 거의 같은 자리(30m)일 때만 — 걷기 단계의 시작·끝이 따로 보이게 (v2.4.1)
@@ -1424,7 +1478,7 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step =
     const closeStart = buses.length && near(O, buses[0].board, 600), closeEnd = buses.length && near(D, buses[buses.length - 1].alight, 600);
     const START = esc(t("start_tag", null, L)) + " · ", END = esc(t("end_tag", null, L)) + " · ";
     // v2.4.1: 고른 단계가 있으면 그 단계에 닿는 이름표만, 나머지 선은 흐리게, 그 구간에 맞춤 (FR-28 ~ 30)
-    const geo = opt._geo || [], P = stepParts(geo, sg), sp = [];
+    const P = stepParts(geo, sg), sp = [];
     const hasB = (k) => P.board.includes(k), hasA = (k) => P.alight.includes(k);
     // 출발·도착 핀은 늘 그린다. 단계가 있으면 그 단계(출발·도착 걷기)일 때만 이름 (가까워도 — 이름표 자리 정하기가 비켜 놓음)
     const startLbl = sg < 0 ? !closeStart : P.start, endLbl = sg < 0 ? !closeEnd : P.end;
@@ -1502,6 +1556,17 @@ function draw(items, idx = 0, L = LANG, keepView = false, fitSel = false, step =
   drawEps();  // 이름표 자리도 정한다 (지도가 움직이면 idle에서 다시)
   refreshStops();  // v2.4.2 FR-27: 고른 단계의 정류장만 (지도가 안 움직여도 바로)
 }
+function liveGeo(items, opt) {  // v2.6.1: '이 경로로 가기' 화면에 실시간이 있으면 지도 이름표의 시각도 카드와 같은 실시간 시각으로 (좌표는 그대로)
+  const geo = opt._geo || [], c = go && go.rec.items === items && go.state && go.state.c;
+  if (!c || c.source !== "live") return geo;
+  const segs = c.segs.filter((x) => x.kind === "bus");
+  let k = 0;
+  return geo.map((l) => {
+    const b = l.kind === "bus" ? segs[k++] : null;
+    return b ? { ...l, board: [l.board[0], l.board[1], l.board[2], b.boardT], alight: [l.alight[0], l.alight[1], l.alight[2], b.alightT] } : l;
+  });
+}
+const goTimeKey = () => { const c = go && go.state && go.state.c; return c && c.source === "live" ? c.segs.filter((x) => x.kind === "bus").map((x) => x.boardT + x.alightT).join() : ""; };
 function xferLabel(opt, a, b, L) {  // 환승 이름표: "환승 · 11:23 내림 → 212번 11:31" + 정류장 (다르면 "A → B · 걸어서 n분")
   const head = esc(t("map_transfer", { t1: a.alight[3], route: b.route, t2: b.board[3] }, L));
   const from = a.alight[2], to = b.board[2];
@@ -1889,7 +1954,7 @@ function seoulNow() {  // {date, min}. 로컬 개발용 '기준 시각'이 있�
   if (v) return { date: v.slice(0, 10), min: toMin(v.slice(11, 16)) };
   const p = {};
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .formatToParts(new Date()).forEach((x) => { p[x.type] = x.value; });
+    .formatToParts(new Date(clockMs())).forEach((x) => { p[x.type] = x.value; });
   return { date: `${p.year}-${p.month}-${p.day}`, min: +p.hour * 60 + +p.minute };
 }
 function whenDay(date, L = LANG) {  // 오늘 / 내일(수) / 12/11(금) (FR-50: 요일은 Intl, 모양은 사전 틀)
@@ -2088,6 +2153,31 @@ async function fetchStop(c) {
   if (stopCard !== c) return;  // 그사이 닫았거나 다른 정류장을 열었음
   if (err) c.err = err; else c.data = d;
   renderStopCard(); requestAnimationFrame(keepStopVisible);
+  fetchStopLive(c);
+}
+async function fetchStopLive(c) {  // v2.6.1 FR-32: 시간표 줄이 뜬 뒤 실시간. 열려 있는 동안 30초마다 (liveTick)
+  if (!liveOn() || !c.data || c.err) return;
+  c.lvAsked = Date.now();
+  const d = await postLive({ stop: c.st[0] });
+  if (stopCard !== c || !c.data || d === undefined) return;
+  if (d && d.on) c.lv = { at: Date.now(), rows: d.rows };
+  else if (!c.lv || Date.now() - c.lv.at > LV_FADE) c.lv = null;
+  const h = c.mobile ? $("stopSheet") : c.wrap, old = h.querySelector(".sc-body"), top = old ? old.scrollTop : 0, f = document.activeElement;
+  const cls = f && h.contains(f) && f.className ? "." + f.className.trim().split(/\s+/).join(".") : null;
+  renderStopCard();
+  const body = h.querySelector(".sc-body"), back = cls && h.querySelector(cls);
+  if (body) body.scrollTop = top;
+  if (back) back.focus({ preventScroll: true });
+}
+function stopLive(rows, lv) {  // (순수) 시간표 줄에 실시간을 붙인다: 번호·종점이 같은 줄 → 그 번호가 한 줄뿐이면 그 줄 → 남으면 실시간만 있는 줄 (맨 위)
+  const out = rows.map((r) => ({ ...r })), rest = [];
+  for (const x of lv || []) { const r = out.find((y) => !y.live && y.route === x.route && y.dest === x.dest); if (r) r.live = x; else rest.push(x); }
+  const extra = [];
+  for (const x of rest) {
+    const same = out.filter((y) => y.route === x.route);
+    if (same.length === 1 && !same[0].live) same[0].live = x; else extra.push({ route: x.route, dest: x.dest, next: [], live: x });
+  }
+  return [...extra, ...out];
 }
 function dayLabel(day) {  // 오늘이면 요일 무리만, 다른 날(로컬 기준 시각)이면 날짜도
   const n = new Date(), p2 = (v) => String(v).padStart(2, "0");
@@ -2097,9 +2187,11 @@ function dayLabel(day) {  // 오늘이면 요일 무리만, 다른 날(로컬 �
 }
 function stopRowHTML(r) {
   const tm = (n) => (n.est ? t("about_time", { t: n.time }) : n.time);
-  const [a, b] = r.next;
-  return `<div class="sc-row"><span class="sc-rt">${esc(r.route)}</span><span class="sc-dest">→ ${esc(nmShort(r.dest || ""))}</span>`
-    + `<span class="sc-times">${esc(tm(a))}${b ? ` <small>· ${esc(tm(b))}</small>` : ""}</span></div>`
+  const [a, b] = r.next, x = r.live;
+  const lv = x ? `<div class="sc-lv">${esc(x.min < 1 ? t("lv_stop_soon") : t("lv_stop", { n: x.min, left: Math.max(1, x.left) }))}</div>` : "";  // v2.6.1 FR-32
+  const tt = !a ? "" : x ? esc([a, b].filter(Boolean).map(tm).join(" · ")) : `${esc(tm(a))}${b ? ` <small>· ${esc(tm(b))}</small>` : ""}`;
+  return `<div class="sc-row${x ? " live" : ""}"><span class="sc-rt">${esc(r.route)}</span><span class="sc-dest">→ ${esc(nmShort(r.dest || ""))}</span>`
+    + `<span class="sc-times">${tt}</span></div>${lv}`
     + (r.notes ? `<div class="sc-note">${r.notes.map(esc).join(" · ")}</div>` : "");
 }
 function stopCardHTML(c) {
@@ -2115,8 +2207,8 @@ function stopCardHTML(c) {
     body = `<div class="sc-msg">${esc(t("stop_loading"))}</div>`;
   } else {
     top += `<div class="sc-toward">${esc(d.toward ? t("stop_toward", { name: nmShort(d.toward) }) : t("stop_terminal"))}</div>`
-      + `<div class="sc-basis">${esc(t("stop_basis", { day: dayLabel(d.day), time: d.after }))}</div>`;
-    const rows = d.routes || [], shown = c.more ? rows : rows.slice(0, STOP_ROWS);
+      + `<div class="sc-basis">${esc(t(c.lv ? "stop_basis_live" : "stop_basis", { day: dayLabel(d.day), time: d.after }))}</div>`;
+    const rows = stopLive(d.routes || [], c.lv && c.lv.rows), shown = c.more ? rows : rows.slice(0, STOP_ROWS);
     body = shown.map(stopRowHTML).join("");
     if (rows.length > shown.length) body += `<button type="button" class="sc-more">${esc(t("stop_more", { n: rows.length - shown.length }))}</button>`;
     const groups = [["done", "stop_done"], ["ends_here", "stop_ends_here"], ["not_today", "stop_not_today"], ["no_timetable", "stop_no_tt"]];
@@ -2386,7 +2478,7 @@ function routeMeta(rec, L) {  // 길찾기 기준 줄. 공개 모드는 처리 �
 
 /* ---------- 대화 ---------- */
 const BASIS_RE = /^(근거|출처|sources?|来源|來源|依据|出典|根拠)\s*[:：]/i;
-const TOOL_RE = /\b(search_place|find_stations|nearby_stations|station_departures|route_info|route_times|plan_trip|bus_fare|bus_info)\b/g;
+const TOOL_RE = /\b(search_place|find_stations|nearby_stations|station_departures|route_info|route_times|plan_trip|bus_fare|bus_info|live_arrivals|live_buses)\b/g;
 function basisFriendly(line, L) { return line.replace(TOOL_RE, (m) => t("tool_" + m, null, L)); }  // 근거 줄의 도구 이름 → 사용자 말 (v2.3.1 FR-40)
 function fmtAnswer(text, L = LANG) {  // L: 답의 언어 (근거 줄의 도구 이름을 그 언어 말로)
   const lines = esc(text).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").split("\n");
@@ -2457,15 +2549,18 @@ function fareLine(f, L) {
   return `<div class="fare">${esc(t("fare", { a: money(won["일반"], L), rest }, L))}${bad.length ? " · " + bad.map(esc).join(" · ") : ""}</div>`;
 }
 /* 카드 요약 두 줄: 1줄 card_head 그대로, 2줄 탈 노선(지도 선 색 점) → … · 교통카드 일반 요금 */
-function cardSummary(o, L) {
+function cardSummary(o, L, x = null) {  // x: 그 경로의 실시간 (v2.6.1). 도착이 크게 달라졌으면 새 시각 + 옛 시각 취소선
   const tr = !o.transfers ? t("no_transfer", null, L) : o.transfers === 1 ? t("transfer_one", null, L) : t("transfers", { n: o.transfers }, L);
-  const head = esc(t("card_head", { leave: o.leave_at, arrive: o.arrive_at, min: o.total_min, tr }, L));
+  const lt = liveTimes(o, x), MARK = "\u0001";
+  const head = esc(t("card_head", { leave: lt.leave, arrive: MARK, min: lt.min, tr }, L))
+    .replace(MARK, () => [lt.arrive ? esc(lt.arrive) : "", lt.old ? `<s>${esc(lt.old)}</s>` : ""].filter(Boolean).join(" "));
+  const text = t("card_head", { leave: lt.leave, arrive: lt.arrive || lt.old, min: lt.min, tr }, L);  // 읽는 프로그램용 (취소선 없이)
   const routes = (o._legs || []).filter((g) => g.kind === "bus")
     .map((g, k) => `<span class="rt"><i style="background:${COLORS[k % COLORS.length]}"></i>${esc(t("card_route", { route: g.route }, L))}</span>`);
   const f = o.fare || {}, won = f._card_won;
   const fare = won && "일반" in won ? money(won["일반"], L) : (f.card && f.card["일반"]) || "";
   const extra = o.slack_min != null ? t("card_slack", { n: o.slack_min }, L) : o.late_min != null ? t("card_late", { n: o.late_min }, L) : "";
-  return { head, sum: routes.join(" → ") + (fare ? " · " + esc(fare) : "") + (extra ? " · " + esc(extra) : "") };
+  return { head, text, sum: routes.join(" → ") + (fare ? " · " + esc(fare) : "") + (extra ? " · " + esc(extra) : "") };
 }
 /* ---------- v2.5.1 경로 카드 꼬리표 · 'N분 뒤 출발' (tasks/prd-ux-wait-cards-steps-places-v2.5.1.md 4-2, 4-3) ---------- */
 function bestIdx(vals) {  // 가장 작은 값을 가진 칸 번호 모두. null은 뺌. 남은 값이 모두 같거나 둘보다 적으면 [] (FR-9)
@@ -2478,13 +2573,16 @@ function optTags(v) {  // 카드마다 꼬리표 사전 키 목록 (순서: 빠�
   const os = v ? v.opts : [], out = os.map(() => []);
   if (!v || v.kind !== "main" || os.length < 2) return out;
   const base = toMin(os[0].leave_at), wrap = (m) => (m < base - 720 ? m + 1440 : m);  // 자정 넘김
+  // v2.6.1 FR-18: 실시간으로 도착이 달라졌으면 그 도착으로 견주고, 환승을 놓칠 카드는 '환승 적음' 말고는 붙이지 않는다
+  const lv = v.live || [], miss = (i) => !!lv[i] && lv[i].xfers.some((x) => x.v === "miss");
+  const arr = (o, i) => (lv[i] && lv[i].changed ? (lv[i].arrive ? wrap(toMin(lv[i].arrive)) : null) : wrap(toMin(o.leave_at)) + o.total_min);
   if (v.r && v.r.mode === "arrive") bestIdx(os.map((o) => (o.late_min != null ? null : -wrap(toMin(o.leave_at))))).forEach((i) => out[i].push("tag_late_leave"));
-  else bestIdx(os.map((o) => wrap(toMin(o.leave_at)) + o.total_min)).forEach((i) => out[i].push("tag_fast"));
+  else bestIdx(os.map(arr)).filter((i) => !miss(i)).forEach((i) => out[i].push("tag_fast"));
   const tr = os.map((o) => (Number.isFinite(o.transfers) ? o.transfers : null));
   const tw = bestIdx(tr);
   tw.forEach((i) => out[i].push(tr[i] === 0 ? "tag_no_xfer" : "tag_few_xfer"));
   const won = os.map((o) => { const w = o.fare && o.fare._card_won && o.fare._card_won["일반"]; return typeof w === "number" ? w : null; });
-  if (won.every((x) => x !== null)) bestIdx(won).forEach((i) => out[i].push("tag_cheap"));  // 요금을 모르는 카드가 있으면 없음
+  if (won.every((x) => x !== null)) bestIdx(won).filter((i) => !miss(i)).forEach((i) => out[i].push("tag_cheap"));  // 요금을 모르는 카드가 있으면 없음
   return out;
 }
 const LEAVE_MAX = 180, LEAVE_PAST = 10;  // 분
@@ -2521,9 +2619,150 @@ function paintLeaveIn() {  // 30초마다 글만 고친다 (카드를 다시 그
     el.textContent = c ? t(c.key, c.vars) : "";
   });
 }
-setInterval(() => { if (!document.hidden) { paintLeaveIn(); paintGo(); } }, 30000);  // v2.5.2 FR-25: '다음 할 일'도 같은 타이머
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { paintLeaveIn(); paintGo(); alertWake(); } });  // FR-31: 다시 보이면 화면 유지 다시
-$("nowInput").addEventListener("change", () => { paintLeaveIn(); paintGo(); });  // 로컬 '기준 시각'을 바꾸면 바로 (FR-26)
+setInterval(() => { if (!document.hidden) { paintLeaveIn(); paintGo(); liveTick(); } }, 30000);  // v2.5.2 FR-25: '다음 할 일'도 같은 타이머. v2.6.1 FR-17: 실시간도
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { paintLeaveIn(); paintGo(); goPoll(); liveTick(); alertWake(); } });  // FR-31: 다시 보이면 화면 유지 다시
+$("nowInput").addEventListener("change", () => { if (go) { go.tk = null; go.hist = {}; } paintLeaveIn(); paintGo(); });  // 로컬 '기준 시각'을 바꾸면 바로 (FR-26)
+/* ---------- v2.6.1 실시간 (tasks/prd-realtime-bus-v2.6.1.md 4-3) ----------
+   서버(/api/live)가 제주버스정보시스템을 대신 부른다. 보내는 것은 노선·정류장 번호·시각뿐 (위치·장소 이름·질문 없음).
+   rec.lv = {at 받은 때, opts: 카드마다 실시간 | null} — rec.items는 순서 말고는 고치지 않는다 */
+const LV_NEAR = 60, LV_EVERY = 25000, LV_FADE = 120000, LV_DROP = 300000;  // 분, ms, ms, ms
+async function postLive(body) {  // → 답 | null (실패) | undefined (너무 잦음: 지금 값을 그대로 둔다)
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 8000);
+  try {
+    const r = await fetch("/api/live", { method: "POST", headers: { "Content-Type": "application/json", "X-Bus-Session": session }, body: JSON.stringify(body), signal: ac.signal });
+    return r.status === 429 ? undefined : r.ok ? await r.json() : null;
+  } catch (e) { return null; } finally { clearTimeout(tm); }
+}
+function liveOpt(o) {  // (순수) 경로 카드 → 서버에 보내는 모양. 정류장 번호가 없는 옛 답이나 버스 4번 이상이면 legs가 빔
+  const none = { walk: 0, egress: 0, legs: [] }, out = { walk: 0, egress: 0, legs: [] };
+  for (const g of (o && o._legs) || []) {
+    const m = Math.round(g.min || 0);
+    if (g.kind === "bus") {
+      if (!/^\d{9}$/.test(g.bs || "") || !/^\d{9}$/.test(g.as || "") || !/^[0-9-]{1,8}$/.test(g.route || "")) return none;
+      out.legs.push({ route: g.route, bs: g.bs, as: g.as, bt: g.board_time.slice(0, 5), at: g.alight_time.slice(0, 5), xw: 0 });
+    } else if (g.kind === "walk_access") out.walk = m;
+    else if (g.kind === "walk_egress") out.egress = m;
+    else if (g.kind === "walk_transfer" && out.legs.length) out.legs[out.legs.length - 1].xw = m;
+  }
+  return out.legs.length > 3 ? none : out;
+}
+const minsTo = (s, now) => { let d = toMin(s) - now; if (d < -720) d += 1440; else if (d > 720) d -= 1440; return d; };  // 'HH:MM'까지 몇 분 (자정 넘김)
+function liveReq(rec) {  // FR-14: 실시간을 붙일 기록이면 보낼 몸통, 아니면 null (오늘 · 출발 기준 · 60분 안에 타는 경로가 있음)
+  const v = rec && !rec.busy && !rec.err && liveOn() ? tripView(rec.items) : null;
+  if (!v || v.kind !== "main" || !v.r || v.r.mode === "arrive" || !v.r.day) return null;
+  const n = seoulNow();
+  if (v.r.day.date !== n.date) return null;
+  const opts = v.opts.slice(0, 3).map(liveOpt), near = (m) => m >= -20 && m <= LV_NEAR;
+  return opts.some((o) => o.legs.length && near(minsTo(o.legs[0].bt, n.min))) ? { date: n.date, opts } : null;
+}
+const lvFresh = (rec) => !!(rec.lv && rec.lv.opts && Date.now() - rec.lv.at < LV_FADE);
+function lvOf(rec, i) {  // 카드 i의 실시간: undefined = 줄 없음, "wait" = 확인 중, null = 정보 없음, 아니면 값
+  if (!rec.lv) return liveReq(rec) ? "wait" : undefined;
+  return (lvFresh(rec) && rec.lv.opts[i]) || null;
+}
+function liveTimes(o, x) {  // (순수) 카드 머리의 출발·도착·분. 도착은 서버가 changed(3분 넘게 다름·환승 놓침·못 탐)일 때만 바꾸고 옛 값을 함께 (FR-18)
+  const out = { leave: o.leave_at, arrive: o.arrive_at, min: o.total_min, old: null };
+  if (!x || !(x.live || x.gone)) return out;
+  if (x.leave) out.leave = x.leave;
+  if (x.changed && x.arrive !== o.arrive_at) { out.old = o.arrive_at; out.arrive = x.arrive; }
+  if (out.arrive) { let d = toMin(out.arrive) - toMin(out.leave); if (d < 0) d += 1440; out.min = d; }
+  return out;
+}
+function liveRows(o, x, L, ago = 0) {  // (순수) 실시간 줄 — 많아야 둘 [{cls, txt, late, warn}] (FR-15, FR-16, FR-18). ago = 받은 뒤 지난 초
+  if (x === "wait") return [{ cls: "muted", txt: t("lv_wait", null, L) }];
+  const none = { cls: "muted", txt: t("lv_none", null, L) };
+  if (!x) return [none];
+  const buses = (o._legs || []).filter((g) => g.kind === "bus"), k = x.legs.findIndex(Boolean), out = [];
+  const left = (s) => Math.floor((s - ago) / 60);
+  if (x.gone) out.push({ cls: "warn", txt: "⚠ " + (x.gone.next ? t("lv_gone", x.gone.next, L) : t("lv_gone_none", null, L)) });
+  else if (k >= 0) {
+    const g = x.legs[k], n = left(g.in), route = buses[k] ? buses[k].route : "";
+    const row = { cls: "live", txt: n < 1 ? t("lv_bus_soon", { route }, L) : t("lv_bus", { route, n, left: Math.max(1, g.left) }, L) };
+    if (g.late !== null && g.late !== undefined) {
+      row.warn = g.late >= 3 || g.late <= -2;
+      row.late = g.late >= 3 ? t("lv_late", { n: g.late }, L) : g.late <= -2 ? t("lv_early", { n: -g.late }, L) : t("lv_ontime", null, L);
+    }
+    out.push(row);
+  }
+  const bad = x.xfers.find((f) => f.v !== "ok");
+  if (bad) out.push(liveXferRow(bad, L));
+  if (x.earlier && out.length < 2) out.push({ cls: "live", txt: t("lv_earlier", { n: Math.max(1, left(x.earlier.in)) }, L) });
+  return out.length ? out.slice(0, 2) : [none];
+}
+function liveXferRow(f, L) {  // 환승 경고 한 줄 (카드, '이 경로로 가기' 카드)
+  return f.v === "tight" ? { cls: "warn", txt: "⚠ " + t("lv_tight", { n: f.slack }, L) }
+    : { cls: "miss", txt: "⚠ " + (f.next ? t("lv_miss", f.next, L) : t("lv_miss_none", null, L)) };
+}
+function liveView(rec) {  // tripView + 카드마다 실시간 값(live)과 꼬리표(tags)
+  const v = tripView(rec.items);
+  if (!v) return null;
+  v.live = v.opts.map((o, i) => { const x = lvOf(rec, i); return x && x !== "wait" ? x : null; });
+  v.tags = optTags(v);
+  return v;
+}
+function cardTop(rec, v, i, L) {  // 경로 카드의 윗부분 (휴대폰 카드 줄 · PC 카드가 같이 씀) → {html, text: 읽는 프로그램용}
+  const o = v.opts[i], x = lvOf(rec, i), val = v.live[i], s = cardSummary(o, L, val), lv = leaveOf(o, v);
+  if (lv && val && val.leave) lv.leave = val.leave;  // FR-17: 'N분 뒤 출발'도 실시간으로
+  const rows = x === undefined ? [] : liveRows(o, x, L, rec.lv ? (Date.now() - rec.lv.at) / 1000 : 0);
+  const lvs = rows.map((r) => `<span class="lv ${r.cls}">${r.cls === "live" ? "<i></i>" : ""}${esc(r.txt)}${r.late ? ` · ${r.warn ? `<b>${esc(r.late)}</b>` : esc(r.late)}` : ""}</span>`).join("");
+  return { html: `${tagRow(v.tags[i], lv, L)}<div class="t">${s.head}</div><div class="sum">${s.sum}</div>${lvs ? `<div class="lvs">${lvs}</div>` : ""}`,
+           text: [...v.tags[i].map((k) => t(k, null, L)), s.text, s.sum.replace(/<[^>]*>/g, ""), ...rows.map((r) => r.txt + (r.late ? " · " + r.late : ""))].join(", ") };
+}
+function setCardTop(el, h) { if (el._h !== h.html) { el._h = h.html; el.innerHTML = h.html; } }
+function paintLive(rec, L = LANG) {  // FR-17: 떠 있는 카드의 윗부분만 고친다 (카드·초점·스크롤은 그대로)
+  const v = liveView(rec), el = msgEl(rec);
+  if (!v) return;
+  if (VIEW === "map" && rv && rv.rec === rec) {
+    const h0 = $("rvCards").offsetHeight, n = v.opts.length;
+    $("rvCards").querySelectorAll(".rv-card:not(.busy)").forEach((c, i) => {
+      if (!v.opts[i]) return;
+      const h = cardTop(rec, v, i, L);
+      setCardTop(c, h); c.setAttribute("aria-label", t("rv_card_label", { i: i + 1, n }, L) + ", " + h.text);
+    });
+    paintRvMore(L);
+    if (!go && !drag && $("rvCards").offsetHeight !== h0) refreshSheet();
+  }
+  if (el) el.querySelectorAll(".opt-head").forEach((c, i) => { if (v.opts[i]) setCardTop(c, cardTop(rec, v, i, L)); });
+}
+async function fetchLive(rec) {
+  const b = rec && !rec.lvBusy && liveReq(rec);
+  if (!b) return;
+  const first = !rec.lvAsked;
+  rec.lvBusy = true; rec.lvAsked = Date.now();
+  const d = await postLive({ ...b, first });
+  rec.lvBusy = false;
+  const was = !!(rec.lv && rec.lv.opts);
+  if (d && d.on) { rec.lv = { at: Date.now(), opts: d.opts }; if (!was && liveReorder(rec, d.order)) return; }
+  else if (!lvFresh(rec)) rec.lv = { at: Date.now(), opts: null };
+  paintLive(rec);
+}
+/* FR-19: 길찾기 결과에 실시간이 처음 붙을 때 한 번, 카드를 만지기 전이고 맨 앞이 바뀌면 순서를 바꾼다. Gemini 답은 바꾸지 않는다 (글과 카드의 번호가 어긋남) */
+function liveReorder(rec, order) {
+  const v = tripView(rec.items), n = v ? v.opts.length : 0;
+  if (rec.kind !== "route" || rec.touched || !order || !order[0] || order.length !== n || (rec.sel || 0) !== 0) return false;
+  v.r.options = order.map((i) => v.opts[i]); rec.lv.opts = order.map((i) => rec.lv.opts[i]);
+  rec.sel = rec.open = 0; rec.step = -1;
+  if (VIEW === "map" && rv && rv.rec === rec) renderRouteView();
+  const el = msgEl(rec);
+  if (el) RENDER[rec.kind](el, rec, LANG);
+  if (lastItems && lastItems.items === rec.items) { draw(rec.items, 0, LANG, userPanned); setPeekRoute(v.r.options[0], LANG); }
+  refreshSheet();
+  geoHint(t("lv_reordered"));
+  return true;
+}
+function liveSoon(rec) { if (!rec.lvAsked || Date.now() - rec.lvAsked >= LV_EVERY) fetchLive(rec); }  // 카드를 그린 바로 뒤
+function liveTick() {  // 30초마다·다시 보일 때: 지금 보이는 카드와 열린 정류장 카드만
+  if (document.hidden || !liveOn()) return;
+  if (stopCard && stopCard.data && Date.now() - (stopCard.lvAsked || 0) >= LV_EVERY) fetchStopLive(stopCard);
+  if (go) return;  // '이 경로로 가기' 화면은 goPoll이 따로
+  if (isMobile()) { if (VIEW === "map" && rv && rv.rec) { liveSoon(rv.rec); paintLive(rv.rec); } return; }
+  const box = $("msgs").getBoundingClientRect(), recs = [];
+  MSGS.forEach((rec, el) => {
+    const o = el.querySelector(".opts"), r = o && o.getBoundingClientRect();
+    if (r && r.bottom > box.top && r.top < box.bottom) recs.push(rec);
+  });
+  recs.slice(-2).forEach((rec) => { liveSoon(rec); if (rec.lv) paintLive(rec); });
+}
 function setPeekRoute(o, L) {  // 시트가 접혔을 때 지도에 그린 경로의 요약
   const el = $("peekRoute");
   if (!o) { el.hidden = true; el.textContent = ""; return; }
@@ -2627,6 +2866,7 @@ function paintSteps(rec) {  // 목록 강조를 다시 칠한다 (다시 그리�
 }
 function pickStep(rec, i, n) {  // FR-33: 다른 단계 → 그 구간, 같은 단계 다시 → 전체. 휴대폰은 시트가 전체면 반으로 (FR-31)
   rec.step = stepOf(rec) === n ? -1 : n;
+  rec.touched = true;
   stepHintSeen = true;
   try { localStorage.setItem("busStepHint", "done"); } catch (e) {}
   if (isMobile() && SHEET === "full") setSheet("half");
@@ -2640,19 +2880,21 @@ $("rvDetail").addEventListener("click", (e) => {  // 휴대폰 지도 화면의 
 });
 let cardSeq = 0;
 function optCards(rec, holder, L = LANG) {  // rec.items의 경로 카드. 고른 카드(sel)·펼친 카드(open)는 기록에 남겨 다시 그릴 때 그대로 (FR-63)
-  const v = tripView(rec.items);
+  const v = liveView(rec);
   if (!v) return null;
   const wrap = document.createElement("div"); wrap.className = "opts";
   if (v.kind === "next") wrap.insertAdjacentHTML("beforeend", `<div class="opts-head">${esc(t("route_next_day", { day: whenDay(v.day.date, L) }, L))}</div>`);
-  const sel = Math.min(rec.sel || 0, v.opts.length - 1), tags = optTags(v);  // v2.5.1 FR-9: 꼬리표
+  const sel = Math.min(rec.sel || 0, v.opts.length - 1);  // v2.5.1 FR-9: 꼬리표, v2.6.1: 실시간 줄 — cardTop
   v.opts.forEach((o, i) => {
-    const id = "opt" + (++cardSeq), s = cardSummary(o, L), open = rec.open === i;
+    const id = "opt" + (++cardSeq), h = cardTop(rec, v, i, L), open = rec.open === i;
     const card = document.createElement("div"); card.className = "opt" + (i === sel ? " sel" : "") + (open ? " open" : "");
-    card.innerHTML = `<button type="button" class="opt-head" aria-expanded="${open}" aria-controls="${id}">${tagRow(tags[i], leaveOf(o, v), L)}<div class="t">${s.head}</div><div class="sum">${s.sum}</div></button>
+    card.innerHTML = `<button type="button" class="opt-head" aria-expanded="${open}" aria-controls="${id}">${h.html}</button>
       <div class="opt-body" id="${id}"><button type="button" class="gobtn">${esc(t("go_btn", null, L))} ›</button>${stepList(o, L, i === sel ? stepOf(rec) : -1, i, v.r)}${fareLine(o.fare, L)}
       <button type="button" class="mapshow">${esc(t("map_show", null, L))}</button></div>`;
     const head = card.querySelector(".opt-head");
+    head._h = h.html;
     head.onclick = () => {
+      rec.touched = true;  // v2.6.1 FR-19: 만진 뒤로는 실시간이 순서를 바꾸지 않는다
       if (card.classList.contains("open")) {  // 펼친 카드를 다시 누르면 접기만 (선택·고른 단계는 그대로)
         card.classList.remove("open"); head.setAttribute("aria-expanded", "false"); rec.open = -1; return;
       }
@@ -2677,6 +2919,7 @@ function optCards(rec, holder, L = LANG) {  // rec.items의 경로 카드. 고�
     wrap.appendChild(card);
   });
   holder.appendChild(wrap);
+  liveSoon(rec);
   return v.opts[sel];
 }
 /* 공개용 모드: 저장 안내, 답 평가 */
@@ -2910,7 +3153,7 @@ function renderRouteView(L = LANG) {
       return;
     }
   }
-  const items = rec.items, v = tripView(items), k = mapKind(items);
+  const items = rec.items, v = liveView(rec), k = mapKind(items);
   if (src === "search") {  // 결과 요약: 경로가 있으면 첫 줄, 없으면 모두 (걷기만은 카드가 그 글)
     const ls = routeLines(rec.d.result, rec.d.when || { mode: "now" }, L);
     if (v && v.kind === "main") line(ls[0]); else if (k !== "walk") ls.forEach((s, i) => line(s, i ? "muted" : ""));
@@ -2927,15 +3170,13 @@ function renderRouteView(L = LANG) {
     const n = v.opts.length, sel = Math.min(rec.sel || 0, n - 1);
     rec.sel = sel;
     cards.setAttribute("aria-label", t("rv_open", { n }, L).replace(/^\S+\s/, ""));
-    const tags = optTags(v);  // v2.5.1 FR-9
     v.opts.forEach((o, i) => {
-      const s = cardSummary(o, L), c = document.createElement("button");
+      const h = cardTop(rec, v, i, L), c = document.createElement("button");
       c.type = "button"; c.className = "rv-card" + (i === sel ? " sel" : "");
       if (i === sel) c.setAttribute("aria-current", "true");
-      c.innerHTML = `${tagRow(tags[i], leaveOf(o, v), L)}<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
+      setCardTop(c, h);
       // v2.5.1 FR-11: 읽는 프로그램이 카드 글도 읽게 ("경로 1/3"만이 아니라)
-      c.setAttribute("aria-label", [t("rv_card_label", { i: i + 1, n }, L), ...tags[i].map((k) => t(k, null, L)),
-                                    c.querySelector(".t").textContent, c.querySelector(".sum").textContent].join(", "));
+      c.setAttribute("aria-label", t("rv_card_label", { i: i + 1, n }, L) + ", " + h.text);
       c.onclick = () => rvCardTap(i);
       cards.appendChild(c);
     });
@@ -2947,6 +3188,7 @@ function renderRouteView(L = LANG) {
     });
     requestAnimationFrame(() => centerCard(false));
     $("rvGo").hidden = false;
+    liveSoon(rec);  // v2.6.1 FR-14
   } else if (k === "walk") {  // 가까워 걷기만: 카드 한 장 (FR-28)
     const r = src === "search" ? rec.d.result : walkItem(items).result;
     cards.innerHTML = `<button type="button" class="rv-card sel"><div class="t">🚶 ${esc(walkText(r, L) || t("rv_open_walk", null, L).replace(/^\S+\s/, ""))}</div></button>`;
@@ -2961,6 +3203,7 @@ function renderRouteView(L = LANG) {
 /* v2.3.2 FR-10 ~ 11: 경로 카드를 누르면 자세히. 다른 카드 → 그 경로 + 시트 반, 고른 카드 → 접힘 ↔ 반 */
 function rvCardTap(i) {
   if (!isMobile() || !rv) return;
+  if (rv.rec) rv.rec.touched = true;
   const rec = rv.rec, sel = rec ? rec.sel || 0 : 0;
   if (i !== sel) { rvSelect(i, true); setSheet("half"); }
   else setSheet(SHEET === "peek" ? "half" : "peek");
@@ -3037,12 +3280,13 @@ function rvSettle() {
   rvTarget = null;
   if (best !== (rv.rec.sel || 0)) rvSelect(best, false);
 }
+$("rvCards").addEventListener("pointerdown", () => { if (rv && rv.rec) rv.rec.touched = true; }, { passive: true });  // v2.6.1 FR-19
 $("rvCards").addEventListener("scroll", () => { clearTimeout(rvTimer); rvTimer = setTimeout(rvSettle, 90); }, { passive: true });
 if ("onscrollend" in window) $("rvCards").addEventListener("scrollend", () => { clearTimeout(rvTimer); rvSettle(); });
 
 /* ---------- v2.5.2 '다음 할 일' 화면 (tasks/prd-next-card-alight-alert-v2.5.2.md 4-1 ~ 4-7) ----------
    경로 카드(휴대폰 카드 줄 아래·PC 펼친 카드)의 '이 경로로 가기' → 다음 할 일 카드 · 진행 막대 · 줄 그림 '지금' · 지도가 지금 단계를 따라감.
-   시각은 시간표 기준이고 tripClock() 한 곳에서만 꺼낸다 (실시간 단계에서 바꿀 자리) */
+   시각은 tripClock() 한 곳에서만 꺼내고, 실시간이 있으면 liveClock()이 그 위에 얹는다 (v2.6.1) */
 function tripClock(o) {  // FR-13: 카드·막대·줄 그림 '지금'의 시각. 실시간 단계: source를 "live"로, boardT·alightT를 도착 예정 시각으로 바꿔 돌려주면 된다
   const legs = (o && o._legs) || [];
   if (!legs.length || !o.leave_at || !o.arrive_at) return null;
@@ -3062,6 +3306,22 @@ function tripClock(o) {  // FR-13: 카드·막대·줄 그림 '지금'의 시각
   if (!k) return null;
   segs.push({ kind: "end" });
   return { source: "timetable", leave: o.leave_at, arrive: o.arrive_at, segs };
+}
+/* v2.6.1 FR-29 (순수 함수): 시간표 시각 c 위에 실시간을 얹는다. T = {버스 차례 k: {b: 타는 때, a: 내리는 때}} (그날 0시부터 분, 아는 것만).
+   left = 이미 나선 때(분): 버스가 더 늦어져도 '나서기 전'으로 돌아가지 않게. 나머지 계산(nextAction·goState)은 시각만 바뀌어 그대로 맞는다 */
+function liveClock(c, T, left = null) {
+  if (!c || !T || !Object.keys(T).length) return c;
+  const hm = (m) => hhmm(((Math.round(m) % 1440) + 1440) % 1440), buses = c.segs.filter((s) => s.kind === "bus"), last = buses[buses.length - 1], end = c.segs[c.segs.length - 2];
+  const segs = c.segs.map((s) => (s.kind === "bus" && T[s.k] ? { ...s, boardT: hm(T[s.k].b), alightT: hm(T[s.k].a), boardEst: false, alightEst: false } : s));
+  let leave = c.leave, arrive = c.arrive;
+  if (T[0]) {
+    const w = c.segs[0].kind === "walk" ? c.segs[0].walkMin : 0, off = clockOff(c, buses[0].boardT), late = -minsTo(buses[0].boardT, T[0].b);
+    let m = late >= 3 ? T[0].b - w - 2 : Math.min(T[0].b - late - off, T[0].b - w);  // 늦으면 2분 여유를 두고 늦게 나서도 됨 (서버 live_option과 같은 식)
+    if (left !== null) m = Math.min(m, left);
+    leave = hm(m);
+  }
+  if (T[last.k]) arrive = hm(T[last.k].a + (end.kind === "walk" && end.last ? end.walkMin : 0));
+  return { ...c, source: "live", leave, arrive, segs };
 }
 function clockOff(c, s) { let d = toMin(s) - toMin(c.leave); if (d < -60) d += 1440; return d; }  // 그 경로의 시각 → 출발부터 몇 분 (자정 넘김)
 /* FR-16 ~ 19 (순수 함수): x = 지금이 출발부터 몇 분(전이면 음수) → { phase, cur(막대 칸), wait, n(지도 단계 = _legs 번호), main, sub }.
@@ -3097,7 +3357,7 @@ function nextAction(c, x) {
 /* FR-15 (순수 함수, now = seoulNow()): 오늘이고 출발 3시간 전 ~ 도착 10분 뒤면 남은 시간(count), 아니면 계획(plan).
    도착 기준 경로도 count (사용자가 골라 들어온 화면). note: 오늘인데 시간 창 밖이면 그 까닭 */
 function goState(v, o, now) {
-  const c = tripClock(o), date = (v.kind === "next" ? v.day && v.day.date : v.r && v.r.day && v.r.day.date) || null;
+  const c = v.clock || tripClock(o), date = (v.kind === "next" ? v.day && v.day.date : v.r && v.r.day && v.r.day.date) || null;
   const st = { mode: "plan", c, date, act: null, note: null };
   if (!c || !date || date !== now.date) return st;
   let x = now.min - toMin(c.leave);
@@ -3134,8 +3394,31 @@ function alertNote(L) {  // FR-33 상태 줄 아래 작은 글: 화면 유지 �
   if (a.gps === "rough") return [t("al_rough", { m: a.acc }, L), true];
   return [t("al_keep", null, L), false];
 }
+const GO_BUS = `<svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M6 3h12a3 3 0 0 1 3 3v10a2.5 2.5 0 0 1-2 2.45V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1.5H8V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-1.55A2.5 2.5 0 0 1 3 16V6a3 3 0 0 1 3-3zm-.5 4v5h13V7a1 1 0 0 0-1-1h-11a1 1 0 0 0-1 1zM7 14a1.25 1.25 0 1 0 0 2.5A1.25 1.25 0 0 0 7 14zm10 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5z"/></svg>`;
+function nowBus(c, a) {  // 지금 단계의 버스: 타기 전이면 탈 버스, 타는 중이면 탄 버스. 마지막 걷기·도착이면 null
+  if (!c || !a) return null;
+  if (a.phase === "wait" || a.phase === "ride") return c.segs[a.cur];
+  if (a.phase === "before" || a.phase === "walk") return c.segs.find((s) => s.kind === "bus");
+  return a.phase === "xfer" ? c.segs[a.cur + 1] : null;
+}
+function nxNum(n, est, L) {  // 오른쪽 큰 숫자: 4분 · 곧 · 1시간 5분 (추정 시각이면 '약')
+  if (n < 1) return t("nx_soon", null, L);
+  return n < 60 ? t("walk_min_t", { min: est ? t("about_n", { n }, L) : n }, L) : t("nx_h_m", { h: Math.floor(n / 60), m: n % 60 }, L);
+}
+function nextTopHtml(b, a, tk, say, sub, L) {  // v2.6.1 FR-27: 버스 그림 · 탈 곳 → 내릴 곳 · 다음 정류장 | 큰 분 · 시각
+  const ride = a.phase === "ride", lb = tk && tk.k === b.k && goFresh(tk) && tk.bus && (ride || tk.b === null) ? tk.bus : null, subs = [];
+  if (sub && !ride) subs.push(sub);  // 걷기·환승 걷기 안내
+  if (lb && !ride) subs.push(t("lv_coming", { route: b.route, n: Math.max(1, lb.left) }, L));  // 어디쯤인지는 지도의 버스 이름표 (1-8)
+  else if (ride) subs.push(sub);  // 탄 뒤에는 내릴 시각만 (1-8)
+  else if (!subs.length) subs.push(t("go_pill", { route: b.route, dir: goDir(b, L) }, L));
+  const est = ride ? b.alightEst : b.boardEst, time = ride ? b.alightT : b.boardT;
+  const n = lb && !ride && lb.in !== null ? Math.max(0, Math.floor((lb.in - (Date.now() - tk.at) / 1000) / 60)) : a.main.n, num = nxNum(n, est, L);
+  return `<div class="nx-top"><span class="nx-bus" style="--c:${COLORS[b.k % COLORS.length]}" aria-hidden="true">${GO_BUS}</span>`
+    + `<div class="nx-tx"><div class="nx-main">${esc(t("nx_from_to", { from: nmShort(b.board, L), to: nmShort(b.alight, L) }, L))}</div>${subs.map((x) => `<div class="nx-sub">${esc(x)}</div>`).join("")}</div>`
+    + `<div class="nx-num"><b${num.length > 5 ? ' class="long"' : ""}>${esc(num)}</b><small>${esc(est ? t("time_est", { t: time }, L) : time)}</small></div></div>`;
+}
 function nextCardHtml(st, v, o, L) {
-  const c = st.c, a = st.act;
+  const c = st.c, a = st.act, b0 = st.mode === "count" ? nowBus(c, a) : null, tk = go.tk;
   let main, sub = "";
   if (st.mode === "count") {
     main = t(a.main.key, { ...nxVars(a.main, L), dest: nxDest(v, L) }, L);
@@ -3153,24 +3436,59 @@ function nextCardHtml(st, v, o, L) {
     al = `<div class="nx-alon"><div>🔔 ${esc(t("al_on", null, L))} · ${esc(t("al_status", { stop: nmShort(p.alight, L) }, L))}`
       + `<small${warn ? ' class="warn"' : ""}>${esc(note)}</small></div><button type="button" class="nx-aloff">${esc(t("al_off", null, L))}</button></div>`;
   } else if (isMobile() && alertPlan(o).length) btn = `<button type="button" class="nx-albtn">🔔 ${esc(t("al_btn", null, L))}</button>`;  // FR-28: 휴대폰만
-  return `<div class="nx-main">${esc(main)}</div>${sub ? `<div class="nx-sub">${esc(sub)}</div>` : ""}${c ? nxBar(c, st, L) : ""}${al}`
-    + `<div class="nx-foot"><span class="nx-basis">${esc(t("nx_basis", null, L))}</span>${btn}</div>`;  // FR-24: '시간표 기준'은 늘
+  go.say = main;  // 읽는 프로그램이 단계가 바뀔 때 읽을 한 문장 (v2.5.2 첫 줄 글 그대로)
+  const on = !!b0 && !!tk && tk.k === b0.k && goFresh(tk), x = on && tk.xfer && tk.xfer.v !== "ok" ? liveXferRow(tk.xfer, L) : null;
+  const missed = a && a.phase === "ride" && tk && tk.passedMs && Date.now() - tk.passedMs < GO_MISSED;  // FR-31
+  return (b0 ? nextTopHtml(b0, a, tk, main, sub, L) : `<div class="nx-main">${esc(main)}</div>${sub ? `<div class="nx-sub">${esc(sub)}</div>` : ""}`)
+    + `${c ? nxBar(c, st, L) : ""}${x ? `<div class="nx-warn ${x.cls}">${esc(x.txt)}</div>` : ""}${al}`
+    + `<div class="nx-foot"><span class="nx-basis"></span>${on && tk.bus.low ? `<span class="nx-low">${esc(t("lv_low", null, L))}</span>` : ""}`
+    + `${missed || btn ? `<span class="nx-btns">${missed ? `<button type="button" class="nx-missed">${esc(t("lv_missed", null, L))}</button>` : ""}${btn}</span>` : ""}</div>`;  // 기준 글은 paintBasis가 (몇 초 전인지가 늘 바뀜)
 }
-function setNxH() {  // 휴대폰: 카드 높이만큼 위쪽 안내 한 줄을 내린다 (FR-9)
-  const el = $("nextCard"), h = isMobile() && go && !el.hidden ? el.offsetHeight : 0;
+function paintBasis(L = LANG) {  // FR-24, v2.6.1 FR-25, FR-30: '시간표 기준' / '실시간 · 35초 전' / '실시간이 잠시 끊겼어요 · 2분 전'
+  const el = go && $("nextCard").querySelector(".nx-basis");
+  if (!el) return;
+  const st = go.state, b = st && st.mode === "count" ? nowBus(st.c, st.act) : null, tk = go.tk;
+  let s = t("nx_basis", null, L), cls = "";
+  if (b && tk && tk.k === b.k && tk.bus && goFresh(tk)) {
+    const ms = Date.now() - tk.at, sec = tk.age + ms / 1000;
+    if (ms >= LV_FADE) { s = t("lv_lost", { m: Math.floor(ms / 60000) }, L); cls = " lost"; }
+    else { s = sec < 60 ? t("lv_basis", { s: Math.max(5, Math.floor(sec / 5) * 5) }, L) : t("lv_basis_min", { m: Math.floor(sec / 60) }, L); cls = " live"; }
+  }
+  if (el.dataset.s === s + cls) return;
+  el.dataset.s = s + cls; el.className = "nx-basis" + cls;
+  el.innerHTML = (cls === " live" ? "<i></i>" : "") + esc(s);
+}
+function paintGoSum(v, o, L) {  // 경로 요약의 출발·도착도 카드와 같은 실시간 시각으로 (도착은 3분 넘게 달라졌을 때만 새 시각 + 옛 시각 취소선, 경로 카드와 같게)
+  const c = go.state.c, lv = c && c.source === "live", s = cardSummary(o, L, lv ? { live: true, leave: c.leave, arrive: c.arrive, changed: Math.abs(minsTo(c.arrive, toMin(o.arrive_at))) >= 3 } : null);
+  const h = (v.kind === "next" ? `<div class="go-note">${esc(t("route_next_day", { day: whenDay(v.day.date, L) }, L))}</div>` : "") + `<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
+  if ($("goSum")._html !== h) { $("goSum").innerHTML = h; $("goSum")._html = h; }
+}
+function goDir(b, L) { const v = go && tripView(go.rec.items), o = v && v.opts[go.sel], g = o && (o._legs || [])[b.n]; return g && g.last ? nmShort(g.last, L) : nmShort(b.alight, L); }
+function renderGoTop(L = LANG) {  // v2.6.1 FR-26: 지도 위 노선 이름표 (지금 탈·탄 버스. 마지막 걷기·도착이면 경로 제목)
+  const st = go && go.state, c = st && st.c, b = c && (st.mode === "count" ? nowBus(c, st.act) : c.segs.find((s) => s.kind === "bus"));
+  const s = !go ? "" : b ? t("go_pill", { route: b.route, dir: goDir(b, L) }, L) : routeTitle(go.src, go.rec, L);
+  if ($("goPill").textContent !== s) $("goPill").textContent = s;
+}
+function setNxH() {  // 휴대폰: 지도 위 줄(‹·노선 이름표) 높이만큼 위쪽 안내 한 줄을 내린다 (v2.5.2 FR-9, v2.6.1 FR-27)
+  const h = isMobile() && go ? $("goTop").offsetHeight : 0;
   app.style.setProperty("--nx-h", (h ? h + 8 : 0) + "px");
 }
 function renderNextCard(L = LANG) {
   const el = $("nextCard"), v = go && tripView(go.rec.items), o = v && v.opts[Math.min(go.sel, v.opts.length - 1)];
   if (!o) { el.hidden = true; el.textContent = ""; el._html = ""; setNxH(); return; }
-  const st = goState(v, o, seoulNow()), ph = st.mode === "count" ? st.act.phase : "plan";
+  const now = seoulNow(), c0 = tripClock(o);
+  v.clock = liveClock(c0, goTimes(now.min), go.left);  // v2.6.1 FR-29
+  const st = goState(v, o, now), ph = st.mode === "count" ? st.act.phase : "plan";
   go.state = st;
-  const html = nextCardHtml(st, v, o, L);
+  if (st.mode === "count" && ph !== "before" && go.left === null) go.left = now.min + minsTo(st.c.leave, now.min);  // 나섰다: 그 뒤로 버스가 늦어져도 '나서기 전'으로 돌아가지 않음
+  const html = nextCardHtml(st, v, o, L), h0 = el.offsetHeight;
   if (html !== el._html) { el.innerHTML = html; el._html = html; }  // 위치가 올 때마다 같은 글로 다시 그리면 [끄기]를 누르는 손이 헛돈다
   el.hidden = false;
-  if (go.phase !== null && go.phase !== ph) $("nextLive").textContent = el.querySelector(".nx-main").textContent;  // FR-25: 단계가 바뀔 때만 읽음
+  paintBasis(L); renderGoTop(L); paintGoSum(v, o, L);
+  if (go.phase !== null && go.phase !== ph) $("nextLive").textContent = go.say;  // FR-25: 단계가 바뀔 때만 읽음
   go.phase = ph;
   setNxH();
+  if (isMobile() && VIEW === "map" && !drag && h0 && el.offsetHeight !== h0) refreshSheet();  // v2.6.1: 카드가 시트 안이라 줄 수가 바뀌면 접힘 높이도
 }
 function paintNow() {  // FR-27: 줄 그림의 지난 단계는 흐리게, 지금 단계에 '지금' 표 (클래스만, 다시 그리지 않음)
   const ol = go && $("goBody").querySelector("ol.tl");
@@ -3193,10 +3511,8 @@ function renderGo(L = LANG) {  // FR-7: 머리 줄 · (PC) 카드 · 경로 요�
   if (!go) return;
   const rec = go.rec, v = tripView(rec.items);
   if (!v) { goEnd(); return; }
-  const sel = Math.min(go.sel, v.opts.length - 1), o = v.opts[sel], s = cardSummary(o, L);
+  const sel = Math.min(go.sel, v.opts.length - 1), o = v.opts[sel];
   $("goTitle").textContent = routeTitle(go.src, rec, L);
-  $("goSum").innerHTML = (v.kind === "next" ? `<div class="go-note">${esc(t("route_next_day", { day: whenDay(v.day.date, L) }, L))}</div>` : "")
-    + `<div class="t">${s.head}</div><div class="sum">${s.sum}</div>`;
   const body = $("goBody");
   body.innerHTML = stepList(o, L, stepOf(rec), sel, v.r) + fareLine(o.fare, L);
   const m = document.createElement("div"); m.className = "meta";
@@ -3214,14 +3530,146 @@ function goFollow(force) {
   if (!o || stepGeo(o, n) < 0) n = -1;
   const key = a ? `${a.phase}:${a.cur}` : "plan";
   if (!force && key === go.followed) return;
-  go.followed = key; go.rec.step = n;
+  go.followed = key; go.rec.step = n; go.times = goTimeKey();
   draw(go.rec.items, go.sel, LANG, false, false, n);
+  go.n = n; go.pts = lastPts; drawBus(true);  // v2.6.1 FR-42
   paintSteps(go.rec);
+  if (!force && Date.now() - go.asked > 5000) goPoll(true);  // 단계가 바뀌면 바로 한 번
 }
-function paintGo() { if (go) { renderNextCard(); paintNow(); goFollow(false); } }  // 30초마다·다시 보일 때 (FR-25)
-function placeNextCard() {  // FR-9, FR-10: 휴대폰은 지도 위, PC는 '다음 할 일' 칸의 머리 줄 아래
+function paintGo() {  // 30초마다·다시 보일 때 (FR-25)
+  if (!go) return;
+  renderNextCard(); paintNow(); goFollow(false);
+  if (go && go.times !== goTimeKey()) { go.times = goTimeKey(); draw(go.rec.items, go.sel, LANG, true, false, stepOf(go.rec)); }  // v2.6.1: 이름표 시각만 (지도 자리는 그대로)
+  drawBus();
+}
+
+/* ---------- v2.6.1 따라가는 버스 (tasks/prd-realtime-bus-v2.6.1.md 4-4 ~ 4-6) ----------
+   go.tk = {k 몇 번째 버스, id 임의 번호, at 마지막 좋은 답(ms), age 그때 자료가 몇 초 묵었나, bus, path 막 지난 정류장 ~ 탈 곳의 좌표,
+            b 탈 곳을 지난 것을 처음 본 때(분) | null, passedMs, miss, xfer 이어 타기 판정}, go.hist = 끝난 버스의 실제 시각. 아무것도 저장하지 않는다 */
+const GO_MISSED = 180000;  // [못 탔어요]를 보이는 동안(ms)
+const goFresh = (tk) => !!tk && !!tk.at && Date.now() - tk.at < LV_DROP;
+const newTk = (k) => ({ k, id: null, at: 0, age: 0, bus: null, path: [], b: null, passedMs: 0, miss: 0, xfer: null });
+function goTimes(now) {  // 아는 실제·실시간 시각 {k: {b, a}} (분) → liveClock
+  const T = { ...go.hist }, tk = go.tk, at = (s) => now + minsTo(s, now);
+  if (!tk || !tk.bus) return T;
+  const g = go.legs[tk.k], ride = -minsTo(g.bt, toMin(g.at)), ok = goFresh(tk), x = tk.xfer, nx = go.legs[tk.k + 1];
+  if (tk.b !== null) T[tk.k] = { b: tk.b, a: Math.max(tk.bus.eta_as ? at(tk.bus.eta_as) : tk.b + ride, ok ? now + 1 : tk.b + 1) };  // 내릴 곳을 지나기 전에는 '타는 중'
+  else if (ok && tk.bus.eta) {  // 그 버스가 지나기 전에는 타는 때가 늘 지금보다 뒤 (FR-29)
+    const b = Math.max(at(tk.bus.eta), now + 1);
+    T[tk.k] = { b, a: Math.max(b + 1, tk.bus.eta_as ? at(tk.bus.eta_as) : b + ride) };
+  } else return T;
+  if (nx && x && x.board && (x.v === "miss" || ok)) { const b = at(x.board); T[tk.k + 1] = { b, a: b - minsTo(nx.bt, toMin(nx.at)) }; }
+  return T;
+}
+function goNextLeg(now) {  // 내릴 곳을 지났거나 시간표상 내릴 때가 지난 버스는 끝 → 다음 버스를 따라간다
+  const st = go.state, segs = st && st.c ? st.c.segs.filter((s) => s.kind === "bus") : [];
+  while (go.k < go.legs.length) {
+    const tk = go.tk, done = tk && tk.k === go.k && tk.bus && tk.bus.done;
+    if (!done && !(segs[go.k] && minsTo(segs[go.k].alightT, now) <= 0 && !(tk && tk.k === go.k && tk.b !== null && goFresh(tk)))) break;
+    const T = goTimes(now), x = tk && tk.k === go.k ? tk.xfer : null, nx = go.legs[go.k + 1];
+    go.hist = T;
+    if (done) go.hist[go.k] = { b: T[go.k] ? T[go.k].b : now, a: now };
+    if (nx && x && x.v === "miss" && x.next) { const ride = -minsTo(nx.bt, toMin(nx.at)); go.legs[go.k + 1] = { ...nx, bt: x.next.time, at: hhmm((toMin(x.next.time) + ride) % 1440) }; }
+    go.k++; go.tk = null;
+  }
+}
+async function goPoll(force = false) {  // 따라가는 버스의 새 자리 (25초마다, 단계가 바뀌면 바로). 계획 모양이면 부르지 않는다
+  if (!go || go.busy || document.hidden || !liveOn() || !go.state || go.state.mode !== "count") return;
+  if (!force && Date.now() - go.asked < LV_EVERY) return;
+  const me = go, now = seoulNow(), a = go.state.act, k0 = go.k;
+  goNextLeg(now.min);
+  if (go.k !== k0) paintGo();
+  const g = go.legs[go.k], tk = go.tk && go.tk.k === go.k ? go.tk : null;
+  if (!g || (!(tk && tk.id) && minsTo(g.bt, now.min) > LV_NEAR)) return;
+  const w = go.state.c.segs[0], walk = go.k || w.kind !== "walk" ? 0 : a.phase === "before" ? w.walkMin : a.phase === "walk" ? Math.max(0, w.walkMin + minsTo(go.state.c.leave, now.min)) : 0;
+  const body = { date: now.date, track: { ...g, walk: Math.round(walk), ...(tk && tk.id ? { id: tk.id } : {}), ...(go.legs[go.k + 1] ? { next: go.legs[go.k + 1] } : {}) } };
+  go.busy = true; go.asked = Date.now();
+  const d = await postLive(body);
+  if (go !== me) return;
+  go.busy = false;
+  goGot(d);
+}
+function goGot(d) {
+  let tk = go.tk && go.tk.k === go.k ? go.tk : null;
+  if (d && d.on && d.bus) {
+    const b = d.bus, ms = Date.now();
+    if (!tk || (tk.id && tk.id !== b.id)) tk = go.tk = newTk(go.k);
+    Object.assign(tk, { id: b.id, at: ms, age: Math.max(0, (Date.parse(d.now) - Date.parse(d.asof)) / 1000) || 0, bus: b, path: d.path || [], miss: 0, xfer: d.xfer || null });
+    if (b.passed && tk.b === null) { tk.b = seoulNow().min; tk.passedMs = ms; }
+    if (b.done) goNextLeg(seoulNow().min);
+  } else if (tk && d && d.on && ++tk.miss >= 2 && tk.b === null) tk.id = null;  // 그 차가 사라짐: 다음에는 다시 고른다
+  paintGo();
+}
+/* FR-40 ~ FR-42 (1-8): 기다리는 동안에만 탈 버스 한 대를 지도에. 타면 지운다 */
+const BUS_LV = 4, BUS_DOTS = 15;  // 버스에 맞출 때 이보다 더 확대하지 않음, 사이 정류장 점을 그리는 최대 수
+let busOv = null;  // { key, all: 지도에 올린 것, L: 이름표 }
+function busSpot(g) {  // (순수) → { k, at 버스 자리, way 버스 ~ 탈 곳, stop 가고 있는 정류장, left } | null
+  const a = g && g.state && g.state.mode === "count" ? g.state.act : null, b = a ? nowBus(g.state.c, a) : null, tk = g && g.tk;
+  if (!b || a.phase === "ride" || !tk || tk.k !== b.k || tk.b !== null || !goFresh(tk) || !tk.bus || tk.bus.passed || !tk.path.length) return null;
+  const p = tk.path, mid = tk.bus.i > 0 && p.length > 1;  // 아는 것은 두 정류장 사이라는 것까지 → 가운데. 첫 정류장이면 그 자리
+  const at = mid ? [(p[0][0] + p[1][0]) / 2, (p[0][1] + p[1][1]) / 2] : p[0];
+  return { k: b.k, route: b.route, at, way: [at, ...p.slice(1)], stop: tk.bus.next || "", left: Math.max(1, tk.bus.left) };
+}
+function removeBus() {
+  if (!busOv) return;
+  busOv.all.forEach((o) => o.setMap(null)); busOv = null;
+  schedulePlace();
+}
+function drawBus(refit = false) {  // 새 자리가 왔거나 단계가 바뀌었을 때, 5초마다(흐리게·지우기)
+  const x = map && go ? busSpot(go) : null;
+  if (!x) {
+    const had = !!busOv;
+    removeBus();
+    if (had && go && !busHold()) fit(go.pts);  // 끊겨서 지웠으면 그 단계로
+    return;
+  }
+  const key = [x.k, x.stop, x.left, ...x.at, LANG].join("|"), moved = !busOv || busOv.key !== key;
+  if (moved) {
+    removeBus();
+    const c = COLORS[x.k % COLORS.length], where = t("lv_where", { stop: nmShort(x.stop, LANG) }), all = [];
+    if (x.way.length > 1) all.push(new kakao.maps.Polyline({ map, path: x.way.map(LL), strokeWeight: 4, strokeColor: c, strokeOpacity: 0.7, strokeStyle: "shortdash", zIndex: 1 }));
+    const mids = x.way.slice(1, -1);
+    if (mids.length <= BUS_DOTS) mids.forEach((p) => {
+      const d = document.createElement("div"); d.className = "busdot"; d.style.setProperty("--c", c);
+      all.push(new kakao.maps.CustomOverlay({ map, position: LL(p), content: d, xAnchor: 0.5, yAnchor: 0.5, zIndex: 2 }));
+    });
+    const { ov, L } = makePin(x.at, x.stop ? esc(where) : null, "bus", c, { z: 6, pri: 0 });
+    L.r = 15; L.order = 1;
+    L.el.querySelector(".dot").innerHTML = GO_BUS;
+    L.el.setAttribute("role", "img"); L.el.setAttribute("aria-label", `${t("lv_coming", { route: x.route, n: x.left })}${x.stop ? " · " + where : ""}`);
+    all.push(ov);
+    busOv = { key, all, L };
+    schedulePlace();
+  }
+  busOv.L.el.classList.toggle("old", Date.now() - go.tk.at >= LV_FADE);  // FR-25
+  if ((moved || refit) && !busHold()) {  // FR-42: 버스 ~ 탈 곳. 걷는 단계가 함께 있으면 그 길도
+    const v = tripView(go.rec.items), s = v && go.n >= 0 ? (v.opts[go.sel]._legs || [])[go.n] : null;
+    const pts = s && s.kind !== "bus" ? [...go.pts, ...x.way] : [...x.way];  // 걷기는 walk_access·walk_transfer
+    pts.minLv = BUS_LV;
+    fit(pts);
+  }
+}
+function busHold() {  // 걸어가는 중이거나, 사용자가 지도를 옮겼거나 확대했거나 다른 단계를 골랐으면 그대로 둔다
+  return go.state.mode !== "count" || go.state.act.phase === "walk" || userPanned || stepOf(go.rec) !== go.n || map.getLevel() !== fitLv;
+}
+setInterval(() => {  // 5초마다: 분·기준 글, 25초가 지났으면 새 자리
+  if (!go || document.hidden || !go.state) return;
+  if (go.tk) { const f = go.followed; renderNextCard(); if (f !== (go.state.mode === "count" ? `${go.state.act.phase}:${go.state.act.cur}` : "plan")) paintGo(); else drawBus(); }
+  goPoll();
+}, 5000);
+function missedBus() {  // FR-31 [못 탔어요]: 그 탈 정류장에서 원래 목적지로, 지금 출발로 다시 찾는다 (알림은 다른 경로가 그려지며 꺼짐)
+  const tk = go && go.tk, v = tk && tripView(go.rec.items), o = v && v.opts[go.sel], rec = go && go.rec;
+  const g = o && (o._geo || []).filter((l) => l.kind === "bus")[tk.k], l = o && (o._legs || []).filter((x) => x.kind === "bus")[tk.k], D = v && v.r._geo.destination;
+  if (!g || !l || !D || routeBusy) return;
+  ep.from = stopEp([l.bs, l.board, g.board[0], g.board[1]]);
+  ep.to = rec.ctx && rec.ctx.to ? { ...rec.ctx.to } : { lat: D[0], lon: D[1], label: D[2] || t("nx_dest"), how: "search" };
+  when = { mode: "now" };
+  renderEp(); drawEps();
+  findRoute();
+}
+function placeNextCard() {  // FR-9, FR-10: 휴대폰은 '다음 할 일' 시트 맨 위 (v2.6.1 FR-27), PC는 머리 줄 아래
   const el = $("nextCard");
-  if (isMobile()) { if (el.parentElement !== $("mapwrap")) $("mapwrap").insertBefore(el, $("nextLive")); }
+  if (isMobile()) { if (el.nextElementSibling !== $("goHead")) $("goHead").before(el); }
   else if (el.previousElementSibling !== $("goHead")) $("goHead").after(el);
 }
 function goOpen(rec, i) {  // FR-3: 고른 경로 카드 → '다음 할 일' 화면
@@ -3235,7 +3683,9 @@ function goOpen(rec, i) {  // FR-3: 고른 경로 카드 → '다음 할 일' �
   if (mob && !(VIEW === "map" && rv && rv.rec === rec)) openRouteView(src, rec, msgEl(rec));  // 질문 모드 띠·대화 카드에서 (FR-5)
   closeCards(); closeMenu();
   if (panel !== "closed") setPanel("closed");  // 값은 그대로
-  go = { rec, sel: i, src, followed: null, state: null, phase: null };
+  rec.touched = true;
+  go = { rec, sel: i, src, followed: null, state: null, phase: null,
+         legs: liveOpt(v.opts[i]).legs, k: 0, tk: null, hist: {}, left: null, asked: 0, busy: false, say: "", times: "", n: -1, pts: [] };  // v2.6.1: 실시간
   app.dataset.go = "1";
   placeNextCard();
   renderGo();
@@ -3243,10 +3693,12 @@ function goOpen(rec, i) {  // FR-3: 고른 경로 카드 → '다음 할 일' �
   paintAlChip();
   if (mob) { setSheet("peek"); $("goBody").scrollTop = 0; }
   else { $("goView").scrollTop = 0; $("goBack").focus({ preventScroll: true }); }
+  goPoll(true);  // v2.6.1 FR-20
 }
 function goEnd() {  // 화면만 끝낸다 (지도·알림은 그대로 — 부르는 쪽이 정함)
   if (!go) return;
   go = null; delete app.dataset.go;
+  removeBus();
   const el = $("nextCard");
   el.hidden = true; el.textContent = ""; el._html = ""; setNxH();
   paintAlChip();
@@ -3268,15 +3720,16 @@ function goClose() {  // FR-4 '‹ 경로 목록': 휴대폰은 경로 카드 �
   const card = el && el.querySelectorAll(".opt")[sel];
   if (card) { $("msgs").scrollTop = Math.max(0, card.offsetTop - 60); card.querySelector(".opt-head").focus({ preventScroll: true }); }
 }
-$("goBack").onclick = goClose;
+$("goBack").onclick = $("goTopBack").onclick = goClose;
 $("rvGo").onclick = () => { if (rv && rv.rec) goOpen(rv.rec, rv.rec.sel || 0); };
 $("goBody").addEventListener("click", (e) => {  // 줄 그림의 단계를 누르면 지도에서 그 구간 (v2.4.1). 다음 단계가 될 때까지 지도는 따라가지 않음
   const b = e.target.closest(".stp");
-  if (b && go) pickStep(go.rec, go.sel, +b.dataset.n);
+  if (b && go) { pickStep(go.rec, go.sel, +b.dataset.n); drawBus(true); }
 });
 $("nextCard").addEventListener("click", (e) => {
   if (e.target.closest(".nx-albtn")) alertTap();
   else if (e.target.closest(".nx-aloff")) alertOff("user");
+  else if (e.target.closest(".nx-missed")) missedBus();
 });
 
 /* ---------- v2.5.2 내릴 곳 알림 (휴대폰, 4-8 ~ 4-11) ----------

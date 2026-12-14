@@ -7,6 +7,7 @@
 - when_of(x, now)          화면에서 정한 시각 검사 (v2.2.2 tasks/prd-questions-time-lang-v2.2.2.md 4-10절)
 - *_event(...)             events 표에 남길 값 (좌표·주소·검색어 없이)
 - alert_event(x)           v2.5.2 내릴 곳 알림 기록 검사 (허용 칸만, 위치 없이)
+- live_body(x), live(db, b) v2.6.1 실시간: 경로 카드 · 따라가는 버스 · 정류장 (tasks/prd-realtime-bus-v2.6.1.md FR-10)
 모두 Gemini를 부르지 않는다. 좌표·검색어는 찍지 않는다.
 """
 
@@ -30,6 +31,7 @@ ALERT_ACTS = {"on", "fire", "off"}  # v2.5.2: 내릴 곳 알림 기록 (위치 �
 ALERT_STAGES = {"prev", "at"}
 ALERT_WHY = {"user", "route", "denied", "done", "long"}
 LANGS = ("ko", "en", "zh", "ja")
+LIVE_OPTS, LIVE_LEGS = 3, 3   # v2.6.1: 한 번에 묻는 경로 카드·버스 단계 수
 WHEN_DAYS = 7        # v2.2.2: 오늘부터 7일 뒤까지
 WHEN_PAST_MIN = 10   # 이보다 더 지난 시각이면 past_time
 _ADDR: OrderedDict = OrderedDict()
@@ -291,3 +293,71 @@ def alert_event(x) -> dict:
             raise BadRequest("bad_request")
         out.update(why=x["why"], fired=_int_in(x.get("fired", 0), 0, 99))
     return out
+
+
+# ---------- v2.6.1 실시간 (tasks/prd-realtime-bus-v2.6.1.md 4-2, 4-9) ----------
+def _live_leg_in(x) -> dict:
+    """화면의 버스 단계 {route, bs, as, bt, at, xw?} 검사. 정류장 번호 9자리, 노선 번호, 시각 HH:MM."""
+    if not isinstance(x, dict):
+        raise BadRequest("bad_request")
+    g = {k: str(x.get(k) or "") for k in ("route", "bs", "as", "bt", "at")}
+    if not re.fullmatch(r"[0-9-]{1,8}", g["route"]) or any(not re.fullmatch(r"[0-9]{9}", g[k]) for k in ("bs", "as")) \
+            or any(not re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]", g[k]) for k in ("bt", "at")):
+        raise BadRequest("bad_request")
+    g["xw"] = _int_in(x.get("xw", 0), 0, 120)
+    return g
+
+
+def live_body(x) -> dict:
+    """POST /api/live 몸통 검사 → {kind: cards|track|stop, …}. 셋 중 하나만."""
+    if not isinstance(x, dict) or sum(k in x for k in ("opts", "track", "stop")) != 1:
+        raise BadRequest("bad_request")
+    if "stop" in x:
+        if not re.fullmatch(r"[0-9]{9}", str(x["stop"])):
+            raise BadRequest("bad_request")
+        return {"kind": "stop", "stop": str(x["stop"])}
+    date = str(x.get("date") or "")
+    if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", date):
+        raise BadRequest("bad_request")
+    if "track" in x:
+        tr = x["track"]
+        g = _live_leg_in(tr)
+        vid = tr.get("id")
+        if vid is not None and not re.fullmatch(r"[0-9]{9}-[0-9a-f]{8}", str(vid)):
+            raise BadRequest("bad_request")
+        nxt = _live_leg_in(tr["next"]) if tr.get("next") else None
+        return {"kind": "track", "date": date, "leg": g, "id": vid, "walk": _int_in(tr.get("walk", 0), 0, 180), "next": nxt}
+    opts = x["opts"]
+    if not isinstance(opts, list) or not 1 <= len(opts) <= LIVE_OPTS:
+        raise BadRequest("bad_request")
+    out = []
+    for o in opts:
+        legs = o.get("legs") if isinstance(o, dict) else None
+        if not isinstance(legs, list) or len(legs) > LIVE_LEGS:
+            raise BadRequest("bad_request")
+        out.append({"walk": _int_in(o.get("walk", 0), 0, 180), "egress": _int_in(o.get("egress", 0), 0, 180),
+                    "legs": [_live_leg_in(g) for g in legs]})
+    return {"kind": "cards", "date": date, "opts": out, "first": x.get("first") is True}
+
+
+def live(db, b: dict) -> dict:
+    """검사한 몸통 → 응답. 꺼짐·실패·범위 밖은 {on: false, why}. 없는 정류장은 no_stop. 차 번호·번호판은 어디에도 없다."""
+    if b["kind"] == "stop":
+        out = db.live_stop(b["stop"])
+        if out is None:
+            raise BadRequest("no_stop")
+        return out
+    if b["kind"] == "track":
+        return db.live_track(b["date"], b["leg"], b["id"], b["walk"], b["next"])
+    return db.live_options(b["date"], b["opts"])
+
+
+def live_event(out: dict) -> dict:
+    """실시간을 카드에 처음 붙일 때의 기록 (FR-37): 개수만 (정류장·노선·시각 없음). best_changed = 실시간으로 보면 1번 카드가 가장 좋지 않음."""
+    if not out.get("on"):
+        return {"on": False, "why": out.get("why")}
+    opts = [o for o in out["opts"] if o]
+    vs = [x["v"] for o in opts for x in o["xfers"]]
+    return {"on": True, "n_opts": len(opts), "n_legs": sum(len(o["legs"]) for o in opts), "n_first": sum(bool(o["legs"] and o["legs"][0]) for o in opts),
+            "n_live": sum(x is not None for o in opts for x in o["legs"]), "tight": vs.count("tight"), "miss": vs.count("miss"),
+            "best_changed": bool(out["order"] and out["order"][0] != 0), "gone": sum(o["gone"] is not None for o in opts), "earlier": sum(o["earlier"] is not None for o in opts)}

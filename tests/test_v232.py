@@ -387,7 +387,7 @@ def test_page_without_pick_mode_and_back_button():
     assert "fab-t" not in gps and 'data-i18n-aria="fab_gps"' in gps
     # ✕는 지도 영역 밖·길찾기 칸 뒤(칸보다 위에 그림), 지도를 만지면 초점 빼기에서 제외
     assert PAGE.index('id="routePanel"') < PAGE.index('id="mapClose"')
-    assert "#routePanel, #mapClose\")" in PAGE
+    assert "#routePanel, #mapClose, #goTop\")" in PAGE  # v2.6.1: #goTop
     assert '$("mapClose").onclick = () => backToChat(true);' in PAGE
 
 

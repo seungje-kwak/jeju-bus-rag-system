@@ -32,7 +32,7 @@ NEW_KEYS = {
     "rv_card_label", "rv_empty", "tour_1", "tour_2", "tour_3", "tour_step", "tour_next", "tour_skip", "tour_done", "meta_pub",
     "meta_when_pub", "lp_hint",
 }
-TOOL_NAMES = {t["name"] for t in A.TOOLS}
+TOOL_NAMES = {t["name"] for t in A.TOOLS + A.RT_TOOLS}  # v2.6.1: 실시간 도구도
 
 
 def test_version():

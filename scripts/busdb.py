@@ -3,6 +3,7 @@
 search_place · find_stations · nearby_stations · station_departures · route_info · route_times · plan_trip
 + v2.1: bus_fare(노선 요금) · bus_info(공식 이용 안내 검색), plan_trip 선택지마다 요금(fare)
 + v2.1.3: stop_list · stop_card (지도 정류장 버튼과 카드, 에이전트 도구 아님 — 화면이 바로 부름)
++ v2.6.1: live_options · live_track · live_stop (화면), live_arrivals · live_buses (에이전트) — 실시간 (realtime.py, BUS_REALTIME=1일 때만)
 
 확인용:
   python -I -X utf8 scripts/busdb.py find_stations name=제대병원
@@ -35,6 +36,7 @@ import fares as F  # noqa: E402
 import kakao  # noqa: E402
 import names as N  # noqa: E402  (v2.3.2 외국어 이름)
 import planner as P  # noqa: E402
+import realtime as RT  # noqa: E402  (v2.6.1 실시간)
 import walknet as W  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -60,6 +62,11 @@ TRANSFER_COST = 5  # 경로 정렬에서 환승 1회 = 5분
 ARRIVE_WINDOW = 240  # v2.2.2 도착 기준: 도착 시각 4시간 전부터 출발을 찾는다 (섬 끝에서 끝까지 3시간 남짓)
 DAY_START = 3 * 60   # 그날 운행의 시작으로 보는 시각 (경로 없음: 오늘 마지막 경로 찾기)
 NEXT_DAY_FROM = 4 * 60  # 경로 없음: 다음 날 이 시각 이후 첫 경로
+# v2.6.1 실시간 (tasks/prd-realtime-bus-v2.6.1.md 4-2)
+LIVE_WINDOW = 60                  # 이 시간(분) 안에 타는 버스에만 실시간을 붙인다
+LIVE_EARLY, LIVE_LATE = -10, 20   # 실시간 차를 시간표 회차에 맞추는 범위 (도착 예정 − 시간표, 분)
+LIVE_SHOW = 3                     # 도착이 이만큼(분) 달라져야 카드의 도착 시각을 바꾼다 (그 안쪽은 '제시간')
+LIVE_LEAVE_SPARE = 2              # 늦게 오는 버스에 맞춰 나설 때 남기는 여유 (분, 예측 오차 몫)
 _STOP_LOCK = threading.Lock()  # 정류장 카드용 미리 계산 (_stop_maps)을 한 번만
 HERE_WORDS = {"현재 위치", "현재위치", "내 위치", "내위치", "여기", "지금 위치", "current", "here"}
 
@@ -556,6 +563,250 @@ class BusDB:
                 "not_today": by_num(seen - today),
                 "no_timetable": by_num(everyone - seen),
                 "realtime": False}
+
+    # ---------- v2.6.1 실시간: 시간표 회차와 실시간 차 맞추기 (tasks/prd-realtime-bus-v2.6.1.md 4-2) ----------
+    def _live_trips(self, g: dict, di: dict) -> list[dict]:
+        """그날 g['route']번으로 bs에서 타 as에서 내리는 회차들 [{bt, at, est, trip, p, bi}], 타는 시각 차례.
+        g의 타는 시각(bt)과 같은 회차가 없으면(옛 답 등) 그 시각 하나를 더한다."""
+        net, want, best = self._day(di)["net"], norm_route(g["route"]), {}
+        for pi, i in net.stop_patterns.get(g["bs"], []):
+            p = net.patterns[pi]
+            j = next((k for k in range(i + 1, len(p.stops)) if p.stops[k] == g["as"]), None)
+            if j is None:
+                continue
+            for tr in p.trips:
+                if norm_route(tr.route_num) != want:
+                    continue
+                x = {"bt": tr.times[i], "at": tr.times[j], "est": bool(tr.est[i]), "trip": tr, "p": p, "bi": i}
+                old = best.get(tr.trip_id)  # 같은 정류장을 두 번 지나는 회차: 카드의 시각과 같은 쪽, 아니면 나중 쪽
+                if old is None or (old["bt"] != g["bt"] and (x["bt"] == g["bt"] or x["bt"] > old["bt"])):
+                    best[tr.trip_id] = x
+        out = list(best.values())
+        if not any(x["bt"] == g["bt"] for x in out):
+            out.append({"bt": g["bt"], "at": g["at"], "est": True, "trip": None, "p": None, "bi": None})
+        return sorted(out, key=lambda x: (x["bt"], x["at"]))
+
+    def _live_chain(self, rid: str, ord_: int, g: dict, trips: list[dict]) -> tuple[list, int, int] | None:
+        """변형 rid의 차가 bs를 지나 as까지 가는 정류장 줄 [(변형, 순번, 정류장)]과 bs·as의 자리. 그렇게 가지 않으면 None (FR-7).
+        왕복 회차(변형 둘이 이어짐)는 다음 변형까지 잇는다."""
+        seq = self._path_ids(rid)
+        b = ord_ - 1 if 0 < ord_ <= len(seq) and seq[ord_ - 1] == g["bs"] else next((i for i, s in enumerate(seq) if s == g["bs"]), None)
+        if b is None:
+            return None
+        chain = [(rid, i + 1, s) for i, s in enumerate(seq)]
+        a = next((i for i in range(b + 1, len(chain)) if chain[i][2] == g["as"]), None)
+        if a is None:
+            ids = next((t["trip"].route_ids for t in trips if t["trip"] and rid in t["trip"].route_ids[:-1]), None)
+            for nx in (ids[ids.index(rid) + 1:] if ids else []):
+                more = [(nx, i + 1, s) for i, s in enumerate(self._path_ids(nx))]
+                chain += more[1:] if more and chain[-1][2] == more[0][2] else more
+            a = next((i for i in range(b + 1, len(chain)) if chain[i][2] == g["as"]), None)
+            if a is None:
+                return None
+        return chain[:a + 1], b, a
+
+    def _live_leg(self, g: dict, di: dict, arrivals: list | None) -> dict:
+        """버스 단계 하나 → {trips, veh: [{eta, sec, left, a, chain, b, al}], match: {회차 자리: 차 자리}}. arrivals는 bs의 도착 줄."""
+        trips, want, veh = self._live_trips(g, di), norm_route(g["route"]), []
+        day0 = datetime.strptime(di["date"], "%Y-%m-%d")
+        for a in arrivals or []:
+            if norm_route(self.route_meta.get(a.route_id, {}).get("num", "")) != want:
+                continue
+            ch = self._live_chain(a.route_id, a.ord, g, trips)
+            if ch:
+                sec = int((a.eta - day0).total_seconds())
+                veh.append({"eta": sec // 60, "sec": sec, "left": a.left, "a": a, "chain": ch[0], "b": ch[1], "al": ch[2]})
+        veh.sort(key=lambda v: (v["eta"], v["left"]))
+        return {"trips": trips, "veh": veh, "match": live_match([v["eta"] for v in veh], [t["bt"] for t in trips])}
+
+    def live_options(self, date: str, opts: list[dict]) -> dict:
+        """경로 카드들의 실시간 (FR-10 ~ 13). opts: [{walk, egress, legs: [{route, bs, as, bt, at, xw}]}] (시각은 'HH:MM').
+        오늘이 아니거나 60분 안에 타는 버스가 없으면 {on: False, why: range}, 하나도 못 받으면 down."""
+        now = RT.clock()
+        if not RT.enabled():
+            return {"on": False, "why": "off"}
+        now_m = now.hour * 60 + now.minute
+        for o in opts:
+            for g in o["legs"]:
+                g["bt"], g["at"] = _near_min(g["bt"], now_m), _near_min(g["at"], now_m)
+        near = [o for o in opts if o["legs"] and o["legs"][0]["bt"] - now_m <= LIVE_WINDOW]
+        if date != now.date().isoformat() or not near:
+            return {"on": False, "why": "range"}
+        di = self.day_info(date)
+        stops = [g["bs"] for o in near for g in o["legs"] if g["bt"] - now_m <= LIVE_WINDOW]
+        got, _bad = RT.gather(RT.arrivals, stops)
+        if not got:
+            return {"on": False, "why": "down"}
+        out = []
+        for o in opts:
+            if not o["legs"] or o["legs"][0]["bt"] - now_m > LIVE_WINDOW:
+                out.append(None)
+                continue
+            legs = [self._live_leg(g, di, got.get(g["bs"]) if g["bt"] - now_m <= LIVE_WINDOW else None) for g in o["legs"]]
+            out.append(live_option(o, now_m * 60 + now.second, legs))
+        asof = max((a.calc for xs in got.values() for a in xs), default=now)
+        return {"on": True, "now": now.isoformat(timespec="seconds"), "asof": asof.isoformat(timespec="seconds"), "opts": out,
+                "order": live_order(opts, out)}
+
+    def live_track(self, date: str, g: dict, vid: str | None = None, walk: int = 0, nxt: dict | None = None) -> dict:
+        """따라가는 버스 한 대 (FR-20). g = {route, bs, as, bt, at, xw}, vid = 앞에 받은 차 번호(있으면 그 차).
+        nxt = 이어 탈 버스 단계 → xfer {slack, v, next, board: 탈 때} (내릴 때 + xw 걷기와 견줌, 실시간이 있으면 실시간으로).
+        bus: 지금 가고 있는 정류장(next)·남은 정류장·도착 예정, 탈 곳을 지났는지(passed), 내릴 곳까지 지났는지(done).
+        자리(i, bi, ai)는 이 응답의 줄 번호 (차가 같으면 늘 같음).
+        path: 막 지난 정류장부터 탈 곳까지의 [위도, 경도] (FR-40 지도의 버스). 탈 곳을 지나면 지도에 그리지 않으므로 주지 않는다."""
+        if not RT.enabled():
+            return {"on": False, "why": "off"}
+        now = RT.clock()
+        now_m = now.hour * 60 + now.minute
+        g = {**g, "bt": _near_min(g["bt"], now_m), "at": _near_min(g["at"], now_m)}
+        if date != now.date().isoformat() or (not vid and g["bt"] - now_m > LIVE_WINDOW):
+            return {"on": False, "why": "range"}
+        di = self.day_info(date)
+        rid0 = vid.split("-")[0] if vid else None
+        if rid0 and rid0 not in self.route_meta:
+            return {"on": True, "now": now.isoformat(timespec="seconds"), "asof": None, "bus": None}
+        if nxt:
+            nxt = {**nxt, "bt": _near_min(nxt["bt"], now_m), "at": _near_min(nxt["at"], now_m)}
+        near2 = bool(nxt) and nxt["bt"] - now_m <= LIVE_WINDOW  # 이어 탈 버스의 실시간은 탈 때가 60분 안일 때만
+        got, _bad = RT.gather(RT.arrivals, [g["bs"], g["as"]] + ([nxt["bs"]] if near2 else []))
+        leg = self._live_leg(g, di, got.get(g["bs"]))
+        pick = None
+        if vid:
+            pick = next((v for v in leg["veh"] if v["a"].id == vid), None)
+        else:
+            k = live_pick(leg, g)
+            if k in leg["match"]:
+                pick = leg["veh"][leg["match"][k]]
+            else:
+                pick = live_earlier(leg, k, now_m + walk, g["bt"])
+        if pick:
+            chain, b, al, rids = pick["chain"], pick["b"], pick["al"], [pick["a"].route_id]
+        elif vid:  # 탈 곳을 지난 차는 그 정류장의 도착 줄에 없다 → 위치에서 찾는다
+            ch = self._live_chain(rid0, 0, g, leg["trips"])
+            if not ch:
+                return {"on": True, "now": now.isoformat(timespec="seconds"), "asof": None, "bus": None}
+            (chain, b, al), rids = ch, list(dict.fromkeys(x[0] for x in ch[0]))
+        else:
+            why = {"on": False, "why": "down"} if not got else {"on": True, "now": now.isoformat(timespec="seconds"), "asof": None, "bus": None}
+            return why
+        pos, _bad = RT.gather(RT.positions, rids)
+        if not got and not pos:
+            return {"on": False, "why": "down"}
+        me, seen_at = None, None
+        for rid in rids:
+            xs, at = pos.get(rid, ([], None))
+            for x in xs:
+                # 왕복 회차로 변형이 바뀌면 번호판은 같지만 임의 번호가 달라진다 → 끝 네 자리로 잇는다
+                if (pick and x.tail == pick["a"].tail) or (not pick and (x.id == vid or RT.same_vehicle(vid, x))):
+                    me, seen_at = x, at
+        if me:
+            i = next((n for n, c in enumerate(chain) if c[0] == me.route_id and c[1] == me.ord), None)
+            if i is None:  # 이 줄(내릴 곳까지) 밖: 그 변형의 내릴 곳을 지났거나 아직 다른 구간
+                i = al + 1 if me.route_id == chain[al][0] and me.ord > chain[al][1] else None
+        else:
+            i = max(0, b - pick["left"] + 1) if pick else None
+        if i is None:
+            return {"on": True, "now": now.isoformat(timespec="seconds"), "asof": None, "bus": None}
+        tail = pick["a"].tail if pick else me.tail
+        to = next((a for a in got.get(g["as"]) or [] if a.tail == tail), None)  # 내릴 정류장의 도착 줄에 있는 같은 차
+        day0 = datetime.strptime(di["date"], "%Y-%m-%d")
+        mins = lambda t: int((t - day0).total_seconds() // 60)  # noqa: E731
+        ride = g["at"] - g["bt"]
+        eta = pick["eta"] if pick else None
+        eta_as = mins(to.eta) if to else (eta + ride if eta is not None else None)
+        calc = (to if i > b and to else pick["a"] if pick else None)
+        asof = calc.calc if calc else (seen_at or now)
+        st = lambda n: self.stations.get(chain[n][2]) if 0 <= n < len(chain) else None  # noqa: E731
+        nx = st(min(i, al))
+        bus = {"id": pick["a"].id if pick else vid, "i": i, "bi": b, "ai": al, "next": nx["name"] if nx else None,
+               "left": max(0, b - i + 1), "low": me.low if me else None,
+               "eta": _hm(eta), "eta_as": _hm(eta_as), "est_as": to is None,
+               "in": _left_sec(pick["a"].eta, now) if pick else None, "in_as": _left_sec(to.eta, now) if to else None,
+               "passed": i > b, "done": i > al}
+        out = {"on": True, "now": now.isoformat(timespec="seconds"), "asof": asof.isoformat(timespec="seconds"), "bus": bus}
+        if i <= b:
+            out["path"] = [[x["lat"], x["lon"]] for x in map(st, range(max(0, i - 1), b + 1)) if x]
+        if nxt and eta_as is not None:
+            L2 = self._live_leg(nxt, di, got.get(nxt["bs"]) if near2 else None)
+            x, k2 = live_xfer(nxt["route"], L2, live_pick(L2, nxt), (now_m if bus["done"] else eta_as) + g["xw"])
+            out["xfer"] = {**x, "board": None if k2 is None else _hm(live_board(L2, k2))}
+        return out
+
+    def live_stop(self, station_id: str, limit: int = 20) -> dict | None:
+        """정류장 카드의 실시간 (FR-32): 번호와 종점으로 묶어 이른 차례 [{route, dest, next, min, left}]. 없는 정류장이면 None."""
+        if not self.stations.get(station_id):
+            return None
+        if not RT.enabled():
+            return {"on": False, "why": "off"}
+        got, _bad = RT.gather(RT.arrivals, [station_id])
+        if not got:
+            return {"on": False, "why": "down"}
+        now, nm = RT.clock(), lambda s: self.stations.get(s, {}).get("name", "")
+        rows, seen = [], set()
+        for a in got[station_id]:
+            m = self.route_meta.get(a.route_id)
+            seq = self._path_ids(a.route_id)
+            i = a.ord - 1 if 0 < a.ord <= len(seq) and seq[a.ord - 1] == station_id else next((k for k, s in enumerate(seq) if s == station_id), None)
+            if not m or i is None or i >= len(seq) - 1:  # 이곳이 종점인 차는 탈 수 없다
+                continue
+            key = (m["num"], nm(seq[-1]))
+            if key in seen:
+                continue
+            seen.add(key)
+            rows.append({"route": m["num"], "dest": key[1], "next": nm(seq[i + 1]), "min": max(0, _left_sec(a.eta, now) // 60), "left": a.left})
+        asof = max((a.calc for a in got[station_id]), default=now)
+        return {"on": True, "now": now.isoformat(timespec="seconds"), "asof": asof.isoformat(timespec="seconds"), "rows": rows[:limit]}
+
+    # ---------- v2.6.1 실시간: 에이전트 도구 (agent._live()일 때만 부름, FR-33) ----------
+    def live_arrivals(self, station: str, route: str | None = None, limit: int = 8) -> dict:
+        """지금 그 정류장으로 오고 있는 차 (남은 분·정류장 수)."""
+        ids, name = self._resolve_for_route(station, norm_route(route)) if route else ([], "")
+        if not ids:
+            ids, name, _ = self._resolve_station(station)
+        if not ids:
+            return {"error": f"'{station}' 정류장을 찾지 못함"}
+        got, _bad = RT.gather(RT.arrivals, ids[:8])
+        now, rows = RT.clock(), []
+        nm = lambda s: self.stations.get(s, {}).get("name", "")  # noqa: E731
+        for sid, xs in got.items():
+            for a in xs:
+                m, seq = self.route_meta.get(a.route_id), self._path_ids(a.route_id)
+                i = next((k for k, s in enumerate(seq) if s == sid), None)
+                if not m or i is None or i >= len(seq) - 1 or (route and not _route_match(m["num"], norm_route(route))):
+                    continue
+                sec = _left_sec(a.eta, now)
+                rows.append((sec, {"route": m["num"], "toward": nm(seq[-1]), "next_stop": nm(seq[i + 1]), "stop": nm(sid),
+                                   "in_min": max(0, sec // 60), "arrive_at": f"{a.eta:%H:%M}", "stops_left": a.left}))
+        rows.sort(key=lambda x: x[0])
+        res = {"station": name, "source": "제주버스정보시스템 실시간 (예측값, 1분쯤 늦은 자료)", "now": f"{now:%H:%M}", "arrivals": [r for _, r in rows[:limit]],
+               "_geo": {"points": [[self.stations[x]["lat"], self.stations[x]["lon"], nm(x)] for x in ids if x in self.stations]}}
+        if not rows:
+            res["note"] = ("실시간 정보를 받지 못함 → 시간표(station_departures)로 안내" if not got else
+                           "지금 이 정류장으로 오고 있는 차가 실시간 정보에 없음 (아직 출발 전이거나 운행 종료) → 시간표(station_departures)로 안내")
+        return res
+
+    def live_buses(self, route: str) -> dict:
+        """그 노선 버스들이 지금 어느 정류장으로 가고 있는지."""
+        r = norm_route(route)
+        rids = [rid for rid, m in self.route_meta.items() if _route_match(m["num"], r) and m["use"] == "Y"]
+        if not rids:
+            return {"route": r, "error": "자료에 없는 노선 번호"}
+        got, _bad = RT.gather(RT.positions, rids[:16])
+        rows, pts = [], []
+        for rid, (xs, _at) in got.items():
+            seq = self._path_ids(rid)
+            for x in xs:
+                st = self.stations.get(seq[x.ord - 1]) if 0 < x.ord <= len(seq) else None
+                if not st:
+                    continue
+                last = self.stations.get(seq[-1], {}).get("name", "")
+                rows.append({"next_stop": st["name"], "toward": last, "stop_no": f"{x.ord}/{len(seq)}번째 정류장",
+                             **({"low_floor": x.low} if x.low is not None else {})})
+                pts.append([st["lat"], st["lon"], f"{r}번 → {last}"])
+        res = {"route": r, "source": "제주버스정보시스템 실시간 (정류장 단위 위치)", "buses": rows, "count": len(rows), "_geo": {"points": pts}}
+        if not rows:
+            res["note"] = "실시간 정보를 받지 못함 → 시간표로 안내" if not got else "지금 운행 중인 차가 실시간 정보에 없음 → 시간표(route_info)로 안내"
+        return res
 
     def route_info(self, route: str, date: str | None = None) -> dict:
         di = self.day_info(date)
@@ -1067,7 +1318,9 @@ class BusDB:
                              "board_time": hhmm(l["board_time"]), "board_est": bool(l["board_est"]),
                              "next": nm(l["next_stop"]), "last": nm(l["last_stop"]), "alight": nm(l["alight_stop"]),
                              "alight_time": hhmm(l["alight_time"]), "alight_est": bool(l["alight_est"]),
-                             "stops": l["n_stops"], "note": tr.notes or "", "g": gi})
+                             "stops": l["n_stops"], "note": tr.notes or "", "g": gi,
+                             # v2.6.1 FR-9: 탈 곳·내릴 곳 정류장 번호 (실시간 도착을 찾을 때. '_legs'라 Gemini에는 가지 않음)
+                             "bs": l["board_stop"], "as": l["alight_stop"]})
                 legs.append(f"{tr.route_num}번 탑승 {nm(l['board_stop'])} {hhmm(l['board_time'])}"
                             f"{'(추정)' if l['board_est'] else ''} (다음 정류장 {nm(l['next_stop'])}, 종점 {nm(l['last_stop'])} 방면)"
                             f" → {nm(l['alight_stop'])} {hhmm(l['alight_time'])}{'(추정)' if l['alight_est'] else ''} 하차"
@@ -1322,6 +1575,148 @@ def _route_match(have: str, want: str) -> bool:
     if have == want:
         return True
     return want == "43" and have.startswith("43-")
+
+
+# ---------- v2.6.1 실시간 계산 (순수 함수, tasks/prd-realtime-bus-v2.6.1.md 4-2. 시각은 그날 0시부터 분) ----------
+def _hm(m: int | None) -> str | None:
+    """분 → 'HH:MM' (자정 넘김 표시 없이, 화면과 주고받는 값)."""
+    return None if m is None else f"{int(m) // 60 % 24:02d}:{int(m) % 60:02d}"
+
+
+def _near_min(hm, now_m: int) -> int:
+    """'HH:MM' → 분. 지금보다 12시간 넘게 이르면 다음 날 (밤에 찾은 00:10 출발)."""
+    if isinstance(hm, int):
+        return hm
+    m = int(hm[:2]) * 60 + int(hm[3:5])
+    return m + 1440 if m < now_m - 720 else m
+
+
+def _left_sec(eta: datetime, now: datetime) -> int:
+    return int((eta - now).total_seconds())
+
+
+def live_match(etas: list[int], scheds: list[int]) -> dict[int, int]:
+    """실시간 차(도착 예정, 이른 차례)를 시간표 회차(이른 차례)에 → {회차 자리: 차 자리} (FR-8).
+    도착 예정 − 시간표가 LIVE_EARLY ~ LIVE_LATE분인 짝만. 앞차는 앞 회차에 (앞지르지 않는다고 봄), 짝을 되도록 많이,
+    그 안에서 차이의 합이 가장 작게. 같으면 이른 회차."""
+    n, m, skip = len(etas), len(scheds), 100
+    cost = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        cost[i][m] = skip + cost[i + 1][m]
+    how = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            d = etas[i] - scheds[j]
+            c = [(abs(d) + cost[i + 1][j + 1], 0)] if LIVE_EARLY <= d <= LIVE_LATE else []
+            c += [(cost[i][j + 1], 1), (skip + cost[i + 1][j], 2)]
+            cost[i][j], how[i][j] = min(c)
+    out, i, j = {}, 0, 0
+    while i < n and j < m:
+        w = how[i][j]
+        if w == 0:
+            out[j] = i
+        i, j = i + (w != 1), j + (w != 2)
+    return out
+
+
+def live_earlier(leg: dict, k: int, ready: float, board: int) -> dict | None:
+    """회차 k보다 앞 회차에 붙었거나 회차가 없는 차 가운데, 걸어가 탈 수 있고(ready 뒤) 3분 이상 빠른 가장 이른 차 (FR-13)."""
+    trip_of = {v: t for t, v in leg["match"].items()}
+    for n, v in enumerate(leg["veh"]):
+        if trip_of.get(n, -1) < k and ready <= v["eta"] <= board - 3:
+            return {**v, "k": trip_of.get(n)}
+    return None
+
+
+def live_board(leg: dict, k: int) -> int:
+    """회차 k가 탈 곳에 오는 때: 실시간 차가 붙었으면 도착 예정, 아니면 시간표."""
+    return leg["veh"][leg["match"][k]]["eta"] if k in leg["match"] else leg["trips"][k]["bt"]
+
+
+def live_later(leg: dict, k: int, need: int) -> int | None:
+    """회차 k 뒤에서 need(분)에 탈 수 있는 첫 회차."""
+    return next((n for n in range(k + 1, len(leg["trips"])) if live_board(leg, n) >= need), None)
+
+
+def live_pick(leg: dict, g: dict) -> int:
+    """시간표로 찾은 그 회차의 자리 (타는 때가 같은 것, 여럿이면 내리는 때가 가까운 것)."""
+    return min((i for i, t in enumerate(leg["trips"]) if t["bt"] == g["bt"]), key=lambda i: abs(leg["trips"][i]["at"] - g["at"]))
+
+
+def live_xfer(route: str, leg: dict, k: int, need: int, live: bool = True) -> tuple[dict, int | None]:
+    """이어 타기 (FR-12): need(내려서 걸어간 때) 뒤로 회차 k까지 몇 분 → ({slack, v: ok|tight|miss, next}, 탈 회차).
+    놓치면(miss) 그 뒤의 탈 수 있는 첫 회차로. live = 앞뒤에 실시간이 하나라도 있음 (없으면 시간표 그대로 ok)."""
+    slack = live_board(leg, k) - need
+    v = "ok" if slack >= P.TRANSFER_SLACK or not live else "tight" if slack >= 0 else "miss"
+    nx = None
+    if v == "miss":
+        k = live_later(leg, k, need)
+        nx = None if k is None else {"route": route, "time": _hm(live_board(leg, k))}
+    return {"slack": slack, "v": v, "next": nx}, k
+
+
+def live_option(opt: dict, now: int, legs: list[dict]) -> dict:
+    """경로 하나를 실시간으로 다시 셈한다 (FR-11 ~ 13). opt: {walk, egress, legs: [{route, bt, at, xw}]}, now: 지금(그날 0시부터 초),
+    legs: 단계마다 {trips: [{bt, at, est}], veh: [{eta(분), sec(초), left}], match: {회차: 차}}. 실시간 차가 하나도 없으면 시간표 값 그대로.
+    in = 도착까지 남은 초 (화면이 '몇 분 뒤'를 스스로 줄여 가게)."""
+    now_m = now // 60
+    ready = now_m + (opt.get("walk") or 0)
+    out = {"legs": [], "earlier": None, "gone": None, "xfers": [], "leave": None, "arrive": None, "live": False, "changed": False}
+    cur = []  # 단계마다 고른 회차 자리
+    for g, L in zip(opt["legs"], legs):
+        k = live_pick(L, g)
+        cur.append(k)
+        v = L["veh"][L["match"][k]] if k in L["match"] else None
+        out["legs"].append({"eta": _hm(v["eta"]), "in": v["sec"] - now, "left": v["left"],
+                            "late": None if L["trips"][k].get("est") else v["eta"] - g["bt"]} if v else None)
+    out["live"] = any(out["legs"])
+
+    k, t = cur[0], live_board(legs[0], cur[0])
+    if out["legs"][0] and t < ready:  # FR-12b: 걸어가서는 못 타는 차 → 다음 회차로
+        k = live_later(legs[0], k, ready)
+        out["gone"] = {"eta": _hm(t), "next": None if k is None else {"route": opt["legs"][0]["route"], "time": _hm(live_board(legs[0], k))}}
+        out["changed"] = True
+        if k is None:
+            return out
+        t = live_board(legs[0], k)
+    e = live_earlier(legs[0], k, ready, t)
+    if e:
+        out["earlier"] = {"eta": _hm(e["eta"]), "in": e["sec"] - now,
+                          "sched": None if e["k"] is None else _hm(legs[0]["trips"][e["k"]]["bt"])}
+    first, sched = t, opt["legs"][0]["bt"]
+    plain = sched - (opt.get("walk") or 0)
+    late = first - sched
+    out["leave"] = _hm(first - (opt.get("walk") or 0) - LIVE_LEAVE_SPARE if late >= 3 else min(plain, first - (opt.get("walk") or 0)))
+    for i, g in enumerate(opt["legs"]):
+        tr = legs[i]["trips"][k]
+        off = t + tr["at"] - tr["bt"]
+        if i == len(opt["legs"]) - 1:
+            out["arrive"] = _hm(off + (opt.get("egress") or 0))
+            out["changed"] = out["changed"] or abs(off - g["at"]) >= LIVE_SHOW
+            break
+        x, k = live_xfer(opt["legs"][i + 1]["route"], legs[i + 1], cur[i + 1], off + (g.get("xw") or 0), out["live"])
+        out["xfers"].append(x)
+        out["changed"] = out["changed"] or x["v"] == "miss"
+        if k is None:  # 오늘은 이어 탈 버스가 없음
+            break
+        t = live_board(legs[i + 1], k)
+    return out
+
+
+def live_order(opts: list[dict], lives: list[dict | None]) -> list[int]:
+    """실시간으로 다시 본 카드 차례 (FR-19): 도착 + 5분 × 환승 수가 작은 것부터 (_depart_options의 차례와 같은 식). 도착을 모르면 맨 뒤.
+    도착은 화면에 보이는 것과 같은 값: 실시간으로 3분 이상 달라졌으면(changed) 그 값, 아니면 시간표."""
+    def key(i: int):
+        o, v = opts[i], lives[i]
+        plain = (o["legs"][-1]["at"] + (o.get("egress") or 0)) if o["legs"] else 0
+        if not v or not v["changed"]:
+            a = plain
+        elif v["arrive"] is None:
+            return (10 ** 6, 0, i)
+        else:
+            a = _near_min(v["arrive"], plain)
+        return (a + TRANSFER_COST * max(0, len(o["legs"]) - 1), a, i)
+    return list(range(len(opts))) if any(not o["legs"] for o in opts) else sorted(range(len(opts)), key=key)  # 모르는 카드가 있으면 그대로
 
 
 def main() -> int:

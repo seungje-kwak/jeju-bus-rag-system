@@ -132,12 +132,13 @@ console.log(JSON.stringify(out));""")
 
 
 def test_tags_on_both_cards_and_aria():
-    assert "tagRow(tags[i], leaveOf(o, v), L)" in _src("function optCards(")
+    top = _src("function cardTop(rec, v, i, L)")                      # v2.6.1: 두 화면이 같은 함수로 카드 윗부분을 만든다
+    assert "leaveOf(o, v)" in top and "tagRow(v.tags[i], lv, L)" in top and "v.tags[i].map((k) => t(k, null, L))" in top
     rv = _src("function renderRouteView(L = LANG)")
-    assert "tagRow(tags[i], leaveOf(o, v), L)" in rv
-    assert 't("rv_card_label", { i: i + 1, n }, L), ...tags[i].map((k) => t(k, null, L))' in rv  # FR-11
+    assert "cardTop(rec, v, i, L)" in _src("function optCards(") and "cardTop(rec, v, i, L)" in rv
+    assert 't("rv_card_label", { i: i + 1, n }, L) + ", " + h.text' in rv  # FR-11
     assert "tagRow" not in _src("function setPeekRoute(o, L)")       # 접힌 시트 한 줄에는 없음
-    assert "setInterval(() => { if (!document.hidden) { paintLeaveIn(); paintGo(); } }, 30000);" in PAGE  # v2.5.2: '다음 할 일'도 같은 타이머
+    assert "setInterval(() => { if (!document.hidden) { paintLeaveIn(); paintGo(); liveTick(); } }, 30000);" in PAGE  # v2.5.2: '다음 할 일', v2.6.1: 실시간도 같은 타이머
 
 
 # ---------- C. 단계 줄 그림 (FR-15 ~ 25) ----------
@@ -190,7 +191,7 @@ def test_timeline_wiring():
 # ---------- D. 최근·자주 가는 곳 (FR-26 ~ 33) ----------
 def test_storage_keys():
     keys = set(re.findall(r'localStorage\.setItem\("(\w+)"', PAGE))
-    assert keys - {"busAlertIntro"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint", "busRecent"}  # v2.5.2: busAlertIntro
+    assert keys - {"busAlertIntro"} == {"busLang", "busSaveHide", "busTour", "busLpHint", "busSession", "busGeo", "busStepHint", "busRecent"}  # v2.5.2: busAlertIntro, v2.6.1: busEstNote
     assert not re.search(r"localStorage\.setItem\([^\"]", PAGE)  # 키는 모두 글 그대로 (위 목록에서 빠지지 않게)
 
 

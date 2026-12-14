@@ -10,7 +10,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # server.py가 쓰는 것만 (build_db·ttparse는 이름 비교 함수 때문에 필요)
 COPY scripts/agent.py scripts/build_db.py scripts/busdb.py scripts/businfo.py scripts/fares.py scripts/kakao.py scripts/lang.py scripts/planner.py \
-     scripts/names.py scripts/server.py scripts/storage.py scripts/ttparse.py scripts/walknet.py scripts/webapi.py scripts/
+     scripts/names.py scripts/realtime.py scripts/server.py scripts/storage.py scripts/ttparse.py scripts/walknet.py scripts/webapi.py scripts/
 COPY web/index.html web/i18n.json web/
 COPY data/bus.db data/
 # v2.1: 공식 이용 안내 (scripts/collect_info.py가 만듦)

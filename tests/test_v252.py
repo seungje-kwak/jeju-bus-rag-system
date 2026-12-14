@@ -51,7 +51,7 @@ def _node(js):
 
 # ---------- 1·2. 버전 · 화면 글 ----------
 def test_version():
-    assert A.VERSION == "v2.5.2"
+    assert A.VERSION.startswith("v2.")  # v2.6.1부터 정확한 값은 test_v261.py
 
 
 def test_i18n_new_keys_in_all_languages():
@@ -190,7 +190,7 @@ def test_local_server_accepts_alert():
 # ---------- 6. 표 ----------
 def test_schema_allows_alert():
     sql = (ROOT / "supabase" / "schema.sql").read_text(encoding="utf-8")
-    assert "check (kind in ('route', 'stop', 'address', 'alert'))" in sql
+    assert "check (kind in ('route', 'stop', 'address', 'alert', 'live'))" in sql  # v2.6.1: live
 
 
 # ---------- 7. 페이지 글 ----------
@@ -208,7 +208,7 @@ def test_page_has_parts():
     # PC 버튼 (FR-2) · 휴대폰 접힘 높이 (FR-1, FR-8)
     assert 'class="gobtn"' in _src("function optCards(") and "goOpen(rec, i)" in _src("function optCards(")
     sh = _src("function sheetHeights()")
-    assert 'hh("rvGo")' in sh and 'hh("goHead")' in sh and 'hh("goSum")' in sh
+    assert 'hh("rvGo")' in sh and 'hh("nextCard")' in sh  # v2.6.1: 접힘에는 '다음 할 일' 카드만 (제목·요약은 반·전체에서)
     # 그대로 지키는 것: ✕ 동작, 줄 그림 고른 단계
     assert '$("mapClose").onclick = () => backToChat(true);' in PAGE
     assert "goEnd();" in _src("function backToChat(") and "goEnd();" in _src("function openRouteView(")

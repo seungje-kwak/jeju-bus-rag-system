@@ -5,6 +5,8 @@ v2.2.2: 도착 시각 기준(plan_trip arrive_by), 화면에서 정한 시각(wh
         실제 질문에서 틀린 유형의 규칙 21~27 (tasks/prd-questions-time-lang-v2.2.2.md 4-7절).
 v2.2.3: 화면만 고침 (지도 이름표·노선 선·휴대폰 키보드). 에이전트 규칙은 그대로, 버전 표시만.
 
+v2.6.1: 실시간 도구(live_arrivals, live_buses)와 규칙 28~30. BUS_REALTIME=1이고 '지금'을 묻는 질문에서만 (_live()).
+
 질문 → Gemini가 도구를 골라 부름 → busdb가 DB로 계산 → 결과를 보고 다시 도구 또는 답.
 대화를 이어 갈 수 있음(되묻기에 답하기). 실행 기록은 data/logs/agent_runs.jsonl.
 
@@ -32,13 +34,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import busdb  # noqa: E402
 import kakao  # noqa: E402
 import lang as LG  # noqa: E402
+import realtime as RT  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = ROOT / "data" / "logs" / "agent_runs.jsonl"
 PRICE = {"input": 0.25, "output": 1.50}  # 달러 / 100만 토큰 (v1 DESIGN.md 2-2)
 MAX_ROUNDS = 6
 RESULT_CHARS = 6000
-VERSION = "v2.5.2"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
+VERSION = "v2.6.1"  # 공개 서버 저장 기록(usage.version)으로 E3 질문을 코드 버전별로 나눈다 (DESIGN_v2.1.md C3)
 # 도구 없이 말하면 지어낸 것으로 보는 사실: 시각, 노선 번호, 요금 (v2.1: 영어·중국어·일본어 표기와 요금 추가)
 FACT_RE = re.compile(r"\d{1,2}:\d{2}|\d{2,4}(?:-\d{1,2})?번|\d[\d,]*\s*(?:원|won\b|KRW)|₩\s*\d"
                      r"|\b(?:bus|route|line|no\.)\s*#?\d{2,4}\b|\d{2,4}(?:-\d{1,2})?\s*(?:路|番|號|号)", re.I)
@@ -150,6 +153,24 @@ TOOLS = [
                     "required": ["query"]}},
 ]
 
+# v2.6.1 실시간 (tasks/prd-realtime-bus-v2.6.1.md 4-8). Agent._live()일 때만 SYSTEM·TOOLS 뒤에 붙는다.
+# 꺼져 있거나 시각을 정한 질문, 시각을 고정한 실행(평가)에서는 도구도 규칙도 v2.5.2와 글자까지 같다 (FR-35)
+RT_TOOLS = [
+    {"name": "live_arrivals", "description": "실시간: 지금 그 정류장으로 오고 있는 버스들 (몇 분 뒤 in_min, 도착 예정 시각 arrive_at, 남은 정류장 수, 종점 방면). 지금 오는 차만.",
+     "parameters": {"type": "object", "properties": {
+         "station": {"type": "string", "description": "정류장 이름 또는 9자리 정류소 ID"},
+         "route": {"type": "string", "description": "특정 노선 번호만 (선택)"}}, "required": ["station"]}},
+    {"name": "live_buses", "description": "실시간: 그 노선 버스들이 지금 어느 정류장으로 가고 있는지 (다음 정류장, 종점 방면, 저상버스 여부).",
+     "parameters": {"type": "object", "properties": {"route": {"type": "string", "description": "노선 번호, 예: 302"}}, "required": ["route"]}},
+]
+LIVE_NAMES = {t["name"] for t in RT_TOOLS}
+RT_RULE = """
+
+[실시간 — 규칙 2·10·27보다 먼저]
+28. 지금은 실시간 도구를 쓸 수 있다. '지금 언제 와, 몇 분 남았어, 곧 와?'처럼 지금 오는 버스를 물으면 live_arrivals를, 'N번 지금 어디쯤이야'처럼 버스의 위치를 물으면 live_buses를 부른다. 지금이 아닌 때(내일, 저녁, 정한 시각)와 길찾기는 시간표 도구를 쓴다.
+29. 실시간 값은 "약 3분 뒤(2정류장 전, 실시간)"처럼 실시간임을 밝히고, 예측이라 달라질 수 있다고 한 번 말한다. 시간표 값과 섞지 말고 어느 것인지 적는다. 위치는 정류장 단위다("용문사거리로 가는 중").
+30. 실시간 결과가 비어 있으면(note) 지금 실시간 정보에 오는 차가 없다고 먼저 말하고 station_departures나 route_info의 시간표로 안내한다. 승객 수·혼잡도·버스 번호판은 자료에 없다."""
+
 
 class Agent:
     def __init__(self, now: datetime | None = None, location: tuple[float, float] | None = None,
@@ -166,12 +187,21 @@ class Agent:
         self.db = db or busdb.BusDB(now=now or datetime.now(), location=location)  # 웹 서버는 DB 하나를 함께 씀
         self.temperature = temperature
         self.history: list = []
-        decls = [types.FunctionDeclaration(name=t["name"], description=t["description"],
-                                           parameters_json_schema=t["parameters"]) for t in TOOLS]
-        self.tool_cfg = [types.Tool(function_declarations=decls)]
+        self.when = None
+        cfg = lambda ts: [types.Tool(function_declarations=[  # noqa: E731
+            types.FunctionDeclaration(name=t["name"], description=t["description"], parameters_json_schema=t["parameters"]) for t in ts])]
+        self.tool_cfg, self.tool_cfg_rt = cfg(TOOLS), cfg(TOOLS + RT_TOOLS)
+
+    def _live(self) -> bool:
+        """이 질문에서 실시간을 쓰는가 (FR-35): 켜져 있고, 기준 시각을 고정하지 않았고, 화면에서 시각을 정하지 않았음."""
+        return RT.enabled() and self.fixed_now is None and not self.when
+
+    def _setup(self) -> tuple[str, list]:
+        """(규칙 글, 도구) — 실시간을 쓰는 질문이면 뒤에 덧붙인 것."""
+        return (SYSTEM + RT_RULE, self.tool_cfg_rt) if self._live() else (SYSTEM, self.tool_cfg)
 
     def _context(self) -> str:
-        now = self.fixed_now or datetime.now()
+        now = self.fixed_now or RT.clock()
         self.db.now = now
         self.db.location = self.location
         di = self.db.day_info(now.date())
@@ -194,7 +224,7 @@ class Agent:
 
     def _call_tool(self, name: str, args: dict) -> dict:
         fn = getattr(self.db, name, None)
-        if fn is None or name not in {t["name"] for t in TOOLS}:
+        if fn is None or name not in {t["name"] for t in TOOLS + (RT_TOOLS if self._live() else [])}:
             return {"error": f"없는 도구: {name}"}
         try:
             return fn(**{k: v for k, v in args.items() if v not in (None, "")})
@@ -205,7 +235,8 @@ class Agent:
 
     def _generate(self, contents, force_tool: bool = False):
         types = self.types
-        cfg = types.GenerateContentConfig(system_instruction=SYSTEM + "\n\n" + self._context(), tools=self.tool_cfg,
+        system, tools = self._setup()
+        cfg = types.GenerateContentConfig(system_instruction=system + "\n\n" + self._context(), tools=tools,
                                           automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
         if force_tool:  # 도구 없이 시각·노선을 답한 경우: 이번 호출은 반드시 도구를 부르게
             cfg.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="ANY"))
@@ -244,6 +275,7 @@ class Agent:
         self.history.append(types.Content(role="user", parts=[types.Part(text=text_in)]))
         calls_log, usage = [], {"prompt": 0, "output": 0, "thoughts": 0, "llm_calls": 0}
         map_items = []  # 지도용: 도구 결과 전체 (좌표 포함)
+        live_used = False  # v2.6.1 FR-36: 실시간 도구가 차를 하나라도 돌려줬음
         answer, force, guard, final_added, stopped = "", False, None, False, False
         for _round in range(MAX_ROUNDS + 1):
             r = self._generate(self.history, force_tool=force)
@@ -269,6 +301,7 @@ class Agent:
                 args = dict(c.args or {})
                 t1 = time.perf_counter()
                 full = self._call_tool(c.name, args)
+                live_used = live_used or bool(c.name in LIVE_NAMES and (full.get("arrivals") or full.get("buses")))
                 map_items.append({"tool": c.name, "args": args, "result": full})
                 result = strip_private(full)  # '_geo' 같은 지도용 좌표는 LLM에 보내지 않음
                 txt = json.dumps(result, ensure_ascii=False, default=str)
@@ -297,17 +330,17 @@ class Agent:
         if n_coords:
             usage["coords_masked"] = n_coords
         if self.when:
-            now_d = (self.fixed_now or datetime.now()).date()
+            now_d = (self.fixed_now or RT.clock()).date()
             usage["when"] = {"mode": self.when["mode"], "time": self.when["time"],
                              "day": (datetime.strptime(self.when["date"], "%Y-%m-%d").date() - now_d).days}
         usage["cost_usd"] = round((usage["prompt"] * PRICE["input"] + (usage["output"] + usage["thoughts"]) * PRICE["output"]) / 1e6, 6)
         rec = {"ts": datetime.now().isoformat(timespec="seconds"), "question": question,
-               "now": (self.fixed_now or datetime.now()).strftime("%Y-%m-%d %H:%M"),
+               "now": (self.fixed_now or RT.clock()).strftime("%Y-%m-%d %H:%M"),
                # 위치는 로그에 약 100m 정밀도로만 (DESIGN_v2.md 9장)
                "location": [round(x, 3) for x in self.location] if self.location else None,
                "model": self.model, "tool_calls": calls_log, "answer": answer,
                "guard_rejected": guard, "lang": det["lang"], "lang_name": det["name"], "lang_retry": lang_retry,
-               "usage": usage, "sec": round(time.perf_counter() - t0, 2), "turn": sum(
+               "realtime": live_used, "usage": usage, "sec": round(time.perf_counter() - t0, 2), "turn": sum(
                    1 for h in self.history if h.role == "user" and any(p.text for p in h.parts))}
         LOG.parent.mkdir(parents=True, exist_ok=True)
         with LOG.open("a", encoding="utf-8") as f:

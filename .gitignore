@@ -22,6 +22,7 @@
 !/scripts/kakao.py
 !/scripts/lang.py
 !/scripts/planner.py
+!/scripts/realtime.py
 !/scripts/server.py
 !/scripts/storage.py
 !/scripts/ttparse.py
@@ -66,6 +67,7 @@
 !/tests/test_v242.py
 !/tests/test_v251.py
 !/tests/test_v252.py
+!/tests/test_v261.py
 !/tests/fixtures/
 /tests/fixtures/*
 !/tests/fixtures/record_kakao_v222.py

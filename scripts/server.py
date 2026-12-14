@@ -13,11 +13,13 @@
 - v2.2.2 (tasks/prd-questions-time-lang-v2.2.2.md): /api/route와 /api/chat에 화면에서 정한 시각
   when {mode: now|depart|arrive, date: YYYY-MM-DD, time: HH:MM}. 날짜는 오늘 ~ 7일 뒤, 10분 넘게 지난 시각은 400 past_time,
   형식 오류는 400 bad_request (질문 수에 세지 않고 저장하지 않음). 기록에는 {mode, day(며칠 뒤), time}만
+- v2.6.1 (tasks/prd-realtime-bus-v2.6.1.md): POST /api/live — 경로 카드·따라가는 버스·정류장의 실시간. Gemini 없음, 질문 수에 안 셈.
+  BUS_REALTIME=1일 때만 켜짐 (아니면 {on: false, why: off}이고 제주 버스 API를 부르지 않음)
 - POST /api/feedback  {id, rating, comment}
 - POST /api/reset     (서버에 대화를 두지 않으므로 하는 일 없음 — 화면 호환용)
 
 답을 만드는 agent.py·busdb.py·planner.py는 지금 시스템(시연·평가한 것) 그대로 쓰고, 공개에 필요한 것만 여기서 맞춘다.
-실시간 도구는 지금 시스템에 없으므로 답은 시간표 기준이다.
+실시간(v2.6.1)은 scripts/realtime.py가 제주 버스 API를 대신 부른다 (화면은 https라 http인 그 API를 직접 부를 수 없음).
 
 시연용 scripts/web.py와 다른 점
 - 서버가 대화를 기억하지 않음: 화면이 최근 대화를 함께 보냄 (서버가 꺼졌다 켜져도 이어짐)
@@ -30,7 +32,7 @@
 
 환경 변수: GEMINI_API_KEY, KAKAO_REST_API_KEY, KAKAO_JAVASCRIPT_KEY (필수),
   SUPABASE_URL·SUPABASE_SECRET_KEY, SURVEY_SALT, BUS_DAILY_CAP, GEMINI_PAID, CONTACT,
-  LLM_MODEL, LLM_FALLBACK_MODEL (선택)
+  LLM_MODEL, LLM_FALLBACK_MODEL, BUS_REALTIME (선택)
 
 내 컴퓨터에서:  uvicorn server:app --app-dir scripts --host 127.0.0.1 --port 8780
 """
@@ -65,6 +67,7 @@ import build_db as B  # noqa: E402
 import busdb  # noqa: E402
 import kakao  # noqa: E402
 import lang as LG  # noqa: E402
+import realtime as RT  # noqa: E402
 import webapi as WA  # noqa: E402
 from storage import Store  # noqa: E402
 
@@ -80,7 +83,8 @@ def env(name: str, default: str = "") -> str:
 DAILY_CAP = int(env("BUS_DAILY_CAP", "150"))   # 하루 전체 질문 수 (비용 상한)
 PER_MIN, PER_DAY = 6, 40                       # 한 사람
 STOP_PER_MIN = 60                              # 한 사람이 1분에 여는 정류장 카드 수 (질문 수와 따로, v2.1.3)
-RATE_PER_MIN = {"address": 30, "places": 30, "route": 20, "alert": 30}  # v2.2 화면 기능 (질문 수와 따로, 종류별로). v2.5.2: 내릴 곳 알림 기록
+RATE_PER_MIN = {"address": 30, "places": 30, "route": 20, "alert": 30, "live": 30}  # v2.2 화면 기능 (질문 수와 따로, 종류별로). v2.5.2: 내릴 곳 알림 기록, v2.6.1: 실시간
+WARM_STOP = "405000124"                        # 서버가 켜질 때 실시간 API를 한 번 불러 볼 정류장 (제주시청)
 MAX_PARALLEL = 8                               # 동시에 처리하는 질문 수
 MAX_BODY = 40_000
 MAX_SIM_CACHE = 300_000                        # 이름 비교 캐시 (질문마다 늘어나므로 넘으면 비움)
@@ -115,12 +119,13 @@ async def lifespan(_app: FastAPI):
     STATE["names_v"] = STATE["db"].names().v  # v2.3.2: 정류장 이름 표 × 3언어 (한 번 만듦)
     html = (ROOT / "web" / "index.html").read_text(encoding="utf-8")
     STATE["html"] = (html.replace("{{KAKAO_JS_KEY}}", env("KAKAO_JAVASCRIPT_KEY")).replace("{{PUBLIC}}", "true")
-                     .replace("{{REALTIME}}", "false")  # 지금 시스템에는 실시간 도구가 없음
+                     .replace("{{REALTIME}}", "true" if RT.enabled() else "false")  # v2.6.1: BUS_REALTIME=1
                      .replace("{{I18N}}", LG.i18n_js())  # 화면 글 4개 언어 (DESIGN_v2.1.1.md 3-6)
                      .replace("{{STOPS_V}}", stops["v"])  # 정류장 목록 캐시 구분 (DB를 다시 만들면 바뀜)
                      .replace("{{NAMES_V}}", STATE["names_v"]))  # v2.3.2: 이름 표 캐시 구분 (사전이 바뀌면 바뀜)
     print(f"준비 완료 {time.perf_counter() - t0:.1f}초 · 저장 {'Supabase' if STATE['store'].remote else '파일'} · "
-          f"시간표 기준 · 하루 {DAILY_CAP}개", flush=True)
+          f"{'시간표 + 실시간' if RT.enabled() else '시간표 기준'} · 하루 {DAILY_CAP}개", flush=True)
+    RT.warm(WARM_STOP)
     yield
 
 
@@ -238,7 +243,7 @@ def index():
 
 @app.get("/api/health")
 def health():
-    return {"ok": True}
+    return {"ok": True, "realtime": RT.status()}  # v2.6.1 FR-4: off | wait | ok | fail, 마지막 성공 시각
 
 
 @app.get("/api/config")
@@ -345,6 +350,31 @@ def alert_log(request: Request, background: BackgroundTasks, body: dict = Body(.
         return fail(e.code, 400)
     background.add_task(save_event, person_of(request), "alert", data)
     return {"ok": True}
+
+
+@app.post("/api/live")
+def live(request: Request, background: BackgroundTasks, body: dict = Body(...)):
+    """v2.6.1 실시간 (FR-10): 경로 카드 {date, opts, first} · 따라가는 버스 {date, track} · 정류장 {stop}.
+    꺼짐·API 실패·오늘이 아님은 200 {on: false, why}. 카드에 처음 붙일 때만 개수를 기록한다 (FR-37)."""
+    try:
+        b = WA.live_body(body)
+    except WA.BadRequest as e:
+        return fail(e.code, 400)
+    if not check_rate(RATE_HITS["live"], client_ip(request), RATE_PER_MIN["live"]):
+        return fail("too_fast", 429)
+    db = request_db()
+    try:
+        out = WA.live(db, b)
+    except WA.BadRequest as e:
+        return fail(e.code, 404 if e.code == "no_stop" else 400)
+    except Exception as e:  # noqa: BLE001 — 실시간이 틀려도 화면은 시간표로 계속
+        print(f"실시간 오류 {type(e).__name__}", flush=True)
+        return {"on": False, "why": "down"}
+    finally:
+        db.con.close()
+    if b["kind"] == "cards" and b["first"] and out.get("why") != "off":
+        background.add_task(save_event, person_of(request), "live", WA.live_event(out))
+    return out
 
 
 @app.post("/api/places")
@@ -460,7 +490,8 @@ class WebAgent(A.Agent):
 
     def _generate(self, contents, force_tool: bool = False):
         types = self.types
-        cfg = types.GenerateContentConfig(system_instruction=A.SYSTEM + "\n\n" + self._context(), tools=self.tool_cfg,
+        system, tools = self._setup()  # v2.6.1: 실시간을 쓰는 질문이면 도구·규칙이 더 있음
+        cfg = types.GenerateContentConfig(system_instruction=system + "\n\n" + self._context(), tools=tools,
                                           automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True))
         if force_tool:
             cfg.tool_config = types.ToolConfig(function_calling_config=types.FunctionCallingConfig(mode="ANY"))
@@ -492,7 +523,7 @@ def request_db() -> busdb.BusDB:
     다 쓰면 con.close()."""
     c = copy.copy(STATE["db"])
     c.con = sqlite3.connect(busdb.DB.resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False)
-    c.now, c.location = datetime.now(), None
+    c.now, c.location = RT.clock(), None
     return c
 
 
@@ -542,7 +573,7 @@ def chat(body: Chat, request: Request):
     person = hashlib.sha256((SURVEY_SALT + body.session).encode()).hexdigest()[:10]
     if store.save_qa({
             "id": qa_id, "person": person, "question": mask_pii(msg), "answer": mask_pii(rec["answer"][:8000]),
-            "has_location": ag.location is not None, "realtime": False, "turn": len(body.history) + 1,
+            "has_location": ag.location is not None, "realtime": bool(rec.get("realtime")), "turn": len(body.history) + 1,
             "tools": [{"tool": c["tool"], "args": hide_coords(c["args"])} for c in rec["tool_calls"]],
             "guard_rejected": bool(rec.get("guard_rejected")), "model": rec["model"], "sec": rec["sec"],
             # 코드 버전(agent.VERSION)과 Cloud Run 리비전: E3 질문을 버전별로 나누기 위해 (DESIGN_v2.1.md C3)

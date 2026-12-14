@@ -10,6 +10,7 @@
 !scripts/kakao.py
 !scripts/lang.py
 !scripts/planner.py
+!scripts/realtime.py
 !scripts/server.py
 !scripts/storage.py
 !scripts/ttparse.py
