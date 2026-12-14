@@ -156,7 +156,7 @@ TOOLS = [
 # v2.6.1 실시간 (tasks/prd-realtime-bus-v2.6.1.md 4-8). Agent._live()일 때만 SYSTEM·TOOLS 뒤에 붙는다.
 # 꺼져 있거나 시각을 정한 질문, 시각을 고정한 실행(평가)에서는 도구도 규칙도 v2.5.2와 글자까지 같다 (FR-35)
 RT_TOOLS = [
-    {"name": "live_arrivals", "description": "실시간: 지금 그 정류장으로 오고 있는 버스들 (몇 분 뒤 in_min, 도착 예정 시각 arrive_at, 남은 정류장 수, 종점 방면). 지금 오는 차만.",
+    {"name": "live_arrivals", "description": "실시간: 지금 그 정류장으로 오고 있는 버스들, '다음 버스 언제 와' (몇 분 뒤 in_min, 도착 예정 시각 arrive_at, 남은 정류장 수, 종점 방면). 지금 오는 차만.",
      "parameters": {"type": "object", "properties": {
          "station": {"type": "string", "description": "정류장 이름 또는 9자리 정류소 ID"},
          "route": {"type": "string", "description": "특정 노선 번호만 (선택)"}}, "required": ["station"]}},
@@ -167,7 +167,7 @@ LIVE_NAMES = {t["name"] for t in RT_TOOLS}
 RT_RULE = """
 
 [실시간 — 규칙 2·10·27보다 먼저]
-28. 지금은 실시간 도구를 쓸 수 있다. '지금 언제 와, 몇 분 남았어, 곧 와?'처럼 지금 오는 버스를 물으면 live_arrivals를, 'N번 지금 어디쯤이야'처럼 버스의 위치를 물으면 live_buses를 부른다. 지금이 아닌 때(내일, 저녁, 정한 시각)와 길찾기는 시간표 도구를 쓴다.
+28. 지금은 실시간 도구를 쓸 수 있다. '지금 언제 와, 몇 분 남았어, 곧 와?', '다음 버스 언제 와?', 'When is the next bus coming?'처럼 시각을 정하지 않고 지금 오는 버스를 물으면(어느 언어든) station_departures가 아니라 live_arrivals를 먼저, 'N번 지금 어디쯤이야'처럼 버스의 위치를 물으면 live_buses를 부른다. 지금이 아닌 때(내일, 저녁, 정한 시각)와 길찾기는 시간표 도구를 쓴다.
 29. 실시간 값은 "약 3분 뒤(2정류장 전, 실시간)"처럼 실시간임을 밝히고, 예측이라 달라질 수 있다고 한 번 말한다. 시간표 값과 섞지 말고 어느 것인지 적는다. 위치는 정류장 단위다("용문사거리로 가는 중").
 30. 실시간 결과가 비어 있으면(note) 지금 실시간 정보에 오는 차가 없다고 먼저 말하고 station_departures나 route_info의 시간표로 안내한다. 승객 수·혼잡도·버스 번호판은 자료에 없다."""
 

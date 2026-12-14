@@ -174,10 +174,26 @@ class BusDB:
         return self._day_cache[key]
 
     # ---------- 이름 → 정류소 ----------
+    def _exact_named(self, name: str) -> set[str]:
+        """괄호까지 그대로 부른 이름의 정류소들 ('제주시청(아라방면)', '고산동산(아라방면) / …'은 한쪽만 불러도). 괄호가 없으면 빈 집합.
+        이름 비교는 괄호 안 글자만 같아도 1점이라, 그대로 부른 이름이 '남국원(아라방면)'에 밀렸다 (2026-12-14 실제 질문에서 발견)."""
+        q = re.sub(r"\s+", "", str(name))
+        if "(" not in q:
+            return set()
+        return {sid for sid, st in self.stations.items() if self.station_routes.get(sid)
+                and q in {re.sub(r"\s+", "", x) for x in (st["name"], *st["name"].split(" / "))}}
+
+    @staticmethod
+    def _base_names(name: str) -> set[str]:
+        """괄호와 끝 번호를 뺀 바탕 이름들: '제주국제공항3(용담,시청)' → {제주국제공항}, '용천마을/남서광마을(동광로 방향)' → 둘."""
+        return {re.sub(r"\d+$", "", re.sub(r"\s+", "", x)) for x in re.sub(r"\([^)]*\)", "", name).split("/")} - {""}
+
     def _station_groups(self, name: str, min_sim: float = 0.7, limit: int = 5) -> list[dict]:
         q = B.norm(name)
         q = B.ALIASES.get(q, q)
         hub = self.hubs.get(q)
+        exact = self._exact_named(name)
+        base = set().union(*(self._base_names(self.stations[x]["name"]) for x in exact))
         scored = []
         for sid, st in self.stations.items():
             if not self.station_routes.get(sid):
@@ -186,10 +202,12 @@ class BusDB:
             if s < 1.0 and not any(v.startswith(q[:2]) for v in B.name_variants(st["name"])):
                 # 질문 이름과 앞부분이 다른 정류소는 낮춘다: '중앙로사거리' → '사거리' 정류장 (평가 A04에서 발견)
                 s *= 0.9
+            if exact:  # 그대로 부른 정류장이 먼저, 바탕 이름이 같은 곳(공항 1~6, 길 건너편)은 전과 같이, 괄호 안만 같은 곳은 뒤로
+                s = 1.0 if sid in exact else s if base & self._base_names(st["name"]) else s * 0.9
             if s >= min_sim:
                 scored.append((s, st["name"], sid))
         groups: dict[str, dict] = {}
-        for s, nm, sid in sorted(scored, key=lambda x: (-x[0], len(x[1]))):
+        for s, nm, sid in sorted(scored, key=lambda x: (-x[0], x[2] not in exact, len(x[1]))):
             g = groups.setdefault(nm, {"name": nm, "score": round(s, 2), "station_ids": []})
             g["station_ids"].append(sid)
         out = list(groups.values())[:limit]
@@ -222,6 +240,9 @@ class BusDB:
             nm = self.stations.get(sid, {}).get("name", "")
             ids = [s for s, st in self.stations.items() if st["name"] == nm] or [sid]
             return ids, nm, []
+        exact = self._exact_named(station)
+        if exact and re.search(r"(방면|방향)\s*\)", str(station)):  # 방향까지 부른 이름: 반대 방향을 섞지 않는다
+            return sorted(exact), " / ".join(sorted({self.stations[x]["name"] for x in exact})[:4]), []
         groups = self._station_groups(station, limit=10)
         if not groups:
             return [], "", []
@@ -244,6 +265,9 @@ class BusDB:
         on_route = {s for (s,) in self.con.execute(f"SELECT DISTINCT station_id FROM route_stops WHERE route_id IN ({ph})", rids)}
         timed = {s for (s,) in self.con.execute(
             f"SELECT DISTINCT station_id FROM stop_times WHERE est=0 AND route_id IN ({ph})", rids)}
+        exact = self._exact_named(name) & on_route
+        if exact and re.search(r"(방면|방향)\s*\)", str(name)):
+            return sorted(exact), " / ".join(sorted({self.stations[s]["name"] for s in exact})[:4])
         q = B.ALIASES.get(B.norm(name), B.norm(name))
         best: dict[str, float] = {}
         for sid in on_route:
@@ -800,7 +824,7 @@ class BusDB:
                 if not st:
                     continue
                 last = self.stations.get(seq[-1], {}).get("name", "")
-                rows.append({"next_stop": st["name"], "toward": last, "stop_no": f"{x.ord}/{len(seq)}번째 정류장",
+                rows.append({"next_stop": st["name"], "toward": last,  # 순번(4/11)은 주지 않는다: '4번째 정류장 전'으로 잘못 읽음
                              **({"low_floor": x.low} if x.low is not None else {})})
                 pts.append([st["lat"], st["lon"], f"{r}번 → {last}"])
         res = {"route": r, "source": "제주버스정보시스템 실시간 (정류장 단위 위치)", "buses": rows, "count": len(rows), "_geo": {"points": pts}}

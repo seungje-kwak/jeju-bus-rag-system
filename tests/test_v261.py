@@ -440,6 +440,7 @@ def test_live_tools(api, db, trip):
     d = db.live_arrivals("제주시청(아라방면)", g["route"])
     assert d["arrivals"][0]["in_min"] == 5 and d["arrivals"][0]["stops_left"] == 3 and "실시간" in d["source"]
     e = db.live_buses(g["route"])
+    assert e["buses"] and all("stop_no" not in x for x in e["buses"])         # 순번 "4/11"을 "4번째 정류장 전"으로 잘못 읽었음 (실제 Gemini, 2026-12-14)
     assert e["count"] == 1 and e["buses"][0]["next_stop"] == db.stations[trip["seq"][trip["b"] - 3]]["name"]
     assert "9001" not in json.dumps([d, e], ensure_ascii=False)
     api.data.clear()
@@ -556,3 +557,24 @@ def test_no_old_map_bus_code():
     d = _src("function drawBus(refit = false)") + _src("function busSpot(g)") + _src("function removeBus()")
     assert "localStorage" not in d and "sessionStorage" not in d and "fetch(" not in d and "requestAnimationFrame" not in d
     assert all(k not in I18N[L] for L in LANGS for k in ("go_track", "lv_est_note", "lv_next_stop", "lv_left_alight"))
+
+
+# ---------- 이름 그대로 부른 정류장 (2026-12-14 실제 Gemini 질문에서 발견: '제주시청(아라방면)' → 남국원) ----------
+def test_exact_stop_name_wins(db):
+    ids = lambda n: set(db._resolve_station(n)[0])  # noqa: E731
+    own = lambda n: {s for s, st in db.stations.items() if st["name"] == n and db.station_routes.get(s)}  # noqa: E731
+    assert ids("제주시청(아라방면)") == {HALL} == ids("제주시청 (아라방면)") and db._resolve_station("제주시청(아라방면)")[1] == "제주시청(아라방면)"
+    assert ids("제주시청") == own("제주시청(아라방면)") | own("제주시청(광양방면)")        # 방향 없이 부르면 전처럼 길 양쪽
+    assert ids("고산동산(아라방면)") == own("고산동산(아라방면) / 국립제주트라우마치유센터")   # ' / ' 이름은 한쪽만 불러도
+    assert own("제주국제공항(600번)") <= ids("제주국제공항(600번)") and len(ids("제주국제공항(600번)")) > 1 and not ids("제주국제공항(600번)") & own("왕대왓(600번)")
+    assert own("제주버스터미널") <= ids("제주버스터미널(종점)")                              # 내리기만 하는 곳은 바탕 이름이 같은 곳과 함께
+    assert db.find_stations("제주시청(아라방면)")["stations"][0]["name"] == "제주시청(아라방면)"
+    assert db._resolve_for_route("제주시청(아라방면)", "365")[0] == [HALL]
+    names = {st["name"] for s, st in db.stations.items() if db.station_routes.get(s) and "(" in st["name"]}
+    assert len(names) > 100 and not [n for n in names if not own(n) & ids(n)]              # 괄호가 있는 이름은 모두 자기 정류장이 들어감
+
+
+def test_next_bus_question_uses_live_first():
+    """'When is the next bus coming?'에 시간표로만 답했음 (실제 Gemini, 2026-12-14)."""
+    assert "When is the next bus coming?" in A.RT_RULE and "다음 버스 언제 와?" in A.RT_RULE and "live_arrivals를 먼저" in A.RT_RULE
+    assert "When is the next bus" not in A.SYSTEM
